@@ -1,12 +1,10 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
-@plugin '@tailwindcss/typography';
 
 @import "tw-animate-css";
 
 @import "shadcn/tailwind.css";
 
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter/opsz.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -19,118 +17,73 @@
   --ui-popup: 180ms;
   --ui-dialog: 220ms;
   --ui-sheet: 260ms;
-  --sea-ink: #173a40;
-  --sea-ink-soft: #416166;
-  --lagoon: #4fb8b2;
-  --lagoon-deep: #328f97;
-  --palm: #2f6a4a;
-  --sand: #e7f0e8;
-  --foam: #f3faf5;
-  --surface: rgba(255, 255, 255, 0.74);
-  --surface-strong: rgba(255, 255, 255, 0.9);
-  --line: rgba(23, 58, 64, 0.14);
-  --inset-glint: rgba(255, 255, 255, 0.82);
-  --kicker: rgba(47, 106, 74, 0.9);
-  --bg-base: #e7f3ec;
-  --header-bg: rgba(251, 255, 248, 0.84);
-  --chip-bg: rgba(255, 255, 255, 0.8);
-  --chip-line: rgba(47, 106, 74, 0.18);
-  --link-bg-hover: rgba(255, 255, 255, 0.9);
-  --hero-a: rgba(79, 184, 178, 0.36);
-  --hero-b: rgba(47, 106, 74, 0.2);
-
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --workspace: #f8f8f7;
+  --workspace-hover: rgb(0 0 0 / 4%);
+  --workspace-selected: rgb(0 0 0 / 7%);
+  --feed: #ffffff;
+  --panel-ring: rgb(0 0 0 / 7%);
+  --comments: #f3f3f3;
+  --background: #ffffff;
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #171717;
+  --primary-foreground: #fafafa;
+  --secondary: #f2f2f2;
+  --secondary-foreground: #171717;
+  --muted: #f2f2f2;
+  --muted-foreground: #6b6b6b;
+  --accent: #f0f0f0;
+  --accent-foreground: #171717;
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: rgb(0 0 0 / 8%);
+  --input: rgb(0 0 0 / 11%);
+  --ring: #737373;
+  --radius: 0.75rem;
 }
 
 .dark {
-  --sea-ink: #d7ece8;
-  --sea-ink-soft: #afcdc8;
-  --lagoon: #60d7cf;
-  --lagoon-deep: #8de5db;
-  --palm: #6ec89a;
-  --sand: #0f1a1e;
-  --foam: #101d22;
-  --surface: rgba(16, 30, 34, 0.8);
-  --surface-strong: rgba(15, 27, 31, 0.92);
-  --line: rgba(141, 229, 219, 0.18);
-  --inset-glint: rgba(194, 247, 238, 0.14);
-  --kicker: #b8efe5;
-  --bg-base: #0a1418;
-  --header-bg: rgba(10, 20, 24, 0.8);
-  --chip-bg: rgba(13, 28, 32, 0.9);
-  --chip-line: rgba(141, 229, 219, 0.24);
-  --link-bg-hover: rgba(24, 44, 49, 0.8);
-  --hero-a: rgba(96, 215, 207, 0.18);
-  --hero-b: rgba(110, 200, 154, 0.12);
-
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  color-scheme: dark;
+  --workspace: #0a0a0a;
+  --workspace-hover: rgb(255 255 255 / 4.5%);
+  --workspace-selected: rgb(255 255 255 / 8%);
+  --feed: #111111;
+  --panel-ring: rgb(255 255 255 / 7%);
+  --comments: #222222;
+  --background: #111111;
+  --foreground: #ededed;
+  --card: #161616;
+  --card-foreground: #ededed;
+  --popover: #1a1a1a;
+  --popover-foreground: #ededed;
+  --primary: #ededed;
+  --primary-foreground: #111111;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #ededed;
+  --muted: #1f1f1f;
+  --muted-foreground: #8f8f8f;
+  --accent: #262626;
+  --accent-foreground: #ededed;
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 11%);
+  --ring: #a3a3a3;
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-weight-medium: 510;
+  --font-weight-semibold: 590;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-md: 0.875rem;
+  --text-md--line-height: 1.25rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -150,27 +103,41 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
   --font-heading: var(--font-sans);
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  *, ::before, ::after {
+    border-color: var(--border);
+  }
+
+  /* The workspace owns its scroll regions. Keep document scrolling on auth pages. */
+  html, body {
+    overscroll-behavior: none;
+  }
+
+  html:has(.workspace-shell), body:has(.workspace-shell) {
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-feature-settings: "cv01", "ss03";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--foreground) 16%, transparent);
+  }
 }
 
 @layer components {
@@ -186,6 +153,89 @@
 
   .ui-press {
     transition: var(--control-transition), transform var(--ui-press) var(--ui-ease-out);
+  }
+
+  /* Adjacent rows trade a single, immediate highlight. No delayed fades
+     behind a fast pointer, and the current destination stays selected. */
+  .workspace-nav .ui-press {
+    transition-property: transform;
+    transition-duration: var(--ui-press);
+    transition-timing-function: var(--ui-ease-out);
+  }
+
+  .workspace-nav .ui-row {
+    cursor: default;
+  }
+
+  /* Separate neighboring highlights without gaps in the hit areas. */
+  .workspace-nav a.ui-row {
+    border-block: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  .workspace-nav .ui-row[aria-current] {
+    background-color: var(--workspace-selected);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .workspace-nav .ui-row:not([aria-current]):hover {
+      background-color: var(--workspace-hover);
+      color: var(--foreground);
+    }
+  }
+
+  /* Secondary actions stay out of the way until the pointer or focus arrives. */
+  @media (hover: hover) and (pointer: fine) {
+    .ui-reveal-host:not(:hover, :focus-within) .ui-reveal:not(:has([aria-expanded="true"])) {
+      opacity: 0;
+    }
+  }
+
+  .feed-column {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 42rem;
+    padding-inline: 0.75rem;
+  }
+
+
+  @media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+      :root:not([data-keyboard]) .ui-post-view {
+        opacity: 0;
+        transform: translateX(8px);
+      }
+    }
+    :root:not([data-keyboard]) .ui-post-view {
+      transition: opacity 140ms ease, transform 180ms var(--ui-ease-out);
+    }
+  }
+
+  .ui-channel-list {
+    transition: opacity var(--ui-press) var(--ui-ease-out);
+  }
+
+  .ui-channel-list:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .ui-channel-list[data-ending-style] {
+    transition-duration: var(--ui-feedback);
+  }
+
+  [aria-expanded="true"] > .ui-disclosure {
+    transform: rotate(90deg);
+  }
+
+  .ui-copy-icon > svg {
+    grid-area: 1 / 1;
+    transition: opacity var(--ui-press) var(--ui-ease-out);
+  }
+
+  .ui-copy-icon[data-copied="false"] > :last-child,
+  .ui-copy-icon[data-copied="true"] > :first-child {
+    opacity: 0;
   }
 
   /* Base UI keeps these surfaces mounted through their exit transitions. */
@@ -231,6 +281,14 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    .ui-switch-thumb {
+      transition: translate var(--ui-press) var(--ui-ease-out);
+    }
+
+    .ui-disclosure {
+      transition: transform var(--ui-press) var(--ui-ease-out);
+    }
+
     :root:not([data-keyboard]) .ui-press:active:not(:disabled, [aria-disabled="true"], [aria-haspopup], [data-variant="link"]) {
       transform: scale(0.97);
       transition-duration: var(--ui-feedback);
@@ -255,7 +313,13 @@
   }
 
   .ui-popup[data-instant],
-  :root[data-keyboard] :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop, .ui-press, .ui-control) {
+  :root[data-keyboard] :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop, .ui-press, .ui-control, .ui-row, .ui-channel-list, .ui-switch-thumb, .ui-disclosure, .ui-copy-icon > svg) {
     transition: none;
   }
+}
+
+/* Unlayered so it outranks ring utilities: pointer clicks hand focus back to
+   triggers, and only keyboard users need the ring. */
+:root:not([data-keyboard]) [data-slot="button"]:focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
 }

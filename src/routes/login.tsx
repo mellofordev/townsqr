@@ -1,14 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-
 import { AuthForm } from "#/components/auth/auth-form.tsx";
+import { inviteSearch } from "#/lib/model.ts";
 
 export const Route = createFileRoute("/login")({
-	component: LoginPage,
-	head: () => ({
-		meta: [{ title: "Log in | TownSqr" }],
-	}),
+	validateSearch: inviteSearch,
+	component: Page,
 });
 
-function LoginPage() {
-	return <AuthForm mode="login" />;
+function Page() {
+	const { inviteCode } = Route.useSearch();
+	return <AuthForm mode="login" inviteCode={inviteCode} />;
 }

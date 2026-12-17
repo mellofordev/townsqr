@@ -1,6 +1,5 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
-import type * as React from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import { cn } from "#/lib/utils.ts";
@@ -11,10 +10,6 @@ function Sheet({ ...props }: SheetPrimitive.Root.Props) {
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
 	return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
-}
-
-function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
-	return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
 }
 
 function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
@@ -63,7 +58,7 @@ function SheetContent({
 						render={
 							<Button
 								variant="ghost"
-								className="absolute top-4 right-4 bg-secondary"
+								className="absolute top-3.5 right-3.5 text-muted-foreground"
 								size="icon-sm"
 							/>
 						}
@@ -74,26 +69,6 @@ function SheetContent({
 				)}
 			</SheetPrimitive.Popup>
 		</SheetPortal>
-	);
-}
-
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="sheet-header"
-			className={cn("flex flex-col gap-1.5 p-6", className)}
-			{...props}
-		/>
-	);
-}
-
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="sheet-footer"
-			className={cn("mt-auto flex flex-col gap-2 p-6", className)}
-			{...props}
-		/>
 	);
 }
 
@@ -110,26 +85,4 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
 	);
 }
 
-function SheetDescription({
-	className,
-	...props
-}: SheetPrimitive.Description.Props) {
-	return (
-		<SheetPrimitive.Description
-			data-slot="sheet-description"
-			className={cn("text-sm text-muted-foreground", className)}
-			{...props}
-		/>
-	);
-}
-
-export {
-	Sheet,
-	SheetTrigger,
-	SheetClose,
-	SheetContent,
-	SheetHeader,
-	SheetFooter,
-	SheetTitle,
-	SheetDescription,
-};
+export { Sheet, SheetTrigger, SheetContent, SheetTitle };

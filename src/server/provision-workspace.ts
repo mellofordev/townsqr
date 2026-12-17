@@ -1,19 +1,20 @@
 import { and, eq, sql } from "drizzle-orm";
-
-import { bindWorkspace, chunks, workspaceBindings } from "#/db/index.ts";
+import type { z } from "zod";
+import { bindWorkspace, workspaceBindings } from "#/db/index.ts";
 import {
 	organizationChannel,
-	organizationInvite,
 	workspaceIdentity,
 } from "#/db/schema/workspace.ts";
 import { organization, organizationMember } from "#/db/schema.ts";
+import type { newWorkspace } from "#/lib/model.ts";
 import {
 	type RequestContext,
 	requireSession,
 	selectWorkspace,
 } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
-import type { WorkspaceSetup } from "#/server/validators/onboarding.ts";
+
+type WorkspaceSetup = z.infer<typeof newWorkspace>;
 
 async function reserve(
 	ctx: RequestContext,
@@ -23,9 +24,14 @@ async function reserve(
 	// Pick and claim a deployed binding in one statement. A retry with a pending
 	// reservation hits the unique creator index and resumes the original setup.
 	const available = workspaceBindings(ctx.env);
+	const inviteCode = crypto
+		.randomUUID()
+		.replaceAll("-", "")
+		.slice(0, 20)
+		.toUpperCase();
 	await ctx.core.run(sql`
 		INSERT INTO organization (id, created_by_user_id, database_binding, name, type, invite_code)
-		SELECT ${crypto.randomUUID()}, ${owner}, slot.value, ${setup.name}, ${setup.type}, ${setup.inviteCode}
+		SELECT ${crypto.randomUUID()}, ${owner}, slot.value, ${setup.name}, 'team', ${inviteCode}
 		FROM json_each(${JSON.stringify(available)}) AS slot
 		WHERE NOT EXISTS (SELECT 1 FROM organization WHERE database_binding = slot.value)
 			AND NOT EXISTS (SELECT 1 FROM organization_member WHERE user_id = ${owner})
@@ -36,8 +42,6 @@ async function reserve(
 		.select({
 			id: organization.id,
 			databaseBinding: organization.databaseBinding,
-			inviteCode: organization.inviteCode,
-			name: organization.name,
 		})
 		.from(organization)
 		.where(
@@ -49,17 +53,6 @@ async function reserve(
 		.get();
 	if (pending) return pending;
 
-	const conflict = await ctx.core
-		.select({ id: organization.id })
-		.from(organization)
-		.where(eq(organization.inviteCode, setup.inviteCode))
-		.get();
-	if (conflict)
-		throw appError(
-			"INVITE_INVALID",
-			409,
-			"That workspace code is already taken.",
-		);
 	throw appError(
 		"WORKSPACE_UNAVAILABLE",
 		503,
@@ -85,34 +78,20 @@ export async function provisionWorkspace(
 	}
 
 	// The identity and seed data commit together. If activation failed previously,
-	// resume from this point without creating a second set of channels or invites.
+	// resume from this point without creating a second set of channels.
 	if (!identity) {
 		await db.batch([
 			db.insert(workspaceIdentity).values({ organizationId }),
-			...chunks(setup.channels).map((group) =>
-				db.insert(organizationChannel).values(
-					group.map((channel) => ({
-						...channel,
-						id: crypto.randomUUID(),
-						organizationId,
-						createdByUserId: user.id,
-					})),
-				),
-			),
-			...chunks(setup.inviteEmails).map((group) =>
-				db.insert(organizationInvite).values(
-					group.map((email) => ({
-						email,
-						id: crypto.randomUUID(),
-						organizationId,
-						invitedByUserId: user.id,
-						inviteCode: workspace.inviteCode,
-					})),
-				),
-			),
+			db.insert(organizationChannel).values({
+				id: crypto.randomUUID(),
+				organizationId,
+				name: "general",
+				slug: "general",
+				createdByUserId: user.id,
+			}),
 		]);
 	}
-	const [activated] = await ctx.core.batch([
+	await ctx.core.batch([
 		ctx.core
 			.update(organization)
 			.set({ state: "active", updatedAt: new Date() })
@@ -121,8 +100,7 @@ export async function provisionWorkspace(
 					eq(organization.id, organizationId),
 					eq(organization.state, "provisioning"),
 				),
-			)
-			.returning({ id: organization.id }),
+			),
 		ctx.core
 			.insert(organizationMember)
 			.values({
@@ -132,20 +110,8 @@ export async function provisionWorkspace(
 				role: "owner",
 			})
 			.onConflictDoNothing(),
-		selectWorkspace(ctx.core, user.id, organizationId),
+		selectWorkspace(ctx.core, { userId: user.id, organizationId }),
 	]);
 
-	// Only the request completing activation should dispatch invitation mail.
-	const invites = activated.length
-		? await db
-				.select({ email: organizationInvite.email })
-				.from(organizationInvite)
-				.where(
-					and(
-						eq(organizationInvite.organizationId, organizationId),
-						eq(organizationInvite.status, "pending"),
-					),
-				)
-		: [];
-	return { workspace, inviteEmails: invites.map((i) => i.email) };
+	return workspace;
 }

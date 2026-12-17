@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 
-import { getCoreDb } from "#/db/index.ts";
+import { getCoreDb, getWorkspaceDb } from "#/db/index.ts";
 import {
 	activeWorkspace,
 	organization,
@@ -16,7 +16,6 @@ export type CoreDatabase = ReturnType<typeof getCoreDb>;
 export interface RequestContext {
 	core: CoreDatabase;
 	env: AppEnv;
-	request: Request;
 	session: AuthSession;
 }
 
@@ -29,7 +28,7 @@ export async function createRequestContext(): Promise<RequestContext> {
 	const request = getRequest();
 	const session = await auth.api.getSession({ headers: request.headers });
 	const env = getEnv();
-	return { core: getCoreDb(env), env, request, session };
+	return { core: getCoreDb(env), env, session };
 }
 
 export function requireSession(ctx: RequestContext) {
@@ -41,8 +40,7 @@ export function requireSession(ctx: RequestContext) {
 
 export function selectWorkspace(
 	core: CoreDatabase,
-	userId: string,
-	organizationId: string,
+	{ userId, organizationId }: typeof activeWorkspace.$inferInsert,
 ) {
 	return core
 		.insert(activeWorkspace)
@@ -74,7 +72,6 @@ export async function getWorkspaceContext(
 			inviteCode: organization.inviteCode,
 			memberRole: organizationMember.role,
 			name: organization.name,
-			type: organization.type,
 		})
 		.from(organizationMember)
 		.innerJoin(
@@ -101,4 +98,11 @@ export async function requireWorkspace(
 		throw appError("WORKSPACE_NOT_FOUND", 404, "Workspace unavailable.");
 	}
 	return workspace;
+}
+
+export async function openWorkspace(organizationId: string) {
+	const ctx = await createRequestContext();
+	const workspace = await requireWorkspace(ctx, organizationId);
+	const db = await getWorkspaceDb(ctx.env, workspace);
+	return { db, core: ctx.core, workspace, user: requireSession(ctx).user };
 }

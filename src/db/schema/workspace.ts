@@ -1,8 +1,10 @@
 import { sql } from "drizzle-orm";
 import {
+	type AnySQLiteColumn,
 	check,
 	index,
 	integer,
+	primaryKey,
 	sqliteTable,
 	text,
 	uniqueIndex,
@@ -42,6 +44,7 @@ export const organizationChannel = sqliteTable(
 	],
 );
 
+// Retain the earlier email invite tables for existing databases. New joins use the workspace code.
 export const organizationInvite = sqliteTable(
 	"organization_invite",
 	{
@@ -87,7 +90,46 @@ export const organizationInviteChannel = sqliteTable(
 	],
 );
 
-export type OrganizationChannel = typeof organizationChannel.$inferSelect;
-export type OrganizationInvite = typeof organizationInvite.$inferSelect;
-export type OrganizationInviteChannel =
-	typeof organizationInviteChannel.$inferSelect;
+// Each reply is a post. The root lets us page conversations without splitting
+// their replies or making a separate query for each level.
+export const post = sqliteTable(
+	"post",
+	{
+		id: integer("id").primaryKey({ autoIncrement: true }),
+		channelId: text("channel_id")
+			.notNull()
+			.references(() => organizationChannel.id, { onDelete: "cascade" }),
+		parentId: integer("parent_id").references((): AnySQLiteColumn => post.id, {
+			onDelete: "cascade",
+		}),
+		rootId: integer("root_id").references((): AnySQLiteColumn => post.id, {
+			onDelete: "cascade",
+		}),
+		authorId: text("author_id").notNull(),
+		authorName: text("author_name").notNull(),
+		body: text("body").notNull(),
+		createdAt: timestampNow("created_at"),
+	},
+	(table) => [
+		check(
+			"post_parent_root",
+			sql`(${table.parentId} IS NULL) = (${table.rootId} IS NULL)`,
+		),
+		index("post_channel_page").on(table.channelId, table.rootId, table.id),
+		index("post_root_page").on(table.rootId, table.id),
+	],
+);
+
+export const reaction = sqliteTable(
+	"reaction",
+	{
+		postId: integer("post_id")
+			.notNull()
+			.references(() => post.id, { onDelete: "cascade" }),
+		userId: text("user_id").notNull(),
+		emoji: text("emoji").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.postId, table.emoji, table.userId] }),
+	],
+);

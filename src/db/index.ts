@@ -44,12 +44,3 @@ export async function getWorkspaceDb(
 	}
 	return db;
 }
-
-// All current bulk inserts have at most eight bound columns. D1 allows 100 per statement.
-export function chunks<T>(values: T[], size = 10) {
-	const batches: T[][] = [];
-	for (let i = 0; i < values.length; i += size) {
-		batches.push(values.slice(i, i + size));
-	}
-	return batches;
-}

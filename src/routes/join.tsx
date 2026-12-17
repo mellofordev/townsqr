@@ -1,111 +1,69 @@
-import { useQueryClient } from "@tanstack/react-query";
-import {
-	createFileRoute,
-	Link,
-	redirect,
-	useNavigate,
-} from "@tanstack/react-router";
-import * as React from "react";
-
-import { buttonVariants } from "#/components/ui/button.tsx";
+import { useMutation } from "@tanstack/react-query";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { Button } from "#/components/ui/button.tsx";
+import { Input } from "#/components/ui/input.tsx";
+import { Label } from "#/components/ui/label.tsx";
 import { authSessionQueryOptions } from "#/lib/auth-session.ts";
 import { acceptOrganizationInvite } from "#/lib/invites.ts";
-import { onboardingStatusQueryKey } from "#/lib/onboarding.ts";
+import { inviteSearch } from "#/lib/model.ts";
 
 export const Route = createFileRoute("/join")({
-	validateSearch: (search: Record<string, unknown>) => ({
-		inviteCode:
-			typeof search.inviteCode === "string" ? search.inviteCode : undefined,
-	}),
-	loader: async ({ context, location }) => {
-		const session = await context.queryClient.ensureQueryData(
-			authSessionQueryOptions(),
-		);
-		const search = location.search as { inviteCode?: unknown };
-		const inviteCode =
-			typeof search.inviteCode === "string" ? search.inviteCode : undefined;
-
-		if (!inviteCode) {
-			throw redirect({ to: "/onboarding" });
-		}
-
-		if (!session) {
-			throw redirect({
-				search: { inviteCode },
-				to: "/signup",
-			});
-		}
+	validateSearch: inviteSearch,
+	loaderDeps: ({ search }) => search,
+	loader: async ({ context, deps }) => {
+		if (!(await context.queryClient.fetchQuery(authSessionQueryOptions())))
+			throw redirect({ to: "/signup", search: deps });
 	},
-	component: JoinOrganizationPage,
-	head: () => ({
-		meta: [{ title: "Join workspace | TownSqr" }],
-	}),
+	component: JoinWorkspace,
 });
 
-function JoinOrganizationPage() {
+function JoinWorkspace() {
 	const { inviteCode } = Route.useSearch();
-	const navigate = useNavigate();
-	const queryClient = useQueryClient();
-	const [error, setError] = React.useState<string | null>(null);
-
-	React.useEffect(() => {
-		let isMounted = true;
-
-		async function joinOrganization() {
-			if (!inviteCode) {
-				return;
-			}
-
-			try {
-				await acceptOrganizationInvite({ data: { inviteCode } });
-				queryClient.removeQueries({
-					queryKey: onboardingStatusQueryKey,
-				});
-				await navigate({ to: "/" });
-			} catch (caughtError) {
-				if (!isMounted) {
-					return;
-				}
-
-				setError(
-					caughtError instanceof Error
-						? caughtError.message
-						: "Could not join this workspace.",
-				);
-			}
-		}
-
-		void joinOrganization();
-
-		return () => {
-			isMounted = false;
-		};
-	}, [inviteCode, navigate, queryClient]);
-
+	const join = useMutation({
+		mutationFn: (code: string) =>
+			acceptOrganizationInvite({ data: { inviteCode: code } }),
+		onSuccess: () => window.location.assign("/"),
+	});
 	return (
-		<main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
-			<section className="w-full max-w-sm rounded-lg border bg-card p-5 shadow-xs">
-				<h1 className="text-xl font-semibold tracking-normal">
-					Joining workspace
+		<main className="grid min-h-svh place-items-center p-5">
+			<form
+				className="grid w-full max-w-[22rem] gap-4"
+				onSubmit={(event) => {
+					event.preventDefault();
+					join.mutate(String(new FormData(event.currentTarget).get("code")));
+				}}
+			>
+				<h1 className="mb-2 text-xl font-semibold tracking-[-0.02em]">
+					Join a workspace
 				</h1>
-				<p className="mt-2 text-sm leading-6 text-muted-foreground">
-					We are adding your account to the invited organization.
-				</p>
-
-				{error ? (
-					<div className="mt-5 grid gap-4">
-						<p className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-							{error}
-						</p>
-						<Link
-							className={buttonVariants({ variant: "outline" })}
-							to="/onboarding"
-						>
-							Set up a workspace
-						</Link>
-					</div>
-				) : null}
-			</section>
+				<div className="grid gap-2">
+					<Label htmlFor="code">Invite code</Label>
+					<Input
+						id="code"
+						name="code"
+						defaultValue={inviteCode}
+						required
+						minLength={6}
+						maxLength={24}
+						autoCapitalize="characters"
+						autoComplete="off"
+					/>
+				</div>
+				{join.isError && (
+					<p role="alert" className="text-sm text-destructive">
+						Could not join. Check your invite code and try again.
+					</p>
+				)}
+				<Button type="submit" size="lg" disabled={join.isPending}>
+					{join.isPending ? "Joining…" : "Join workspace"}
+				</Button>
+				<Link
+					to="/"
+					className="text-center text-sm text-muted-foreground hover:text-foreground"
+				>
+					Back to TownSqr
+				</Link>
+			</form>
 		</main>
 	);
 }

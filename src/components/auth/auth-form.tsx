@@ -1,28 +1,18 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import * as React from "react";
-
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { authClient } from "#/lib/auth-client.ts";
-import { authSessionQueryKey, useAuthProviders } from "#/lib/auth-session.ts";
-import { acceptOrganizationInvite } from "#/lib/invites.ts";
-import { onboardingStatusQueryKey } from "#/lib/onboarding.ts";
+import { useAuthProviders } from "#/lib/auth-session.ts";
 
-interface AuthFormProps {
-	inviteCode?: string;
-	mode: "login" | "signup";
-}
-
-function GoogleIcon(props: React.ComponentProps<"svg">) {
+function GoogleIcon() {
 	return (
 		<svg
 			aria-hidden="true"
 			focusable="false"
 			viewBox="0 0 256 262"
 			xmlns="http://www.w3.org/2000/svg"
-			{...props}
 		>
 			<path
 				d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622l38.755 30.023l2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"
@@ -44,225 +34,125 @@ function GoogleIcon(props: React.ComponentProps<"svg">) {
 	);
 }
 
-function getFallbackName(email: string) {
-	return email.split("@")[0] || "TownSqr member";
-}
-
-export function AuthForm({ inviteCode, mode }: AuthFormProps) {
-	const navigate = useNavigate();
-	const queryClient = useQueryClient();
+export function AuthForm({
+	mode,
+	inviteCode,
+}: {
+	mode: "login" | "signup";
+	inviteCode?: string;
+}) {
+	const signup = mode === "signup";
 	const { data: providers } = useAuthProviders();
-	const [showSignupPassword, setShowSignupPassword] = React.useState(false);
-	const [error, setError] = React.useState<string | null>(null);
-	const [isPending, setIsPending] = React.useState(false);
-	const [isGooglePending, setIsGooglePending] = React.useState(false);
-	const isSignup = mode === "signup";
-	const shouldShowPassword = !isSignup || showSignupPassword;
-	const signupRedirectPath =
-		isSignup && inviteCode
-			? `/join?inviteCode=${encodeURIComponent(inviteCode)}`
-			: "/onboarding";
-	const signupErrorPath =
-		isSignup && inviteCode
-			? `/signup?inviteCode=${encodeURIComponent(inviteCode)}`
-			: "/signup";
-
-	async function handleGoogleSignIn() {
-		setError(null);
-		setIsGooglePending(true);
-
+	const [pending, setPending] = React.useState(false);
+	const [error, setError] = React.useState("");
+	const destination = inviteCode
+		? `/join?inviteCode=${encodeURIComponent(inviteCode)}`
+		: "/";
+	async function authenticate(form?: FormData) {
+		setPending(true);
+		setError("");
 		try {
-			const result = await authClient.signIn.social({
-				provider: "google",
-				callbackURL: isSignup ? signupRedirectPath : "/",
-				errorCallbackURL: isSignup ? signupErrorPath : "/login",
-				requestSignUp: isSignup,
-			});
-
-			if (result.error) {
-				setError(
-					result.error.code === "PROVIDER_NOT_FOUND"
-						? "Google sign-in is unavailable. Continue with your email and password."
-						: result.error.message || "Could not continue with Google.",
-				);
-				setIsGooglePending(false);
-			}
-		} catch {
-			setError("Could not continue with Google.");
-			setIsGooglePending(false);
-		}
-	}
-
-	async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		setError(null);
-
-		const formData = new FormData(event.currentTarget);
-		const email = String(formData.get("email") || "");
-		const password = String(formData.get("password") || "");
-
-		if (isSignup && !showSignupPassword) {
-			setShowSignupPassword(true);
-			window.requestAnimationFrame(() => {
-				document.getElementById("password")?.focus();
-			});
-			return;
-		}
-
-		setIsPending(true);
-
-		try {
-			const result = isSignup
-				? await authClient.signUp.email({
-						name: getFallbackName(email),
-						email,
-						password,
+			const email = String(form?.get("email") ?? "").trim();
+			const password = String(form?.get("password") ?? "");
+			const result = !form
+				? await authClient.signIn.social({
+						provider: "google",
+						callbackURL: destination,
+						requestSignUp: signup,
 					})
-				: await authClient.signIn.email({
-						email,
-						password,
-					});
-
-			if (result.error) {
-				setError(result.error.message || "Could not continue. Try again.");
-				return;
-			}
-
-			queryClient.removeQueries({ queryKey: authSessionQueryKey });
-			queryClient.removeQueries({ queryKey: onboardingStatusQueryKey });
-			queryClient.removeQueries({ queryKey: ["workspace"] });
-
-			if (isSignup && inviteCode) {
-				await acceptOrganizationInvite({ data: { inviteCode } });
-				await queryClient.invalidateQueries({
-					queryKey: onboardingStatusQueryKey,
-				});
-			}
-
-			await navigate({ to: isSignup && !inviteCode ? "/onboarding" : "/" });
-		} catch (caughtError) {
-			setError(
-				caughtError instanceof Error
-					? caughtError.message
-					: "Could not continue. Try again.",
-			);
-		} finally {
-			setIsPending(false);
+				: signup
+					? await authClient.signUp.email({
+							email,
+							password,
+							name: String(form.get("name")).trim(),
+						})
+					: await authClient.signIn.email({ email, password });
+			if (result.error)
+				throw new Error(result.error.message || "Please try again.");
+			if (form) window.location.assign(destination);
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : "Could not sign in.");
+			setPending(false);
 		}
 	}
-
 	return (
-		<main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
-			<section className="flex w-full max-w-[360px] flex-col">
-				<div className="mb-5">
-					<h1 className="text-xl font-semibold tracking-normal">
-						{isSignup ? "Create your account" : "Welcome back"}
-					</h1>
-					{isSignup ? (
-						<p className="mt-2 max-w-xs text-base font-medium leading-snug text-muted-foreground">
-							{inviteCode
-								? "Create your account to join the invited workspace."
-								: "Get started with a focused place for work conversations."}
-						</p>
-					) : null}
-				</div>
-
+		<main className="grid min-h-svh place-items-center px-5 py-10">
+			<section className="w-full max-w-[22rem]">
+				<h1 className="mb-6 text-xl font-semibold tracking-[-0.02em]">
+					{signup ? "Create your account" : "Sign in to TownSqr"}
+				</h1>
 				{providers.google && (
-					<>
-						<Button
-							disabled={isGooglePending || isPending}
-							onClick={handleGoogleSignIn}
-							type="button"
-							variant="outline"
-						>
-							<GoogleIcon />
-							{isGooglePending ? "Opening Google..." : "Continue with Google"}
-						</Button>
-						<div className="my-7 flex items-center gap-3">
-							<div className="h-px flex-1 rounded-full bg-gradient-to-r from-transparent to-border" />
-							<span className="text-xs font-medium text-muted-foreground">
-								or
-							</span>
-							<div className="h-px flex-1 rounded-full bg-gradient-to-l from-transparent to-border" />
-						</div>
-					</>
+					<Button
+						className="mb-5 w-full"
+						size="lg"
+						variant="outline"
+						disabled={pending}
+						onClick={() => void authenticate()}
+					>
+						<GoogleIcon />
+						Continue with Google
+					</Button>
 				)}
-
-				<form className="grid gap-4" onSubmit={handleSubmit}>
+				<form
+					className="grid gap-3.5"
+					onSubmit={(event) => {
+						event.preventDefault();
+						void authenticate(new FormData(event.currentTarget));
+					}}
+				>
+					{signup && (
+						<div className="grid gap-2">
+							<Label htmlFor="name">Name</Label>
+							<Input
+								id="name"
+								name="name"
+								autoComplete="name"
+								required
+								maxLength={80}
+								pattern=".*\S.*"
+							/>
+						</div>
+					)}
 					<div className="grid gap-2">
 						<Label htmlFor="email">Email</Label>
 						<Input
-							autoComplete="email"
 							id="email"
 							name="email"
-							onChange={() => {
-								if (isSignup) {
-									setShowSignupPassword(false);
-								}
-							}}
-							required
 							type="email"
+							autoComplete="email"
+							required
 						/>
 					</div>
-
-					{shouldShowPassword ? (
-						<div className="grid gap-2">
-							<Label htmlFor="password">Password</Label>
-							<Input
-								autoComplete={isSignup ? "new-password" : "current-password"}
-								id="password"
-								minLength={8}
-								name="password"
-								required
-								type="password"
-							/>
-						</div>
-					) : null}
-
-					{error ? (
-						<p className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+					<div className="grid gap-2">
+						<Label htmlFor="password">Password</Label>
+						<Input
+							id="password"
+							name="password"
+							type="password"
+							autoComplete={signup ? "new-password" : "current-password"}
+							required
+							minLength={8}
+						/>
+					</div>
+					{error && (
+						<p role="alert" className="text-sm text-destructive">
 							{error}
 						</p>
-					) : null}
-
-					<Button disabled={isPending}>
-						{isPending ? "Working..." : "Continue"}
+					)}
+					<Button type="submit" size="lg" className="mt-1" disabled={pending}>
+						{pending ? "Please wait…" : signup ? "Create account" : "Sign in"}
 					</Button>
 				</form>
-
-				<div className="mt-6 grid gap-1 text-xs leading-6 text-muted-foreground">
-					{isSignup ? (
-						<p>
-							By signing up, you agree to our{" "}
-							<a className="font-medium text-foreground underline" href="/">
-								Terms & Privacy
-							</a>
-							.
-						</p>
-					) : null}
-					<p>
-						{isSignup
-							? "Already have an account?"
-							: "Don't have an account yet?"}{" "}
-						<Link
-							className="font-medium text-foreground underline"
-							to={isSignup ? "/login" : "/signup"}
-						>
-							{isSignup ? "Log in" : "Sign up"}
-						</Link>
-					</p>
-					{isSignup ? null : (
-						<p>
-							Forgot password?{" "}
-							<a
-								className="font-medium text-foreground underline"
-								href="/login"
-							>
-								Reset
-							</a>
-						</p>
-					)}
-				</div>
+				<p className="mt-6 text-center text-sm text-muted-foreground">
+					{signup ? "Already have an account? " : "New to TownSqr? "}
+					<Link
+						className="font-medium text-foreground hover:underline"
+						to={signup ? "/login" : "/signup"}
+						search={{ inviteCode }}
+					>
+						{signup ? "Sign in" : "Sign up"}
+					</Link>
+				</p>
 			</section>
 		</main>
 	);

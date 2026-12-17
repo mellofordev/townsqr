@@ -7,16 +7,8 @@ export interface AppEnv {
 	BETTER_AUTH_URL?: string;
 	CORE_DB: D1Database;
 	[key: WorkspaceBinding]: D1Database;
-	EMAIL_FROM?: string;
-	EMAIL_REPLY_TO?: string;
 	GOOGLE_CLIENT_ID?: string;
 	GOOGLE_CLIENT_SECRET?: string;
-	MEDIA_BUCKET?: unknown;
-	CHAT_ROOM?: unknown;
-	RESEND_API_KEY?: string;
-	TOWNSQR_EMAIL_ENABLED?: string;
-	TOWNSQR_EMAIL_FROM?: string;
-	TOWNSQR_EMAIL_REPLY_TO?: string;
 }
 
 export function getEnv(): AppEnv {

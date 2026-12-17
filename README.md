@@ -1,6 +1,15 @@
 # TownSqr
 
-TownSqr is a team chat and collaboration app in development using TanStack Start, Cloudflare Workers, Better Auth and Drizzle. One shared D1 database stores accounts and memberships. Each workspace gets a dedicated D1 database for channels and invitations. Chat is still a placeholder.
+TownSqr is a workspace feed built with TanStack Start, Cloudflare Workers, Better Auth and Drizzle. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
+
+## Using TownSqr
+
+1. Create an account and name a workspace, or join one with an invite link or code. New workspaces start with `#general`.
+2. Owners and admins can create channels with **+** and share an invite from **Invite people**. Anyone with the code can join as a member. Every member can read and post in all channels.
+3. **Feed** shows the newest posts across the workspace. Pick a destination in the composer or open a channel to post there. Use **Cmd+Enter** or **Ctrl+Enter** to send.
+4. Choose **Comment** on a post or **Reply** on any comment. The smile button adds emoji reactions. Select a reaction again to remove your own.
+
+The feed checks for new activity every 10 seconds while visible. A page contains up to 20 top-level posts with all their replies. Use the workspace menu to switch between joined workspaces.
 
 ## Local development
 
@@ -14,12 +23,12 @@ bun run db:migrate
 bun run dev
 ```
 
-Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [.env.example](.env.example) for Google sign-in and email delivery settings.
+Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [.env.example](.env.example) for optional Google sign-in.
 
 - `bun run db:generate` generates separate core and workspace migrations after schema changes.
 - `bun run db:migrate` applies pending migrations to every configured **local** D1 binding.
 - `bun run db:capacity` lists free local workspace bindings.
-- `bun run test` checks onboarding, tenant isolation and capacity management with disposable databases and email disabled.
+- `bun run test` checks workspace isolation, nested replies, reactions, pagination, tooltip timing and capacity management with disposable databases.
 - `bun run typecheck` and `bun run build` check TypeScript and build the Worker.
 
 To add local capacity, copy a workspace entry in [wrangler.jsonc](wrangler.jsonc). Give it a new numeric suffix and database name. Keep `drizzle/d1/workspace`, run `bun run db:migrate` and restart the dev server. Keep existing binding names stable.

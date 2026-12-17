@@ -5,14 +5,19 @@ import { getCoreDb, getWorkspaceDb } from "#/db/index.ts";
 import { organization, organizationMember } from "#/db/schema.ts";
 import { getAuthProviders } from "#/lib/auth-session.ts";
 import { acceptOrganizationInvite } from "#/lib/invites.ts";
-import { completeOnboarding, getOnboardingStatus } from "#/lib/onboarding.ts";
 import {
-	createOrganizationChannel,
-	createOrganizationInvite,
-	getWorkspaceSettings,
+	conversations,
+	deletePost,
+	getFeed,
+	publish,
+	setReaction,
+} from "#/lib/feed.ts";
+import {
+	createChannel,
+	deleteChannel,
+	createWorkspace,
 	getWorkspaceSummary,
-	updateOrganizationChannel,
-	updateOrganizationMemberRole,
+	switchWorkspace,
 } from "#/lib/workspace.ts";
 import { createRequestContext } from "#/server/context.ts";
 import type { AppEnv } from "#/server/env.ts";
@@ -35,12 +40,12 @@ vi.mock("@tanstack/react-start/server", () => ({
 // Invoke the real validators and server handlers without the TanStack HTTP transport.
 vi.mock("@tanstack/react-start", () => ({
 	createServerFn: () => ({
-		validator(validate: (input: unknown) => unknown) {
+		validator(schema: { parse: (input: unknown) => unknown }) {
 			return {
 				handler:
 					(fn: (options: { data: unknown }) => unknown) =>
-					({ data }: { data: unknown }) =>
-						fn({ data: validate(data) }),
+					async ({ data }: { data: unknown }) =>
+						fn({ data: schema.parse(data) }),
 			};
 		},
 		handler: (fn: unknown) => fn,
@@ -61,7 +66,6 @@ beforeEach(async () => {
 	env = {
 		BETTER_AUTH_SECRET: crypto.randomUUID(),
 		BETTER_AUTH_URL: "http://localhost:3000",
-		TOWNSQR_EMAIL_ENABLED: "false",
 		CORE_DB: await mf.getD1Database("CORE_DB"),
 		WORKSPACE_DB_001: await mf.getD1Database("WORKSPACE_DB_001"),
 		WORKSPACE_DB_002: await mf.getD1Database("WORKSPACE_DB_002"),
@@ -150,74 +154,44 @@ async function login(name: string, action = "sign-up") {
 	return client.cookie;
 }
 
-function setup(inviteCode: string, channelNames = ["General"]) {
-	return completeOnboarding({
-		data: {
-			organizationName: inviteCode,
-			organizationType: "startup",
-			inviteCode,
-			channelNames,
-		},
-	});
+function setup(name: string) {
+	return createWorkspace({ data: { name } });
 }
 
-test("Better Auth, isolated workspace settings, invite retry and explicit active membership", async () => {
+test("workspace creation is idempotent, joins select a membership, and switching requires membership", async () => {
 	await login("alice");
 	const owner = await login("alice", "sign-in");
-	const { organizationId: a } = await setup("TEAMAA");
-	expect((await setup("TEAMAA")).organizationId).toBe(a);
-	const channel = await createOrganizationChannel({
-		data: { organizationId: a, name: "Private" },
-	});
-	expect.assert(channel.id);
-	await updateOrganizationChannel({
-		data: { organizationId: a, channelId: channel.id, name: "Project" },
-	});
-	const invite = {
-		organizationId: a,
-		channelAccess: "selected-only",
-		channelIds: [channel.id],
-		email: "bob@example.com",
-		role: "member",
-	};
-	vi.spyOn(console, "info").mockImplementation(() => {});
-	await createOrganizationInvite({ data: invite });
-	await createOrganizationInvite({ data: invite });
-	const settings = await getWorkspaceSettings({ data: a });
-	expect(settings?.invites).toMatchObject([
-		{ channelIds: [channel.id], status: "pending" },
-	]);
-	expect(settings?.channels.map((c) => c.name)).toContain("Project");
-
-	const bob = await login("bob");
-	const { organizationId: b } = await setup("TEAMBB");
-	expect(await getWorkspaceSummary({ data: a })).toBeNull();
+	const { organizationId: a } = await setup("Alice");
+	expect((await setup("Alice")).organizationId).toBe(a);
+	const workspace = await getWorkspaceSummary();
+	expect.assert(workspace?.inviteCode);
+	expect(workspace.user.email).toBe("alice@example.com");
+	expect(workspace.channels.map((c) => c.slug)).toEqual(["general"]);
+	expect(workspace).not.toHaveProperty("databaseBinding");
+	const create = () =>
+		createChannel({ data: { organizationId: a, name: "New Project" } });
+	expect(await create()).toEqual({ slug: "new-project" });
+	await expect(create()).rejects.toMatchObject({ status: 409 });
+	await login("bob");
+	const { organizationId: b } = await setup("Bob");
 	await expect(
-		createOrganizationChannel({ data: { organizationId: a, name: "Invalid" } }),
+		switchWorkspace({ data: { organizationId: a } }),
 	).rejects.toMatchObject({ status: 404 });
-	expect((await getWorkspaceSummary({ data: b }))?.channels).toHaveLength(1);
+	await expect(create()).rejects.toMatchObject({ status: 404 });
 	for (let i = 0; i < 2; i++)
-		await acceptOrganizationInvite({ data: { inviteCode: "TEAMAA" } });
-	const status = await getOnboardingStatus();
-	expect(status.organization).toMatchObject({ id: a, inviteCode: "" });
-	expect(status.organization).not.toHaveProperty("databaseBinding");
-	expect((await getWorkspaceSettings({ data: a }))?.invites).toEqual([]);
-	await expect(
-		createOrganizationChannel({ data: { organizationId: a, name: "Invalid" } }),
-	).rejects.toMatchObject({ status: 403 });
+		await acceptOrganizationInvite({
+			data: { inviteCode: workspace.inviteCode },
+		});
+	const joined = await getWorkspaceSummary();
+	expect(joined?.user.email).toBe("bob@example.com");
+	expect(joined?.id).toBe(a);
+	expect(joined?.inviteCode).toBeNull();
+	expect(joined?.choices).toHaveLength(2);
+	expect(joined?.channels.map((c) => c.slug)).toContain("new-project");
+	await expect(create()).rejects.toMatchObject({ status: 403 });
+	await switchWorkspace({ data: { organizationId: b } });
+	expect((await getWorkspaceSummary())?.id).toBe(b);
 	client.cookie = owner;
-	const joined = await getWorkspaceSettings({ data: a });
-	expect(joined?.members).toHaveLength(2);
-	expect(joined?.invites[0].status).toBe("accepted");
-	const member = joined?.members.find(
-		(m) => m.user.email === "bob@example.com",
-	);
-	expect.assert(member);
-	await updateOrganizationMemberRole({
-		data: { organizationId: a, memberId: member.id, role: "admin" },
-	});
-	client.cookie = bob;
-	expect((await getWorkspaceSummary({ data: a }))?.member.role).toBe("admin");
 	const core = getCoreDb(env);
 	const placements = await core.select().from(organization);
 	expect(new Set(placements.map((p) => p.databaseBinding)).size).toBe(2);
@@ -244,7 +218,6 @@ test("a new Worker binding enables signup without changing existing assignments"
 	await expect(setup("FULL02")).rejects.toMatchObject({ status: 503 });
 
 	env.WORKSPACE_DB_017 = spare;
-	await expect(setup("FULL01")).rejects.toMatchObject({ status: 409 });
 	const second = await setup("FULL02");
 	const rows = await getCoreDb(env)
 		.select()
@@ -265,14 +238,10 @@ test("concurrent creators cannot claim the same database", async () => {
 		[first, second].map((ctx, index) =>
 			provisionWorkspace(ctx, {
 				name: `Workspace ${index}`,
-				type: "startup",
-				inviteCode: `TEAM0${index}`,
-				channels: [{ name: "General", slug: "general" }],
-				inviteEmails: [],
 			}),
 		),
 	);
-	const [a, b] = results.map((result) => result.workspace);
+	const [a, b] = results;
 	expect(a.databaseBinding).not.toEqual(b.databaseBinding);
 	await getWorkspaceDb(env, a);
 	await getWorkspaceDb(env, b);
@@ -283,16 +252,16 @@ test("a retry after failed core activation reuses committed workspace data", asy
 	await env.CORE_DB.prepare(
 		"CREATE TRIGGER fail_activation BEFORE INSERT ON organization_member BEGIN SELECT RAISE(ABORT,'simulate failure'); END",
 	).run();
-	await expect(setup("RETRY2", ["Original"])).rejects.toThrow();
-	expect((await getOnboardingStatus()).organization).toBeNull();
+	await expect(setup("Original")).rejects.toThrow();
+	expect(await getWorkspaceSummary()).toBeNull();
 	expect(await getCoreDb(env).select().from(organization)).toMatchObject([
 		{ state: "provisioning" },
 	]);
 	await env.CORE_DB.prepare("DROP TRIGGER fail_activation").run();
-	const { organizationId } = await setup("RETRY2", ["Duplicate"]);
-	const summary = await getWorkspaceSummary({ data: organizationId });
-	expect(summary?.channels).toMatchObject([{ name: "Original" }]);
-	expect(summary?.members).toHaveLength(1);
+	await setup("Duplicate");
+	const summary = await getWorkspaceSummary();
+	expect(summary?.name).toBe("Original");
+	expect(summary?.channels).toMatchObject([{ name: "general" }]);
 });
 
 test("a failed tenant batch rolls back and can resume on the reserved binding", async () => {
@@ -304,7 +273,7 @@ test("a failed tenant batch rolls back and can resume on the reserved binding", 
 		)
 		.run();
 	await expect(setup("RETRY1")).rejects.toThrow();
-	expect((await getOnboardingStatus()).organization).toBeNull();
+	expect(await getWorkspaceSummary()).toBeNull();
 	expect(
 		await db.prepare("SELECT count(*) AS n FROM workspace_identity").first("n"),
 	).toBe(0);
@@ -319,35 +288,273 @@ test("a failed tenant batch rolls back and can resume on the reserved binding", 
 	]);
 });
 
-test("large onboarding and channel selection stay under D1's statement parameter cap", async () => {
-	await login("bulk");
-	vi.spyOn(console, "info").mockImplementation(() => {});
-	const { organizationId } = await completeOnboarding({
-		data: {
-			organizationName: "Bulk",
-			organizationType: "startup",
-			inviteCode: "BULK01",
-			inviteEmails: Array.from(
-				{ length: 105 },
-				(_, i) => `person${i}@example.com`,
-			),
-			channelNames: Array.from({ length: 105 }, (_, i) => `channel-${i}`),
-		},
-	});
-	const settings = await getWorkspaceSettings({ data: organizationId });
-	expect(settings?.invites).toHaveLength(105);
-	expect(settings?.channels).toHaveLength(105);
-	await createOrganizationInvite({
+test("posts, nested replies and reactions are scoped to a workspace and shared by members", async () => {
+	await login("alex");
+	await setup("Studio");
+	const studio = await getWorkspaceSummary();
+	expect.assert(studio?.inviteCode);
+	const organizationId = studio.id;
+	const channelId = studio.channels[0].id;
+	const feed = () =>
+		getFeed({ data: { organizationId, channelId, before: null } });
+	const root = await publish({
 		data: {
 			organizationId,
-			channelAccess: "selected-only",
-			channelIds: settings?.channels.map((c) => c.id),
-			email: "new@example.com",
-			role: "member",
+			target: { kind: "channel", channelId },
+			body: "  First post ",
 		},
 	});
-	const updated = await getWorkspaceSettings({ data: organizationId });
+	const reply = (parentId: number) =>
+		publish({
+			data: {
+				organizationId,
+				target: { kind: "reply", parentId },
+				body: "Comment",
+			},
+		});
+	const react = (active: boolean) =>
+		setReaction({
+			data: { organizationId, postId: root, emoji: "👍", active },
+		});
+	await react(true);
+	await react(true);
+	await login("sam");
+	await setup("Another team");
+	await expect(feed()).rejects.toMatchObject({ status: 404 });
+	await expect(reply(root)).rejects.toMatchObject({ status: 404 });
+	await expect(react(true)).rejects.toMatchObject({ status: 404 });
+	await acceptOrganizationInvite({ data: { inviteCode: studio.inviteCode } });
+	expect((await feed()).posts[0]).toMatchObject({
+		body: "First post",
+		authorName: "alex",
+		reactions: [{ emoji: "👍", mine: false, count: 1 }],
+	});
+	const comment = await reply(root);
+	const nested = await reply(comment);
+	const deeper = await reply(nested);
+	await react(true);
+	await setReaction({
+		data: { organizationId, postId: nested, emoji: "🎉", active: true },
+	});
+	expect((await feed()).posts).toMatchObject([
+		{
+			id: root,
+			parentId: null,
+			reactions: [{ emoji: "👍", mine: true, count: 2 }],
+		},
+		{ id: comment, parentId: root, authorName: "sam" },
+		{
+			id: nested,
+			parentId: comment,
+			reactions: [{ emoji: "🎉", mine: true, count: 1 }],
+		},
+		{ id: deeper, parentId: nested, channelId },
+	]);
+	const [conversation] = conversations((await feed()).posts);
+	expect(conversation.replies[0].replies[0].replies[0].id).toBe(deeper);
+	expect(conversation.commentCount).toBe(3);
+	await react(false);
+	expect((await feed()).posts[0].reactions).toEqual([
+		{ emoji: "👍", mine: false, count: 1 },
+	]);
+	await expect(reply(900)).rejects.toMatchObject({ status: 404 });
+	await expect(
+		publish({
+			data: {
+				organizationId,
+				target: { kind: "channel", channelId: "missing" },
+				body: "No",
+			},
+		}),
+	).rejects.toMatchObject({ status: 404 });
+	await expect(
+		publish({
+			data: {
+				organizationId,
+				target: { kind: "channel", channelId },
+				body: "   ",
+			},
+		}),
+	).rejects.toThrow();
+	client.cookie = "";
+	await expect(feed()).rejects.toMatchObject({ status: 401 });
+});
+
+test("older pages keep complete conversations and channel feeds exclude unrelated posts", async () => {
+	await login("pat");
+	const { organizationId } = await setup("Team");
+	await createChannel({ data: { organizationId, name: "Support" } });
+	const workspace = await getWorkspaceSummary();
+	expect.assert(workspace);
+	const [general, support] = workspace.channels;
+	const post = (channelId: string) =>
+		publish({
+			data: {
+				organizationId,
+				target: { kind: "channel", channelId },
+				body: "Update",
+			},
+		});
+	const root = await post(support.id);
+	for (let i = 0; i < 20; i++) await post(general.id);
+	const reply = await publish({
+		data: {
+			organizationId,
+			target: { kind: "reply", parentId: root },
+			body: "Late reply",
+		},
+	});
+	const page = await getFeed({
+		data: { organizationId, channelId: null, before: null },
+	});
+	expect(page.posts).toHaveLength(20);
+	expect(page.before).toBeTruthy();
+	expect(page.posts.every((p) => p.channelId === general.id)).toBe(true);
+	const older = await getFeed({
+		data: { organizationId, channelId: null, before: page.before },
+	});
+	expect(older.posts.map((p) => p.id)).toEqual([root, reply]);
+	expect(older.before).toBeNull();
+	const filtered = await getFeed({
+		data: { organizationId, channelId: support.id, before: null },
+	});
+	expect(filtered).toEqual(older);
+	const detail = (postId: typeof root, channelId: string | null) =>
+		getFeed({ data: { organizationId, postId, channelId, before: null } });
+	expect(await detail(root, null)).toEqual(older);
+	expect(await detail(root, support.id)).toEqual(older);
+	expect((await detail(root, general.id)).posts).toEqual([]);
+	expect((await detail(reply, null)).posts).toEqual([]);
+});
+
+test("deletion is author-only, preserving other replies until the last one is removed", async () => {
+	const owner = await login("lee");
+	const { organizationId } = await setup("Workshop");
+	const workspace = await getWorkspaceSummary();
+	expect.assert(workspace?.inviteCode);
+	const channelId = workspace.channels[0].id;
+	const feed = async () =>
+		(await getFeed({ data: { organizationId, channelId, before: null } }))
+			.posts;
+	const write = (body: string, parentId?: number) =>
+		publish({
+			data: {
+				organizationId,
+				body,
+				target: parentId
+					? { kind: "reply", parentId }
+					: { kind: "channel", channelId },
+			},
+		});
+	const remove = (postId: number) =>
+		deletePost({ data: { organizationId, postId } });
+	const root = await write("Sensitive text");
+	const other = await write("Other conversation");
+	const member = await login("em");
+	await expect(remove(root)).rejects.toMatchObject({ status: 404 });
+	await acceptOrganizationInvite({
+		data: { inviteCode: workspace.inviteCode },
+	});
+	const comment = await write("Comment", root);
+	const nested = await write("Reply", comment);
+	const sibling = await write("Sibling", root);
+	const react = () =>
+		setReaction({
+			data: { organizationId, postId: root, emoji: "👍", active: true },
+		});
+	await react();
+	await expect(remove(root)).rejects.toMatchObject({ status: 404 });
+	expect((await feed())[0]).toMatchObject({
+		canDelete: false,
+		body: "Sensitive text",
+		reactions: [{ count: 1 }],
+	});
+	client.cookie = owner;
+	await expect(remove(comment)).rejects.toMatchObject({ status: 404 });
+	expect((await feed())[0].canDelete).toBe(true);
+	await remove(root);
+	await expect(remove(root)).rejects.toMatchObject({ status: 404 });
+	await expect(react()).rejects.toMatchObject({ status: 404 });
+	await expect(write("Late comment", root)).rejects.toMatchObject({
+		status: 404,
+	});
+	client.cookie = member;
+	await remove(comment);
+	expect(await feed()).toMatchObject([
+		{ id: root, body: null, authorName: "", canDelete: false, reactions: [] },
+		{ id: other },
+		{ id: comment, body: null, canDelete: false },
+		{ id: nested, body: "Reply", canDelete: true },
+		{ id: sibling, body: "Sibling" },
+	]);
 	expect(
-		updated?.invites.find((i) => i.email === "new@example.com")?.channelIds,
-	).toHaveLength(105);
+		conversations(await feed()).find((c) => c.id === root)?.commentCount,
+	).toBe(2);
+	await remove(nested);
+	expect((await feed()).map((p) => p.id)).toEqual([root, other, sibling]);
+	await remove(sibling);
+	expect((await feed()).map((p) => p.id)).toEqual([other]);
+});
+
+test("only admins and owners can delete channels and deletion is scoped to one channel", async () => {
+	const owner = await login("jules");
+	const { organizationId } = await setup("Studio");
+	await createChannel({ data: { organizationId, name: "Support" } });
+	const workspace = await getWorkspaceSummary();
+	expect.assert(workspace?.inviteCode);
+	const [general, support] = workspace.channels;
+	const remove = (channelId: string) =>
+		deleteChannel({ data: { organizationId, channelId } });
+	const post = (channelId: string) =>
+		publish({
+			data: {
+				organizationId,
+				target: { kind: "channel", channelId },
+				body: "Question",
+			},
+		});
+	const keep = await post(general.id);
+	const root = await post(support.id);
+	const member = await login("sam");
+	await expect(remove(support.id)).rejects.toMatchObject({ status: 404 });
+	await acceptOrganizationInvite({
+		data: { inviteCode: workspace.inviteCode },
+	});
+	await expect(remove(support.id)).rejects.toMatchObject({ status: 403 });
+	const comment = await publish({
+		data: {
+			organizationId,
+			body: "Answer",
+			target: { kind: "reply", parentId: root },
+		},
+	});
+	await setReaction({
+		data: { organizationId, postId: comment, emoji: "👍", active: true },
+	});
+	const session = await getWorkspaceSummary();
+	expect.assert(session);
+	await env.CORE_DB.prepare(
+		"update organization_member set role = 'admin' where user_id = ? and organization_id = ?",
+	)
+		.bind(session.user.id, organizationId)
+		.run();
+	client.cookie = member;
+	await remove(support.id);
+	await expect(remove(support.id)).rejects.toMatchObject({ status: 404 });
+	expect((await getWorkspaceSummary())?.channels).toEqual([general]);
+	expect(
+		(
+			await getFeed({ data: { organizationId, channelId: null, before: null } })
+		).posts.map((p) => p.id),
+	).toEqual([keep]);
+	expect(
+		await env.WORKSPACE_DB_001.prepare(
+			"select count(*) as n from reaction",
+		).first("n"),
+	).toBe(0);
+	client.cookie = owner;
+	await remove(general.id);
+	expect((await getWorkspaceSummary())?.channels).toEqual([]);
+	await createChannel({ data: { organizationId, name: "New channel" } });
+	expect((await getWorkspaceSummary())?.channels).toHaveLength(1);
 });

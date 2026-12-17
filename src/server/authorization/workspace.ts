@@ -12,6 +12,6 @@ export function assertCanManageWorkspace(role: string) {
 	throw appError(
 		"WORKSPACE_FORBIDDEN",
 		403,
-		"You need admin access to manage workspace settings.",
+		"You need admin access to manage channels.",
 	);
 }

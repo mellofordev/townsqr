@@ -1,19 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
-
+import { WorkspacePage } from "#/components/workspace.tsx";
+import { postSearch } from "#/lib/model.ts";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 
 export const Route = createFileRoute("/")({
+	validateSearch: postSearch,
 	loader: requireWorkspaceRoute,
 	component: FeedPage,
-	head: () => ({
-		meta: [{ title: "Feed | TownSqr" }],
-	}),
+	head: () => ({ meta: [{ title: "Feed | TownSqr" }] }),
 });
 
 function FeedPage() {
 	return (
-		<div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6 px-6 py-6">
-			feed
-		</div>
+		<WorkspacePage
+			postId={Route.useSearch().post}
+			workspace={Route.useLoaderData()}
+			channel={null}
+		/>
 	);
 }
