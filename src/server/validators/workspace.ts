@@ -3,34 +3,12 @@ import {
 	assertEmail,
 	assertOrganizationRole,
 	isRecord,
+	parseChannel,
 	readOptionalStringArray,
 	readString,
 } from "#/server/validators/shared.ts";
 
-export interface CreateOrganizationInviteData {
-	channelAccess: "all-current" | "selected-only";
-	channelIds?: string[];
-	email: string;
-	role: string;
-}
-
-export interface CreateOrganizationChannelData {
-	name: string;
-}
-
-export interface UpdateOrganizationChannelData {
-	channelId: string;
-	name: string;
-}
-
-export interface UpdateOrganizationMemberRoleData {
-	memberId: string;
-	role: string;
-}
-
-export function validateCreateOrganizationInvite(
-	value: unknown,
-): CreateOrganizationInviteData {
+export function validateCreateOrganizationInvite(value: unknown) {
 	if (!isRecord(value)) {
 		throw appError("INVITE_INVALID", 400, "Invalid invitation data.");
 	}
@@ -46,9 +24,19 @@ export function validateCreateOrganizationInvite(
 		throw appError("INVITE_INVALID", 400, "Select valid channel access.");
 	}
 
+	const channelIds =
+		channelAccess === "selected-only"
+			? [
+					...new Set(
+						readOptionalStringArray(value, "channelIds", "INVITE_INVALID"),
+					),
+				]
+			: [];
+	if (channelAccess === "selected-only" && !channelIds.length)
+		throw appError("INVITE_INVALID", 400, "Select at least one channel.");
 	return {
-		channelAccess,
-		channelIds: readOptionalStringArray(value, "channelIds", "INVITE_INVALID"),
+		organizationId: validateWorkspaceId(value.organizationId),
+		channelIds,
 		email: assertEmail(
 			readString(
 				value,
@@ -63,44 +51,45 @@ export function validateCreateOrganizationInvite(
 	};
 }
 
-export function validateCreateOrganizationChannel(
-	value: unknown,
-): CreateOrganizationChannelData {
+export function validateCreateOrganizationChannel(value: unknown) {
 	if (!isRecord(value)) {
 		throw appError("CHANNEL_INVALID", 400, "Invalid channel data.");
 	}
 
 	return {
-		name: readString(value, "name", "Enter a channel name.", "CHANNEL_INVALID"),
+		organizationId: validateWorkspaceId(value.organizationId),
+		...parseChannel(
+			readString(value, "name", "Enter a channel name.", "CHANNEL_INVALID"),
+		),
 	};
 }
 
-export function validateUpdateOrganizationChannel(
-	value: unknown,
-): UpdateOrganizationChannelData {
+export function validateUpdateOrganizationChannel(value: unknown) {
 	if (!isRecord(value)) {
 		throw appError("CHANNEL_INVALID", 400, "Invalid channel data.");
 	}
 
 	return {
+		organizationId: validateWorkspaceId(value.organizationId),
 		channelId: readString(
 			value,
 			"channelId",
 			"Select a valid channel.",
 			"CHANNEL_INVALID",
 		),
-		name: readString(value, "name", "Enter a channel name.", "CHANNEL_INVALID"),
+		...parseChannel(
+			readString(value, "name", "Enter a channel name.", "CHANNEL_INVALID"),
+		),
 	};
 }
 
-export function validateUpdateOrganizationMemberRole(
-	value: unknown,
-): UpdateOrganizationMemberRoleData {
+export function validateUpdateOrganizationMemberRole(value: unknown) {
 	if (!isRecord(value)) {
 		throw appError("MEMBER_INVALID", 400, "Invalid member data.");
 	}
 
 	return {
+		organizationId: validateWorkspaceId(value.organizationId),
 		memberId: readString(
 			value,
 			"memberId",
@@ -111,4 +100,11 @@ export function validateUpdateOrganizationMemberRole(
 			readString(value, "role", "Select a valid role.", "MEMBER_INVALID"),
 		),
 	};
+}
+
+export function validateWorkspaceId(id: unknown) {
+	if (typeof id !== "string" || !id.trim()) {
+		throw appError("WORKSPACE_NOT_FOUND", 404, "Workspace unavailable.");
+	}
+	return id;
 }

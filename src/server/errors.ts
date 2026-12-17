@@ -10,6 +10,7 @@ export type AppErrorCode =
 	| "MEMBER_NOT_FOUND"
 	| "ONBOARDING_INVALID"
 	| "WORKSPACE_FORBIDDEN"
+	| "WORKSPACE_UNAVAILABLE"
 	| "WORKSPACE_NOT_FOUND";
 
 export class AppError extends Error {

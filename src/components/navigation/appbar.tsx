@@ -6,11 +6,9 @@ import {
 	HomeIcon,
 } from "@heroicons/react/24/outline";
 import { Link } from "@tanstack/react-router";
-import type * as React from "react";
 
-import { Button } from "#/components/ui/button.tsx";
+import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import {
-	Sidebar,
 	SidebarContent,
 	SidebarFooter,
 	SidebarGroup,
@@ -18,7 +16,8 @@ import {
 	SidebarHeader,
 	SidebarMenu,
 	SidebarMenuItem,
-	SidebarProvider,
+	SidebarTrigger,
+	useSidebar,
 } from "#/components/ui/sidebar.tsx";
 import {
 	Tooltip,
@@ -68,125 +67,121 @@ export function Appbar({
 	user = { name: "TownSqr Member", status: "online" },
 }: AppbarProps) {
 	const userInitials = getInitials(user.name);
+	const { setOpenMobile } = useSidebar();
+	const closeNavigation = () => setOpenMobile(false);
+	const iconLink = buttonVariants({ size: "icon", variant: "ghost" });
 
 	return (
 		<TooltipProvider>
-			<SidebarProvider
-				className="h-svh min-h-0 w-auto flex-none overflow-hidden"
-				style={
-					{
-						"--sidebar-width": "4.75rem",
-						"--sidebar-width-icon": "4.75rem",
-					} as React.CSSProperties
-				}
+			<nav
+				aria-label="Main"
+				className={cn(
+					"flex h-full w-[4.75rem] flex-none flex-col border-r border-sidebar-border bg-background",
+					className,
+				)}
 			>
-				<Sidebar
-					className={cn(
-						"h-svh min-h-0 border-r border-sidebar-border bg-white",
-						className,
-					)}
-					collapsible="none"
-				>
-					<SidebarHeader className="items-center px-2 py-3">
-						<Button aria-label="TownSqr" asChild size="icon" variant="ghost">
-							<Link to="/">
-								<BuildingOffice2Icon className="size-5" />
-							</Link>
-						</Button>
-					</SidebarHeader>
+				<SidebarHeader className="items-center px-2 py-3">
+					<Link
+						to="/"
+						aria-label="TownSqr"
+						className={iconLink}
+						onClick={closeNavigation}
+					>
+						<BuildingOffice2Icon className="size-5" />
+					</Link>
+				</SidebarHeader>
 
-					<SidebarContent className="items-center px-2">
-						<SidebarGroup className="p-0">
-							<SidebarGroupContent>
-								<SidebarMenu className="items-center gap-3">
-									{items.map((item) => {
-										const Icon = item.icon;
-										const isActive = !settingsActive && item.id === activeItem;
+				<SidebarContent className="items-center px-2">
+					<SidebarGroup className="p-0">
+						<SidebarGroupContent>
+							<SidebarMenu className="items-center gap-3">
+								{items.map((item) => {
+									const Icon = item.icon;
+									const isActive = !settingsActive && item.id === activeItem;
 
-										return (
-											<SidebarMenuItem key={item.id}>
-												<Tooltip>
-													<TooltipTrigger asChild>
-														<Button
-															aria-current={isActive ? "page" : undefined}
-															aria-label={item.label}
-															asChild
-															size="icon"
-															variant="ghost"
-														>
-															<Link to={item.to}>
-																<Icon
-																	className={cn(
-																		"size-5 text-muted-foreground",
-																		isActive && "text-foreground",
-																	)}
-																/>
-															</Link>
-														</Button>
-													</TooltipTrigger>
-													<TooltipContent side="right">
-														{item.label}
-														{item.badgeLabel ? (
-															<span className="text-background/70">
-																{item.badgeLabel}
-															</span>
-														) : null}
-													</TooltipContent>
-												</Tooltip>
-											</SidebarMenuItem>
-										);
-									})}
-								</SidebarMenu>
-							</SidebarGroupContent>
-						</SidebarGroup>
-					</SidebarContent>
+									return (
+										<SidebarMenuItem key={item.id}>
+											<Tooltip>
+												<TooltipTrigger
+													render={
+														<Link
+															to={item.to}
+															className={iconLink}
+															onClick={closeNavigation}
+														/>
+													}
+													aria-current={isActive ? "page" : undefined}
+													aria-label={item.label}
+												>
+													<Icon
+														className={cn(
+															"size-5 text-muted-foreground",
+															isActive && "text-foreground",
+														)}
+													/>
+												</TooltipTrigger>
+												<TooltipContent side="right">
+													{item.label}
+													{item.badgeLabel ? (
+														<span className="text-background/70">
+															{item.badgeLabel}
+														</span>
+													) : null}
+												</TooltipContent>
+											</Tooltip>
+										</SidebarMenuItem>
+									);
+								})}
+							</SidebarMenu>
+						</SidebarGroupContent>
+					</SidebarGroup>
+				</SidebarContent>
 
-					<SidebarFooter className="items-center gap-2 px-2 py-3">
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<Button
-									aria-current={settingsActive ? "page" : undefined}
-									aria-label="Organization settings"
-									asChild
-									size="icon"
-									variant="ghost"
-								>
-									<Link to="/settings/organization">
-										<Cog6ToothIcon
-											className={cn(
-												"size-5 text-muted-foreground",
-												settingsActive && "text-foreground",
-											)}
-										/>
-									</Link>
-								</Button>
-							</TooltipTrigger>
-							<TooltipContent side="right">
-								Organization settings
-							</TooltipContent>
-						</Tooltip>
+				<SidebarFooter className="items-center gap-2 px-2 py-3">
+					<SidebarTrigger aria-keyshortcuts="Meta+b Control+b" />
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<Link
+									to="/settings/organization"
+									className={iconLink}
+									onClick={closeNavigation}
+								/>
+							}
+							aria-current={settingsActive ? "page" : undefined}
+							aria-label="Organization settings"
+						>
+							<Cog6ToothIcon
+								className={cn(
+									"size-5 text-muted-foreground",
+									settingsActive && "text-foreground",
+								)}
+							/>
+						</TooltipTrigger>
+						<TooltipContent side="right">Organization settings</TooltipContent>
+					</Tooltip>
 
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<Button aria-label={user.name} size="icon" variant="ghost">
-									{user.imageUrl ? (
-										<img
-											alt=""
-											className="size-6 rounded-full object-cover"
-											src={user.imageUrl}
-										/>
-									) : (
-										<span className="flex size-4 items-center justify-center rounded-full bg-secondary text-sm font-medium text-secondary-foreground">
-											{userInitials}
-										</span>
-									)}
-								</Button>
-							</TooltipTrigger>
-							<TooltipContent side="right">{user.name}</TooltipContent>
-						</Tooltip>
-					</SidebarFooter>
-				</Sidebar>
-			</SidebarProvider>
+					<Tooltip>
+						<TooltipTrigger
+							aria-label={user.name}
+							render={<Button size="icon" variant="ghost" />}
+						>
+							{user.imageUrl ? (
+								<img
+									alt=""
+									className="size-6 rounded-full object-cover"
+									src={user.imageUrl}
+								/>
+							) : (
+								<span className="flex size-4 items-center justify-center rounded-full bg-secondary text-sm font-medium text-secondary-foreground">
+									{userInitials}
+								</span>
+							)}
+						</TooltipTrigger>
+						<TooltipContent side="right">{user.name}</TooltipContent>
+					</Tooltip>
+				</SidebarFooter>
+			</nav>
 		</TooltipProvider>
 	);
 }

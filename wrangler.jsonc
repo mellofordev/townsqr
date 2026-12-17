@@ -2,6 +2,25 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "townsqr",
   "compatibility_date": "2026-06-27",
-  "compatibility_flags": ["nodejs_compat"],
-  "main": "@tanstack/react-start/server-entry"
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "main": "@tanstack/react-start/server-entry",
+  "d1_databases": [
+    {
+      "binding": "CORE_DB",
+      "database_name": "townsqr-core",
+      "migrations_dir": "drizzle/d1/core"
+    },
+    {
+      "binding": "WORKSPACE_DB_001",
+      "database_name": "townsqr-workspace-001",
+      "migrations_dir": "drizzle/d1/workspace"
+    },
+    {
+      "binding": "WORKSPACE_DB_002",
+      "database_name": "townsqr-workspace-002",
+      "migrations_dir": "drizzle/d1/workspace"
+    }
+  ]
 }

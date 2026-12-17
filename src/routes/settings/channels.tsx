@@ -45,7 +45,13 @@ function ChannelsSettingsPage() {
   const { data: settings } = useWorkspaceSettings();
   const queryClient = useQueryClient();
   const [activeSheet, setActiveSheet] =
-    React.useState<ChannelSheetState | null>(null);
+    React.useState<ChannelSheetState>({ mode: "create" });
+  const [sheetOpen, setSheetOpen] = React.useState(false);
+
+  function openSheet(next: ChannelSheetState) {
+    setActiveSheet(next);
+    setSheetOpen(true);
+  }
 
   if (!settings) {
     return null;
@@ -54,12 +60,11 @@ function ChannelsSettingsPage() {
   const canWriteSettings =
     settings.member.role === "owner" || settings.member.role === "admin";
   const selectedChannel =
-    activeSheet?.mode === "edit"
+    activeSheet.mode === "edit"
       ? settings.channels.find(
           (channel) => channel.id === activeSheet.channelId,
         )
       : undefined;
-  const sheetMode = activeSheet?.mode ?? "create";
 
   async function invalidateWorkspaceQueries() {
     await Promise.all([
@@ -77,7 +82,7 @@ function ChannelsSettingsPage() {
         title="Channels"
       >
         {canWriteSettings ? (
-          <Button onClick={() => setActiveSheet({ mode: "create" })} size="sm">
+          <Button onClick={() => openSheet({ mode: "create" })} size="sm">
             <PlusIcon data-icon="inline-start" />
             Create channel
           </Button>
@@ -87,15 +92,12 @@ function ChannelsSettingsPage() {
       <ChannelSheet
         channel={selectedChannel}
         currentUserId={settings.member.userId}
+        organizationId={settings.organization.id}
         members={settings.members}
-        mode={sheetMode}
-        onOpenChange={(open) => {
-          if (!open) {
-            setActiveSheet(null);
-          }
-        }}
+        mode={activeSheet.mode}
+        onOpenChange={setSheetOpen}
         onSaved={invalidateWorkspaceQueries}
-        open={Boolean(activeSheet)}
+        open={sheetOpen}
       />
 
       <section className="mt-10 grid gap-3">
@@ -112,7 +114,7 @@ function ChannelsSettingsPage() {
           <CardContent className="grid gap-5">
             {settings.channels.map((channel) => (
               <div
-                className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3"
                 key={channel.id}
               >
                 <div className="flex min-w-0 items-center gap-1">
@@ -123,8 +125,9 @@ function ChannelsSettingsPage() {
                 </div>
                 {canWriteSettings ? (
                   <Button
+                    aria-label={`Edit ${channel.name}`}
                     onClick={() =>
-                      setActiveSheet({ channelId: channel.id, mode: "edit" })
+                      openSheet({ channelId: channel.id, mode: "edit" })
                     }
                     size="xs"
                     variant="outline"

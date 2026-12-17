@@ -12,7 +12,6 @@ export type {
 	SidesheetSection,
 } from "./navigation.ts";
 export type {
-	CompleteOnboardingData,
 	FinalizingStepProps,
 	OnboardingData,
 	OnboardingStatus,

@@ -1,35 +1,10 @@
 import { Hash, Megaphone } from "lucide-react";
-import { type HTMLMotionProps, motion, useReducedMotion } from "motion/react";
-
+import { motion } from "motion/react";
 import { Card, CardContent, CardHeader } from "#/components/ui/card.tsx";
-
-type MotionDivProps = Pick<
-	HTMLMotionProps<"div">,
-	"animate" | "initial" | "transition"
->;
-
-const PREVIEW_EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
-
-function getCardTransform(rotate: number, y = 0, scale = 1) {
-	return `translate3d(0, ${y}px, 0) rotate(${rotate}deg) scale(${scale})`;
-}
+import { usePreviewMotion } from "../motion.ts";
 
 export function Step1Preview() {
-	const shouldReduceMotion = useReducedMotion();
-	const cardMotion = (rotate: number, delay: number): MotionDivProps =>
-		shouldReduceMotion
-			? {
-					animate: { transform: getCardTransform(rotate) },
-					initial: false,
-				}
-			: {
-					animate: { opacity: 1, transform: getCardTransform(rotate) },
-					initial: {
-						opacity: 0,
-						transform: getCardTransform(rotate, 18, 0.96),
-					},
-					transition: { delay, duration: 0.42, ease: PREVIEW_EASE_OUT },
-				};
+	const previewMotion = usePreviewMotion();
 
 	return (
 		<>
@@ -40,7 +15,7 @@ export function Step1Preview() {
 			<div className="relative mt-12 h-[460px]">
 				<motion.div
 					className="absolute top-0 left-8 w-[22rem]"
-					{...cardMotion(-1.5, 0.04)}
+					{...previewMotion(-1.5, 0)}
 				>
 					<Card
 						className="gap-0 py-0 shadow-[0_18px_55px_rgba(15,23,42,0.09)]"
@@ -65,7 +40,7 @@ export function Step1Preview() {
 
 				<motion.div
 					className="absolute top-12 right-0 w-[17rem]"
-					{...cardMotion(2, 0.12)}
+					{...previewMotion(2, 1)}
 				>
 					<Card
 						className="gap-0 py-0 shadow-[0_18px_55px_rgba(15,23,42,0.09)]"
@@ -87,7 +62,7 @@ export function Step1Preview() {
 
 				<motion.div
 					className="absolute top-48 left-24 w-64"
-					{...cardMotion(1, 0.2)}
+					{...previewMotion(1, 2)}
 				>
 					<Card
 						className="gap-0 py-0 shadow-[0_18px_55px_rgba(15,23,42,0.09)]"
@@ -126,7 +101,7 @@ export function Step1Preview() {
 
 				<motion.div
 					className="absolute right-16 bottom-8 w-80"
-					{...cardMotion(-1, 0.28)}
+					{...previewMotion(-1, 3)}
 				>
 					<Card
 						className="gap-0 py-0 shadow-[0_18px_55px_rgba(15,23,42,0.09)]"

@@ -1,17 +1,12 @@
 import { Bell, Hash, Plus, Search } from "lucide-react";
-import { type HTMLMotionProps, motion, useReducedMotion } from "motion/react";
-
-type MotionDivProps = Pick<
-  HTMLMotionProps<"div">,
-  "animate" | "initial" | "transition"
->;
+import { motion } from "motion/react";
+import { usePreviewMotion } from "../motion.ts";
 
 interface Step2PreviewProps {
   channelNames: string[];
   organizationName: string;
 }
 
-const PREVIEW_EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1];
 const fallbackChannelNames = ["general", "announcements", "team-updates"];
 const previewMessages = [
   {
@@ -37,10 +32,6 @@ const previewMessages = [
   },
 ];
 
-function getPanelTransform(y = 0, scale = 1) {
-  return `translate3d(0, ${y}px, 0) scale(${scale})`;
-}
-
 function formatChannelName(channelName: string) {
   return channelName.trim().toLowerCase().replace(/\s+/g, "-");
 }
@@ -53,24 +44,10 @@ export function Step2Preview({
   channelNames,
   organizationName,
 }: Step2PreviewProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const previewMotion = usePreviewMotion();
   const previewChannelNames =
     channelNames.length > 0 ? channelNames : fallbackChannelNames;
   const workspaceName = organizationName.trim() || "Your workspace";
-  const panelMotion = (delay: number): MotionDivProps =>
-    shouldReduceMotion
-      ? {
-          animate: { transform: getPanelTransform() },
-          initial: false,
-        }
-      : {
-          animate: { opacity: 1, transform: getPanelTransform() },
-          initial: {
-            opacity: 0,
-            transform: getPanelTransform(18, 0.98),
-          },
-          transition: { delay, duration: 0.42, ease: PREVIEW_EASE_OUT },
-        };
 
   return (
     <>
@@ -81,7 +58,7 @@ export function Step2Preview({
       <div className="relative mt-10 h-[560px] overflow-visible">
         <motion.div
           className="absolute top-0 left-0 h-[560px] w-[1040px] overflow-hidden rounded-2xl border border-border shadow-[0_22px_60px_rgba(15,23,42,0.08)]"
-          {...panelMotion(0.04)}
+          {...previewMotion(0, 0)}
         >
           <div className="grid h-full grid-cols-[300px_1fr]">
             <aside className="flex min-w-0 flex-col border-border border-r bg-white">

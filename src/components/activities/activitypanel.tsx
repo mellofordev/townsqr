@@ -5,10 +5,8 @@ import {
   HeartIcon,
   SparklesIcon,
 } from "@heroicons/react/24/outline";
-import type * as React from "react";
 
 import {
-  Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
@@ -18,7 +16,6 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarProvider,
 } from "#/components/ui/sidebar.tsx";
 import { cn } from "#/lib/utils.ts";
 import type {
@@ -108,24 +105,8 @@ export function ActivityPanel({
   trendingItems = defaultTrendingItems,
 }: ActivityPanelProps) {
   return (
-    <SidebarProvider
-      className="h-svh min-h-0 w-auto flex-none overflow-hidden"
-      style={
-        {
-          "--sidebar-width": "20rem",
-          "--sidebar-width-icon": "20rem",
-        } as React.CSSProperties
-      }
-    >
-      <Sidebar
-        className={cn(
-          "h-svh min-h-0 border-l border-sidebar-border bg-white",
-          className,
-        )}
-        collapsible="none"
-        side="right"
-      >
-        <SidebarHeader className="gap-1 p-4">
+    <aside className={cn("h-svh min-h-0 w-80 flex-none flex-col border-l border-sidebar-border bg-background",className)}>
+      <SidebarHeader className="gap-1 p-4">
           <p className="text-sm font-medium text-muted-foreground">Workspace</p>
           <h2 className="text-lg font-semibold tracking-normal">Activity</h2>
         </SidebarHeader>
@@ -185,7 +166,6 @@ export function ActivityPanel({
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-      </Sidebar>
-    </SidebarProvider>
+      </aside>
   );
 }

@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import * as React from "react";
 
-import { Button } from "#/components/ui/button.tsx";
+import { buttonVariants } from "#/components/ui/button.tsx";
 import { authSessionQueryOptions } from "#/lib/auth-session.ts";
 import { acceptOrganizationInvite } from "#/lib/invites.ts";
 import { onboardingStatusQueryKey } from "#/lib/onboarding.ts";
@@ -58,7 +58,7 @@ function JoinOrganizationPage() {
 
 			try {
 				await acceptOrganizationInvite({ data: { inviteCode } });
-				await queryClient.invalidateQueries({
+				queryClient.removeQueries({
 					queryKey: onboardingStatusQueryKey,
 				});
 				await navigate({ to: "/" });
@@ -97,9 +97,12 @@ function JoinOrganizationPage() {
 						<p className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">
 							{error}
 						</p>
-						<Button asChild variant="outline">
-							<Link to="/onboarding">Set up a workspace</Link>
-						</Button>
+						<Link
+							className={buttonVariants({ variant: "outline" })}
+							to="/onboarding"
+						>
+							Set up a workspace
+						</Link>
 					</div>
 				) : null}
 			</section>

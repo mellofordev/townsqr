@@ -12,6 +12,21 @@ export type AuthSession = (typeof authClient.$Infer)["Session"] | null;
 
 export const authSessionQueryKey = ["auth", "session"] as const;
 
+export const getAuthProviders = createServerFn({ method: "GET" }).handler(
+	async () => {
+		const { auth } = await import("#/lib/auth.ts");
+		return { google: Boolean(auth.options.socialProviders?.google) };
+	},
+);
+
+export function useAuthProviders() {
+	return useSuspenseQuery({
+		queryKey: ["auth", "providers"],
+		queryFn: () => getAuthProviders(),
+		staleTime: 60_000,
+	});
+}
+
 export const getCurrentSession = createServerFn({ method: "GET" }).handler(
 	async () => {
 		const ctx = await createRequestContext();

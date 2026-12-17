@@ -1,32 +1,55 @@
-import { neon } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
+import { drizzle } from "drizzle-orm/d1";
 
-import { getRequiredEnvValue } from "#/server/env.ts";
+import type { AppEnv } from "#/server/env.ts";
+import { appError } from "#/server/errors.ts";
+import { isWorkspaceBinding } from "./bindings.ts";
+import * as workspace from "./schema/workspace.ts";
+import * as core from "./schema.ts";
 
-import * as schema from "./schema.ts";
-
-function createDatabase(databaseUrl: string) {
-	return drizzle(neon(databaseUrl), { schema });
+export function getCoreDb(env: AppEnv) {
+	if (!env.CORE_DB) throw new Error("Missing CORE_DB binding");
+	return drizzle(env.CORE_DB, { schema: core });
 }
 
-let database: ReturnType<typeof createDatabase> | undefined;
+export function workspaceBindings(env: AppEnv) {
+	return Object.keys(env)
+		.filter(isWorkspaceBinding)
+		.filter((key) => typeof env[key]?.prepare === "function")
+		.sort();
+}
 
-function assertNeonDatabaseUrl(databaseUrl: string) {
-	const { hostname } = new URL(databaseUrl);
-
-	if (hostname === "localhost" || hostname === "127.0.0.1") {
-		throw new Error(
-			"DATABASE_URL points to localhost, but this app is configured to use the Neon HTTP driver. Set DATABASE_URL to your Neon Postgres connection string, or switch the Drizzle driver for local Postgres.",
+export function bindWorkspace(env: AppEnv, key: string) {
+	if (!isWorkspaceBinding(key) || typeof env[key]?.prepare !== "function") {
+		throw appError(
+			"WORKSPACE_UNAVAILABLE",
+			503,
+			"Workspace database is unavailable.",
 		);
 	}
+	return drizzle(env[key], { schema: workspace });
 }
 
-export function getDb() {
-	const databaseUrl = getRequiredEnvValue("DATABASE_URL");
+export async function getWorkspaceDb(
+	env: AppEnv,
+	placement: Pick<core.Organization, "id" | "databaseBinding">,
+) {
+	const db = bindWorkspace(env, placement.databaseBinding);
+	const [identity] = await db.select().from(workspace.workspaceIdentity);
+	if (identity?.organizationId !== placement.id) {
+		throw appError(
+			"WORKSPACE_UNAVAILABLE",
+			503,
+			"Workspace database assignment could not be verified.",
+		);
+	}
+	return db;
+}
 
-	assertNeonDatabaseUrl(databaseUrl);
-
-	database ??= createDatabase(databaseUrl);
-
-	return database;
+// All current bulk inserts have at most eight bound columns. D1 allows 100 per statement.
+export function chunks<T>(values: T[], size = 10) {
+	const batches: T[][] = [];
+	for (let i = 0; i < values.length; i += size) {
+		batches.push(values.slice(i, i + size));
+	}
+	return batches;
 }

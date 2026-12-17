@@ -34,19 +34,18 @@ export function readOptionalStringArray(
 		return undefined;
 	}
 
-	if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+	if (
+		!Array.isArray(value) ||
+		!value.every((item) => typeof item === "string")
+	) {
 		throw appError(code, 400, "Invalid form data.");
 	}
 
 	return value;
 }
 
-export function normalizeEmail(email: string) {
-	return email.trim().toLowerCase();
-}
-
 export function assertEmail(email: string) {
-	const normalizedEmail = normalizeEmail(email);
+	const normalizedEmail = email.trim().toLowerCase();
 
 	if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
 		throw appError("INVITE_INVALID_EMAIL", 400, "Enter a valid email address.");
@@ -56,28 +55,51 @@ export function assertEmail(email: string) {
 }
 
 export function assertOrganizationRole(role: string): OrganizationRole {
-	if (organizationRoleOptions.includes(role as OrganizationRole)) {
-		return role as OrganizationRole;
-	}
+	const match = organizationRoleOptions.find((option) => option === role);
+	if (match) return match;
 
 	throw appError("INVITE_INVALID", 400, "Select a valid role.");
 }
 
-export function sanitizeInviteCode(code: string) {
+function sanitizeInviteCode(code: string) {
 	return code
 		.toUpperCase()
 		.replace(/[^A-Z0-9]/g, "")
 		.slice(0, 8);
 }
 
-export function normalizeChannelName(channelName: string) {
-	return channelName.trim().replace(/\s+/g, " ");
+export function parseInviteCode(input: Record<string, unknown>) {
+	const code = sanitizeInviteCode(
+		readString(
+			input,
+			"inviteCode",
+			"Invite code is invalid.",
+			"INVITE_INVALID",
+		),
+	);
+	if (code.length < 6)
+		throw appError("INVITE_INVALID", 400, "Invite code is invalid.");
+	return code;
 }
 
-export function getChannelSlug(channelName: string) {
-	return normalizeChannelName(channelName)
+export function parseChannel(input: string) {
+	const name = input.trim().replace(/\s+/g, " ");
+	if (name.length < 2 || name.length > 40)
+		throw appError(
+			"CHANNEL_INVALID",
+			400,
+			"Keep channel names between 2 and 40 characters.",
+		);
+	const slug = name
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "")
 		.slice(0, 64);
+	if (!slug)
+		throw appError(
+			"CHANNEL_INVALID",
+			400,
+			"Use letters or numbers in channel names.",
+		);
+	return { name, slug };
 }

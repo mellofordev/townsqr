@@ -1,8 +1,12 @@
 import { env } from "cloudflare:workers";
+import type { D1Database } from "@cloudflare/workers-types";
+import type { WorkspaceBinding } from "#/db/bindings.ts";
 
-export interface AppEnv extends Record<string, unknown> {
+export interface AppEnv {
 	BETTER_AUTH_SECRET?: string;
-	DATABASE_URL?: string;
+	BETTER_AUTH_URL?: string;
+	CORE_DB: D1Database;
+	[key: WorkspaceBinding]: D1Database;
 	EMAIL_FROM?: string;
 	EMAIL_REPLY_TO?: string;
 	GOOGLE_CLIENT_ID?: string;
@@ -16,7 +20,7 @@ export interface AppEnv extends Record<string, unknown> {
 }
 
 export function getEnv(): AppEnv {
-	return env as AppEnv;
+	return env;
 }
 
 export function getEnvValue(name: keyof AppEnv) {
@@ -31,14 +35,4 @@ export function getEnvValue(name: keyof AppEnv) {
 	return typeof processValue === "string" && processValue.trim()
 		? processValue.trim()
 		: undefined;
-}
-
-export function getRequiredEnvValue(name: keyof AppEnv) {
-	const value = getEnvValue(name);
-
-	if (!value) {
-		throw new Error(`${name} is not set`);
-	}
-
-	return value;
 }

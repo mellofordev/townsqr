@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 
+import type { Organization } from "#/db/schema.ts";
 import { type AppEnv, getEnv } from "#/server/env.ts";
 
 type EmailAddress =
@@ -198,4 +199,43 @@ export async function sendOrganizationInviteEmail(
 		to: input.to,
 		type: "organization_invite",
 	});
+}
+
+export async function sendWorkspaceInvites({
+	workspace,
+	request,
+	invitedByName,
+	emails,
+}: {
+	workspace: Pick<Organization, "id" | "inviteCode" | "name">;
+	request: Request;
+	invitedByName: string;
+	emails: string[];
+}) {
+	const url = new URL("/signup", request.url);
+	url.searchParams.set("inviteCode", workspace.inviteCode);
+	await Promise.all(
+		emails.map(async (to) => {
+			try {
+				const delivery = await sendOrganizationInviteEmail({
+					to,
+					inviteCode: workspace.inviteCode,
+					inviteUrl: url.toString(),
+					invitedByName,
+					organizationName: workspace.name,
+				});
+				if (delivery.status === "skipped" && delivery.reason !== "disabled") {
+					console.info("Workspace invitation skipped.", {
+						workspaceId: workspace.id,
+						reason: delivery.reason,
+					});
+				}
+			} catch (error) {
+				console.error("Workspace invitation failed.", {
+					workspaceId: workspace.id,
+					error,
+				});
+			}
+		}),
+	);
 }

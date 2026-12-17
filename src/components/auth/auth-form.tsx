@@ -6,7 +6,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { authClient } from "#/lib/auth-client.ts";
-import { authSessionQueryKey } from "#/lib/auth-session.ts";
+import { authSessionQueryKey, useAuthProviders } from "#/lib/auth-session.ts";
 import { acceptOrganizationInvite } from "#/lib/invites.ts";
 import { onboardingStatusQueryKey } from "#/lib/onboarding.ts";
 
@@ -51,6 +51,7 @@ function getFallbackName(email: string) {
 export function AuthForm({ inviteCode, mode }: AuthFormProps) {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
+	const { data: providers } = useAuthProviders();
 	const [showSignupPassword, setShowSignupPassword] = React.useState(false);
 	const [error, setError] = React.useState<string | null>(null);
 	const [isPending, setIsPending] = React.useState(false);
@@ -79,7 +80,11 @@ export function AuthForm({ inviteCode, mode }: AuthFormProps) {
 			});
 
 			if (result.error) {
-				setError(result.error.message || "Could not continue with Google.");
+				setError(
+					result.error.code === "PROVIDER_NOT_FOUND"
+						? "Google sign-in is unavailable. Continue with your email and password."
+						: result.error.message || "Could not continue with Google.",
+				);
 				setIsGooglePending(false);
 			}
 		} catch {
@@ -123,7 +128,9 @@ export function AuthForm({ inviteCode, mode }: AuthFormProps) {
 				return;
 			}
 
-			await queryClient.invalidateQueries({ queryKey: authSessionQueryKey });
+			queryClient.removeQueries({ queryKey: authSessionQueryKey });
+			queryClient.removeQueries({ queryKey: onboardingStatusQueryKey });
+			queryClient.removeQueries({ queryKey: ["workspace"] });
 
 			if (isSignup && inviteCode) {
 				await acceptOrganizationInvite({ data: { inviteCode } });
@@ -160,23 +167,26 @@ export function AuthForm({ inviteCode, mode }: AuthFormProps) {
 					) : null}
 				</div>
 
-				<div className="grid gap-2.5">
-					<Button
-						disabled={isGooglePending || isPending}
-						onClick={handleGoogleSignIn}
-						type="button"
-						variant="outline"
-					>
-						<GoogleIcon />
-						{isGooglePending ? "Opening Google..." : "Continue with Google"}
-					</Button>
-				</div>
-
-				<div className="my-7 flex items-center gap-3">
-					<div className="h-px flex-1 rounded-full bg-gradient-to-r from-transparent to-border" />
-					<span className="text-xs font-medium text-muted-foreground">or</span>
-					<div className="h-px flex-1 rounded-full bg-gradient-to-l from-transparent to-border" />
-				</div>
+				{providers.google && (
+					<>
+						<Button
+							disabled={isGooglePending || isPending}
+							onClick={handleGoogleSignIn}
+							type="button"
+							variant="outline"
+						>
+							<GoogleIcon />
+							{isGooglePending ? "Opening Google..." : "Continue with Google"}
+						</Button>
+						<div className="my-7 flex items-center gap-3">
+							<div className="h-px flex-1 rounded-full bg-gradient-to-r from-transparent to-border" />
+							<span className="text-xs font-medium text-muted-foreground">
+								or
+							</span>
+							<div className="h-px flex-1 rounded-full bg-gradient-to-l from-transparent to-border" />
+						</div>
+					</>
+				)}
 
 				<form className="grid gap-4" onSubmit={handleSubmit}>
 					<div className="grid gap-2">

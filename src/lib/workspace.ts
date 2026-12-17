@@ -1,14 +1,16 @@
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 
+import { chunks, getWorkspaceDb } from "#/db/index.ts";
 import {
 	organizationChannel,
 	organizationInvite,
 	organizationInviteChannel,
-	organizationMember,
-	user,
-} from "#/db/schema.ts";
+} from "#/db/schema/workspace.ts";
+import { organizationMember, user } from "#/db/schema.ts";
+import { useAuthSession } from "#/lib/auth-session.ts";
+import { useOnboardingStatus } from "#/lib/onboarding.ts";
 import {
 	assertCanManageWorkspace,
 	canManageWorkspace,
@@ -21,87 +23,82 @@ import {
 } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
 import {
-	assertOrganizationRole,
-	getChannelSlug,
-	normalizeChannelName,
-} from "#/server/validators/shared.ts";
-import {
 	validateCreateOrganizationChannel,
 	validateCreateOrganizationInvite,
 	validateUpdateOrganizationChannel,
 	validateUpdateOrganizationMemberRole,
+	validateWorkspaceId,
 } from "#/server/validators/workspace.ts";
 import type { WorkspaceSettings, WorkspaceSummary } from "#/types/index.ts";
 
 export const workspaceSummaryQueryKey = ["workspace", "summary"] as const;
 export const workspaceSettingsQueryKey = ["workspace", "settings"] as const;
 
-function createId() {
-	return crypto.randomUUID();
-}
-
-async function getCurrentWorkspace() {
+async function getCurrentWorkspace(organizationId: string) {
 	const ctx = await createRequestContext();
 	const session = requireSession(ctx);
-	const workspace = await requireWorkspace(ctx);
+	const workspace = await requireWorkspace(ctx, organizationId);
 
-	return { db: ctx.db, session, workspace };
+	return {
+		env: ctx.env,
+		core: ctx.core,
+		request: ctx.request,
+		session,
+		workspace,
+	};
 }
 
-export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(
-	async (): Promise<WorkspaceSummary | null> => {
+export const getWorkspaceSummary = createServerFn({ method: "GET" })
+	.validator(validateWorkspaceId)
+	.handler(async ({ data }): Promise<WorkspaceSummary | null> => {
 		const ctx = await createRequestContext();
 
 		if (!ctx.session) {
 			return null;
 		}
 
-		const workspace = await getWorkspaceContext(ctx);
+		const workspace = await getWorkspaceContext(ctx, data);
 
 		if (!workspace) {
 			return null;
 		}
 
 		const canManage = canManageWorkspace(workspace.memberRole);
-		const [channels, members, memberCountRows, inviteCountRows] =
-			await Promise.all([
-				ctx.db
-					.select({
-						createdAt: organizationChannel.createdAt,
-						id: organizationChannel.id,
-						name: organizationChannel.name,
-						slug: organizationChannel.slug,
-					})
-					.from(organizationChannel)
-					.where(eq(organizationChannel.organizationId, workspace.id))
-					.orderBy(
-						asc(organizationChannel.createdAt),
-						asc(organizationChannel.name),
+		const db = await getWorkspaceDb(ctx.env, workspace);
+		const [channels, members, inviteCountRows] = await Promise.all([
+			db
+				.select({
+					createdAt: organizationChannel.createdAt,
+					id: organizationChannel.id,
+					name: organizationChannel.name,
+					slug: organizationChannel.slug,
+				})
+				.from(organizationChannel)
+				.where(eq(organizationChannel.organizationId, workspace.id))
+				.orderBy(
+					asc(organizationChannel.createdAt),
+					asc(organizationChannel.name),
+				),
+			ctx.core
+				.select({
+					id: user.id,
+					imageUrl: user.image,
+					name: user.name,
+				})
+				.from(organizationMember)
+				.innerJoin(user, eq(organizationMember.userId, user.id))
+				.where(eq(organizationMember.organizationId, workspace.id))
+				.orderBy(asc(user.name)),
+			db
+				.select({ value: count() })
+				.from(organizationInvite)
+				.where(
+					and(
+						eq(organizationInvite.organizationId, workspace.id),
+						eq(organizationInvite.status, "pending"),
 					),
-				ctx.db
-					.select({
-						id: user.id,
-						imageUrl: user.image,
-						name: user.name,
-					})
-					.from(organizationMember)
-					.innerJoin(user, eq(organizationMember.userId, user.id))
-					.where(eq(organizationMember.organizationId, workspace.id))
-					.orderBy(asc(user.name)),
-				ctx.db
-					.select({ value: count() })
-					.from(organizationMember)
-					.where(eq(organizationMember.organizationId, workspace.id)),
-				ctx.db
-					.select({ value: count() })
-					.from(organizationInvite)
-					.where(
-						and(
-							eq(organizationInvite.organizationId, workspace.id),
-							eq(organizationInvite.status, "pending"),
-						),
-					),
-			]);
+				),
+		]);
 
 		return {
 			organization: {
@@ -117,33 +114,34 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(
 			members,
 			counts: {
 				channels: channels.length,
-				members: Number(memberCountRows[0]?.value ?? 0),
+				members: members.length,
 				pendingInvites: Number(inviteCountRows[0]?.value ?? 0),
 			},
 			member: {
 				role: workspace.memberRole,
 			},
 		};
-	},
-);
+	});
 
-export const getWorkspaceSettings = createServerFn({ method: "GET" }).handler(
-	async (): Promise<WorkspaceSettings | null> => {
+export const getWorkspaceSettings = createServerFn({ method: "GET" })
+	.validator(validateWorkspaceId)
+	.handler(async ({ data }): Promise<WorkspaceSettings | null> => {
 		const ctx = await createRequestContext();
 
 		if (!ctx.session) {
 			return null;
 		}
 
-		const workspace = await getWorkspaceContext(ctx);
+		const workspace = await getWorkspaceContext(ctx, data);
 
 		if (!workspace) {
 			return null;
 		}
 
 		const canManage = canManageWorkspace(workspace.memberRole);
-		const [channels, members, invites] = await Promise.all([
-			ctx.db
+		const db = await getWorkspaceDb(ctx.env, workspace);
+		const [channels, members, invites, inviteChannels] = await Promise.all([
+			db
 				.select({
 					createdAt: organizationChannel.createdAt,
 					id: organizationChannel.id,
@@ -156,7 +154,7 @@ export const getWorkspaceSettings = createServerFn({ method: "GET" }).handler(
 					asc(organizationChannel.createdAt),
 					asc(organizationChannel.name),
 				),
-			ctx.db
+			ctx.core
 				.select({
 					id: organizationMember.id,
 					joinedAt: organizationMember.createdAt,
@@ -170,30 +168,27 @@ export const getWorkspaceSettings = createServerFn({ method: "GET" }).handler(
 				.innerJoin(user, eq(organizationMember.userId, user.id))
 				.where(eq(organizationMember.organizationId, workspace.id))
 				.orderBy(asc(organizationMember.createdAt), asc(user.name)),
-			ctx.db
-				.select({
-					createdAt: organizationInvite.createdAt,
-					email: organizationInvite.email,
-					id: organizationInvite.id,
-					inviteCode: organizationInvite.inviteCode,
-					invitedByUserId: organizationInvite.invitedByUserId,
-					role: organizationInvite.role,
-					status: organizationInvite.status,
-				})
-				.from(organizationInvite)
-				.where(eq(organizationInvite.organizationId, workspace.id))
-				.orderBy(asc(organizationInvite.createdAt)),
+			canManage
+				? db
+						.select()
+						.from(organizationInvite)
+						.where(eq(organizationInvite.organizationId, workspace.id))
+						.orderBy(asc(organizationInvite.createdAt))
+				: [],
+			canManage
+				? db
+						.select({
+							channelId: organizationInviteChannel.channelId,
+							inviteId: organizationInviteChannel.inviteId,
+						})
+						.from(organizationInviteChannel)
+						.innerJoin(
+							organizationInvite,
+							eq(organizationInvite.id, organizationInviteChannel.inviteId),
+						)
+						.where(eq(organizationInvite.organizationId, workspace.id))
+				: [],
 		]);
-		const inviteIds = invites.map((invite) => invite.id);
-		const inviteChannels = inviteIds.length
-			? await ctx.db
-					.select({
-						channelId: organizationInviteChannel.channelId,
-						inviteId: organizationInviteChannel.inviteId,
-					})
-					.from(organizationInviteChannel)
-					.where(inArray(organizationInviteChannel.inviteId, inviteIds))
-			: [];
 		const channelIdsByInviteId = new Map<string, string[]>();
 
 		for (const inviteChannel of inviteChannels) {
@@ -236,157 +231,97 @@ export const getWorkspaceSettings = createServerFn({ method: "GET" }).handler(
 				userId: ctx.session.user.id,
 			},
 		};
-	},
-);
+	});
 
 export const createOrganizationInvite = createServerFn({ method: "POST" })
 	.validator(validateCreateOrganizationInvite)
 	.handler(async ({ data }) => {
-		const { db, session, workspace } = await getCurrentWorkspace();
+		const { env, session, workspace, request } = await getCurrentWorkspace(
+			data.organizationId,
+		);
 
 		assertCanManageWorkspace(workspace.memberRole);
+		const db = await getWorkspaceDb(env, workspace);
 
-		const email = data.email;
-		const role = data.role;
-		const channelAccess = data.channelAccess;
-		const selectedChannelIds = Array.from(new Set(data.channelIds ?? []));
-
-		if (channelAccess === "selected-only" && selectedChannelIds.length === 0) {
-			throw appError("INVITE_INVALID", 400, "Select at least one channel.");
-		}
-
-		const channels =
-			channelAccess === "selected-only"
-				? await db
-						.select({ id: organizationChannel.id })
-						.from(organizationChannel)
-						.where(
-							and(
-								eq(organizationChannel.organizationId, workspace.id),
-								inArray(organizationChannel.id, selectedChannelIds),
-							),
-						)
-				: [];
-
-		if (
-			channelAccess === "selected-only" &&
-			channels.length !== selectedChannelIds.length
-		) {
+		const { email, role, channelIds } = data;
+		if (role === "owner" && workspace.memberRole !== "owner") {
 			throw appError(
-				"CHANNEL_NOT_FOUND",
-				404,
-				"One or more selected channels no longer exist.",
+				"WORKSPACE_FORBIDDEN",
+				403,
+				"Only owners can invite owners.",
 			);
 		}
-
-		const [existingInvite] = await db
-			.select({ id: organizationInvite.id })
-			.from(organizationInvite)
-			.where(
-				and(
-					eq(organizationInvite.organizationId, workspace.id),
-					eq(organizationInvite.email, email),
-					eq(organizationInvite.status, "pending"),
-				),
-			)
-			.limit(1);
-		const [invite] = existingInvite
-			? await db
-					.update(organizationInvite)
-					.set({
-						inviteCode: workspace.inviteCode,
-						role,
-					})
-					.where(eq(organizationInvite.id, existingInvite.id))
-					.returning({ id: organizationInvite.id })
-			: await db
-					.insert(organizationInvite)
-					.values({
-						id: createId(),
-						organizationId: workspace.id,
-						email,
-						inviteCode: workspace.inviteCode,
-						invitedByUserId: session.user.id,
-						role,
-					})
-					.returning({ id: organizationInvite.id });
-
-		if (!invite) {
-			throw appError("INVITE_INVALID", 500, "Could not create invitation.");
-		}
-
-		await db
-			.delete(organizationInviteChannel)
-			.where(eq(organizationInviteChannel.inviteId, invite.id));
-
-		if (channelAccess === "selected-only") {
-			await db.insert(organizationInviteChannel).values(
-				selectedChannelIds.map((channelId) => ({
-					id: createId(),
-					inviteId: invite.id,
-					channelId,
-				})),
-			);
-		}
-
-		const [{ getRequest }, { sendOrganizationInviteEmail }] = await Promise.all(
-			[import("@tanstack/react-start/server"), import("#/lib/email.ts")],
-		);
-		const inviteUrl = new URL("/signup", getRequest().url);
-
-		inviteUrl.searchParams.set("inviteCode", workspace.inviteCode);
-
-		try {
-			const delivery = await sendOrganizationInviteEmail({
-				inviteCode: workspace.inviteCode,
-				inviteUrl: inviteUrl.toString(),
-				invitedByName: session.user.name,
-				organizationName: workspace.name,
-				to: email,
-			});
-
-			if (delivery.status === "skipped") {
-				console.info("Organization invite email skipped.", {
-					reason: delivery.reason,
-					to: email,
-				});
+		for (const group of chunks(channelIds, 99)) {
+			const channels = await db
+				.select({ id: organizationChannel.id })
+				.from(organizationChannel)
+				.where(
+					and(
+						eq(organizationChannel.organizationId, workspace.id),
+						inArray(organizationChannel.id, group),
+					),
+				);
+			if (channels.length !== group.length) {
+				throw appError(
+					"CHANNEL_NOT_FOUND",
+					404,
+					"One or more selected channels no longer exist.",
+				);
 			}
-		} catch (error) {
-			console.error("Could not send organization invite email.", {
-				error,
-				to: email,
-			});
 		}
+		const inviteId = crypto.randomUUID();
+		// A replacement and its selected channels must succeed or fail together.
+		await db.batch([
+			db
+				.delete(organizationInvite)
+				.where(
+					and(
+						eq(organizationInvite.organizationId, workspace.id),
+						eq(organizationInvite.email, email),
+						eq(organizationInvite.status, "pending"),
+					),
+				),
+			db.insert(organizationInvite).values({
+				id: inviteId,
+				organizationId: workspace.id,
+				email,
+				inviteCode: workspace.inviteCode,
+				invitedByUserId: session.user.id,
+				role,
+			}),
+			...chunks(channelIds).map((group) =>
+				db.insert(organizationInviteChannel).values(
+					group.map((channelId) => ({
+						id: crypto.randomUUID(),
+						inviteId,
+						channelId,
+					})),
+				),
+			),
+		]);
 
-		return { id: invite.id };
+		const { sendWorkspaceInvites } = await import("#/lib/email.ts");
+		await sendWorkspaceInvites({
+			workspace,
+			request,
+			invitedByName: session.user.name,
+			emails: [email],
+		});
+
+		return { id: inviteId };
 	});
 
 export const createOrganizationChannel = createServerFn({ method: "POST" })
 	.validator(validateCreateOrganizationChannel)
 	.handler(async ({ data }) => {
-		const { db, session, workspace } = await getCurrentWorkspace();
+		const { env, session, workspace } = await getCurrentWorkspace(
+			data.organizationId,
+		);
 
 		assertCanManageWorkspace(workspace.memberRole);
+		const db = await getWorkspaceDb(env, workspace);
 
-		const name = normalizeChannelName(data.name);
-		const slug = getChannelSlug(name);
-
-		if (name.length < 2 || name.length > 40) {
-			throw appError(
-				"CHANNEL_INVALID",
-				400,
-				"Keep channel names between 2 and 40 characters.",
-			);
-		}
-
-		if (!slug) {
-			throw appError(
-				"CHANNEL_INVALID",
-				400,
-				"Use letters or numbers in channel names.",
-			);
-		}
-
+		const { name, slug } = data;
 		const [existingChannel] = await db
 			.select({ id: organizationChannel.id })
 			.from(organizationChannel)
@@ -409,7 +344,7 @@ export const createOrganizationChannel = createServerFn({ method: "POST" })
 		const [channel] = await db
 			.insert(organizationChannel)
 			.values({
-				id: createId(),
+				id: crypto.randomUUID(),
 				organizationId: workspace.id,
 				name,
 				slug,
@@ -423,29 +358,12 @@ export const createOrganizationChannel = createServerFn({ method: "POST" })
 export const updateOrganizationChannel = createServerFn({ method: "POST" })
 	.validator(validateUpdateOrganizationChannel)
 	.handler(async ({ data }) => {
-		const { db, workspace } = await getCurrentWorkspace();
+		const { env, workspace } = await getCurrentWorkspace(data.organizationId);
 
 		assertCanManageWorkspace(workspace.memberRole);
+		const db = await getWorkspaceDb(env, workspace);
 
-		const name = normalizeChannelName(data.name);
-		const slug = getChannelSlug(name);
-
-		if (name.length < 2 || name.length > 40) {
-			throw appError(
-				"CHANNEL_INVALID",
-				400,
-				"Keep channel names between 2 and 40 characters.",
-			);
-		}
-
-		if (!slug) {
-			throw appError(
-				"CHANNEL_INVALID",
-				400,
-				"Use letters or numbers in channel names.",
-			);
-		}
-
+		const { name, slug } = data;
 		const [channel] = await db
 			.select({
 				id: organizationChannel.id,
@@ -492,7 +410,12 @@ export const updateOrganizationChannel = createServerFn({ method: "POST" })
 				slug,
 				updatedAt: new Date(),
 			})
-			.where(eq(organizationChannel.id, channel.id));
+			.where(
+				and(
+					eq(organizationChannel.id, channel.id),
+					eq(organizationChannel.organizationId, workspace.id),
+				),
+			);
 
 		return { id: channel.id };
 	});
@@ -500,11 +423,13 @@ export const updateOrganizationChannel = createServerFn({ method: "POST" })
 export const updateOrganizationMemberRole = createServerFn({ method: "POST" })
 	.validator(validateUpdateOrganizationMemberRole)
 	.handler(async ({ data }) => {
-		const { db, session, workspace } = await getCurrentWorkspace();
-
+		const {
+			core: db,
+			session,
+			workspace,
+		} = await getCurrentWorkspace(data.organizationId);
 		assertCanManageWorkspace(workspace.memberRole);
-
-		const role = assertOrganizationRole(data.role);
+		const { role } = data;
 		const [targetMember] = await db
 			.select({
 				id: organizationMember.id,
@@ -539,54 +464,62 @@ export const updateOrganizationMemberRole = createServerFn({ method: "POST" })
 			);
 		}
 
-		if (targetMember.role === "owner" && role !== "owner") {
-			const [ownerCountRow] = await db
-				.select({ value: count() })
-				.from(organizationMember)
-				.where(
-					and(
-						eq(organizationMember.organizationId, workspace.id),
-						eq(organizationMember.role, "owner"),
-					),
-				);
-
-			if (Number(ownerCountRow?.value ?? 0) <= 1) {
-				throw appError(
-					"MEMBER_INVALID",
-					400,
-					"A workspace must have at least one owner.",
-				);
-			}
-		}
-
-		await db
+		const [updated] = await db
 			.update(organizationMember)
 			.set({ role })
-			.where(eq(organizationMember.id, targetMember.id));
-
-		return { id: targetMember.id };
+			.where(
+				and(
+					eq(organizationMember.id, targetMember.id),
+					eq(organizationMember.organizationId, workspace.id),
+					eq(organizationMember.role, targetMember.role),
+					targetMember.role === "owner" && role !== "owner"
+						? sql`(SELECT count(*) FROM organization_member WHERE organization_id = ${workspace.id} AND role = 'owner') > 1`
+						: undefined,
+				),
+			)
+			.returning({ id: organizationMember.id });
+		if (!updated)
+			throw appError(
+				"MEMBER_INVALID",
+				409,
+				"Member changed or this is the last workspace owner.",
+			);
+		return updated;
 	});
 
-export function workspaceSummaryQueryOptions() {
+interface Scope {
+	organizationId: string;
+	userId: string;
+}
+
+export function workspaceSummaryQueryOptions(scope: Scope) {
 	return queryOptions({
-		queryKey: workspaceSummaryQueryKey,
-		queryFn: () => getWorkspaceSummary(),
+		queryKey: [...workspaceSummaryQueryKey, scope],
+		queryFn: () => getWorkspaceSummary({ data: scope.organizationId }),
 		staleTime: 15 * 1000,
 	});
 }
 
-export function workspaceSettingsQueryOptions() {
+export function workspaceSettingsQueryOptions(scope: Scope) {
 	return queryOptions({
-		queryKey: workspaceSettingsQueryKey,
-		queryFn: () => getWorkspaceSettings(),
+		queryKey: [...workspaceSettingsQueryKey, scope],
+		queryFn: () => getWorkspaceSettings({ data: scope.organizationId }),
 		staleTime: 15 * 1000,
 	});
+}
+
+function useScope() {
+	const { data: session } = useAuthSession();
+	const { data: status } = useOnboardingStatus();
+	if (!session || !status.organization)
+		throw new Error("Workspace unavailable.");
+	return { userId: session.user.id, organizationId: status.organization.id };
 }
 
 export function useWorkspaceSummary() {
-	return useSuspenseQuery(workspaceSummaryQueryOptions());
+	return useSuspenseQuery(workspaceSummaryQueryOptions(useScope()));
 }
 
 export function useWorkspaceSettings() {
-	return useSuspenseQuery(workspaceSettingsQueryOptions());
+	return useSuspenseQuery(workspaceSettingsQueryOptions(useScope()));
 }

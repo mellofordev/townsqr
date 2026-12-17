@@ -1,24 +1,20 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
-import { getDb } from "#/db/index.ts";
-import { organization, organizationMember } from "#/db/schema.ts";
+import { getCoreDb } from "#/db/index.ts";
+import {
+	activeWorkspace,
+	organization,
+	organizationMember,
+} from "#/db/schema.ts";
 import type { auth } from "#/lib/auth.ts";
 import { type AppEnv, getEnv } from "#/server/env.ts";
 import { appError } from "#/server/errors.ts";
 
 export type AuthSession = Awaited<ReturnType<typeof auth.api.getSession>>;
-export type Database = ReturnType<typeof getDb>;
-
-export interface WorkspaceContext {
-	id: string;
-	inviteCode: string;
-	memberRole: string;
-	name: string;
-	type: string;
-}
+export type CoreDatabase = ReturnType<typeof getCoreDb>;
 
 export interface RequestContext {
-	db: Database;
+	core: CoreDatabase;
 	env: AppEnv;
 	request: Request;
 	session: AuthSession;
@@ -31,31 +27,50 @@ export async function createRequestContext(): Promise<RequestContext> {
 	]);
 
 	const request = getRequest();
-	const session = await auth.api.getSession({
-		headers: request.headers,
-	});
-
-	return {
-		db: getDb(),
-		env: getEnv(),
-		request,
-		session,
-	};
+	const session = await auth.api.getSession({ headers: request.headers });
+	const env = getEnv();
+	return { core: getCoreDb(env), env, request, session };
 }
 
 export function requireSession(ctx: RequestContext) {
 	if (!ctx.session) {
 		throw appError("AUTH_REQUIRED", 401, "You need to be signed in.");
 	}
-
 	return ctx.session;
 }
 
-export async function getWorkspaceContext(ctx: RequestContext) {
-	const session = requireSession(ctx);
-	const [workspace] = await ctx.db
+export function selectWorkspace(
+	core: CoreDatabase,
+	userId: string,
+	organizationId: string,
+) {
+	return core
+		.insert(activeWorkspace)
+		.values({ userId, organizationId })
+		.onConflictDoUpdate({
+			target: activeWorkspace.userId,
+			set: { organizationId },
+		});
+}
+
+// The client supplies an organization ID, never a database binding.
+// Without an explicit ID, resolve the workspace last selected on create/join.
+export async function getWorkspaceContext(
+	ctx: RequestContext,
+	organizationId?: string,
+) {
+	const { user } = requireSession(ctx);
+	const selectedId =
+		organizationId ??
+		ctx.core
+			.select({ id: activeWorkspace.organizationId })
+			.from(activeWorkspace)
+			.where(eq(activeWorkspace.userId, user.id));
+
+	const [workspace] = await ctx.core
 		.select({
 			id: organization.id,
+			databaseBinding: organization.databaseBinding,
 			inviteCode: organization.inviteCode,
 			memberRole: organizationMember.role,
 			name: organization.name,
@@ -66,22 +81,24 @@ export async function getWorkspaceContext(ctx: RequestContext) {
 			organization,
 			eq(organizationMember.organizationId, organization.id),
 		)
-		.where(eq(organizationMember.userId, session.user.id))
-		.limit(1);
+		.where(
+			and(
+				eq(organizationMember.userId, user.id),
+				eq(organization.id, selectedId),
+				eq(organization.state, "active"),
+			),
+		);
 
 	return workspace ?? null;
 }
 
-export async function requireWorkspace(ctx: RequestContext) {
-	const workspace = await getWorkspaceContext(ctx);
-
+export async function requireWorkspace(
+	ctx: RequestContext,
+	organizationId: string,
+) {
+	const workspace = await getWorkspaceContext(ctx, organizationId);
 	if (!workspace) {
-		throw appError(
-			"WORKSPACE_NOT_FOUND",
-			404,
-			"Create or join a workspace first.",
-		);
+		throw appError("WORKSPACE_NOT_FOUND", 404, "Workspace unavailable.");
 	}
-
 	return workspace;
 }

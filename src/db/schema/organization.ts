@@ -1,37 +1,41 @@
+import { sql } from "drizzle-orm";
 import {
+	foreignKey,
 	index,
-	pgTable,
+	integer,
+	sqliteTable,
 	text,
-	timestamp,
 	uniqueIndex,
-} from "drizzle-orm/pg-core";
-
+} from "drizzle-orm/sqlite-core";
 import { user } from "./auth.ts";
+import { timestampNow } from "./timestamps.ts";
 
-export const organization = pgTable(
+export const organization = sqliteTable(
 	"organization",
 	{
 		id: text("id").primaryKey(),
 		name: text("name").notNull(),
 		type: text("type").notNull(),
+		databaseBinding: text("database_binding").notNull().unique(),
+		state: text("state", { enum: ["provisioning", "active"] })
+			.notNull()
+			.default("provisioning"),
 		inviteCode: text("invite_code").notNull().unique(),
 		createdByUserId: text("created_by_user_id")
 			.notNull()
-			.references(() => user.id, { onDelete: "cascade" }),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
-		updatedAt: timestamp("updated_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
+			.references(() => user.id, { onDelete: "restrict" }),
+		createdAt: timestampNow("created_at"),
+		updatedAt: timestampNow("updated_at"),
 	},
 	(table) => [
-		uniqueIndex("organization_invite_code_idx").on(table.inviteCode),
+		uniqueIndex("organization_provisioning_owner_idx")
+			.on(table.createdByUserId)
+			.where(sql`${table.state} = 'provisioning'`),
 		index("organization_created_by_user_id_idx").on(table.createdByUserId),
 	],
 );
 
-export const organizationMember = pgTable(
+export const organizationMember = sqliteTable(
 	"organization_member",
 	{
 		id: text("id").primaryKey(),
@@ -42,9 +46,7 @@ export const organizationMember = pgTable(
 			.notNull()
 			.references(() => user.id, { onDelete: "cascade" }),
 		role: text("role").default("member").notNull(),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
+		createdAt: timestampNow("created_at"),
 	},
 	(table) => [
 		uniqueIndex("organization_member_org_user_idx").on(
@@ -55,85 +57,30 @@ export const organizationMember = pgTable(
 	],
 );
 
-export const organizationChannel = pgTable(
-	"organization_channel",
+export const activeWorkspace = sqliteTable(
+	"active_workspace",
 	{
-		id: text("id").primaryKey(),
-		organizationId: text("organization_id")
-			.notNull()
-			.references(() => organization.id, { onDelete: "cascade" }),
-		name: text("name").notNull(),
-		slug: text("slug").notNull(),
-		createdByUserId: text("created_by_user_id")
-			.notNull()
-			.references(() => user.id, { onDelete: "cascade" }),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
-		updatedAt: timestamp("updated_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
+		userId: text("user_id").primaryKey(),
+		organizationId: text("organization_id").notNull(),
 	},
 	(table) => [
-		uniqueIndex("organization_channel_org_slug_idx").on(
-			table.organizationId,
-			table.slug,
-		),
-		index("organization_channel_organization_id_idx").on(table.organizationId),
-	],
-);
-
-export const organizationInvite = pgTable(
-	"organization_invite",
-	{
-		id: text("id").primaryKey(),
-		organizationId: text("organization_id")
-			.notNull()
-			.references(() => organization.id, { onDelete: "cascade" }),
-		email: text("email").notNull(),
-		inviteCode: text("invite_code").notNull(),
-		role: text("role").default("member").notNull(),
-		status: text("status").default("pending").notNull(),
-		invitedByUserId: text("invited_by_user_id")
-			.notNull()
-			.references(() => user.id, { onDelete: "cascade" }),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
-	},
-	(table) => [
-		index("organization_invite_organization_id_idx").on(table.organizationId),
-		index("organization_invite_email_idx").on(table.email),
-	],
-);
-
-export const organizationInviteChannel = pgTable(
-	"organization_invite_channel",
-	{
-		id: text("id").primaryKey(),
-		inviteId: text("invite_id")
-			.notNull()
-			.references(() => organizationInvite.id, { onDelete: "cascade" }),
-		channelId: text("channel_id")
-			.notNull()
-			.references(() => organizationChannel.id, { onDelete: "cascade" }),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
-	},
-	(table) => [
-		uniqueIndex("organization_invite_channel_invite_channel_idx").on(
-			table.inviteId,
-			table.channelId,
-		),
-		index("organization_invite_channel_invite_id_idx").on(table.inviteId),
-		index("organization_invite_channel_channel_id_idx").on(table.channelId),
+		foreignKey({
+			columns: [table.organizationId, table.userId],
+			foreignColumns: [
+				organizationMember.organizationId,
+				organizationMember.userId,
+			],
+		}).onDelete("cascade"),
 	],
 );
 
 export type Organization = typeof organization.$inferSelect;
 export type OrganizationMember = typeof organizationMember.$inferSelect;
-export type OrganizationChannel = typeof organizationChannel.$inferSelect;
-export type OrganizationInvite = typeof organizationInvite.$inferSelect;
-export type OrganizationInviteChannel =
-	typeof organizationInviteChannel.$inferSelect;
+
+// The deployment job keeps Cloudflare UUIDs here. App requests use only the
+// binding stored on the organization, so they need no management API token.
+export const workspaceDatabase = sqliteTable("workspace_database", {
+	binding: text("binding").primaryKey(),
+	databaseId: text("database_id").notNull().unique(),
+	deployed: integer("deployed", { mode: "boolean" }).notNull().default(false),
+});

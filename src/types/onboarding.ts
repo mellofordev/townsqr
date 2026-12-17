@@ -15,15 +15,6 @@ export interface OnboardingStatus {
 	organization: OrganizationSummary | null;
 }
 
-export interface CompleteOnboardingData {
-	channelNames?: string[];
-	inviteEmail?: string;
-	inviteEmails?: string[];
-	organizationName: string;
-	organizationType: string;
-	inviteCode: string;
-}
-
 export interface OnboardingStepMeta {
 	description: string;
 	id: OnboardingStepId;

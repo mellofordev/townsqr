@@ -1,5 +1,4 @@
 import {
-  HashtagIcon,
   MagnifyingGlassIcon,
   NoSymbolIcon,
   ShieldCheckIcon,
@@ -37,13 +36,10 @@ import type { WorkspaceSettings } from "#/types/index.ts";
 type Channel = WorkspaceSettings["channels"][number];
 type Member = WorkspaceSettings["members"][number];
 
-interface ChannelFormValues {
-  name: string;
-}
-
 interface ChannelSheetProps {
   channel?: Channel;
   currentUserId: string;
+  organizationId: string;
   members: Member[];
   mode: "create" | "edit";
   onOpenChange: (open: boolean) => void;
@@ -51,13 +47,16 @@ interface ChannelSheetProps {
   open: boolean;
 }
 
-const channelDefaultValues: ChannelFormValues = {
-  name: "",
+const permissionLabels = {
+  workspace: "All workspace members",
+  selected: "Selected people only",
+  admins: "Admins only",
 };
 
 export function ChannelSheet({
   channel,
   currentUserId,
+  organizationId,
   members,
   mode,
   onOpenChange,
@@ -72,7 +71,7 @@ export function ChannelSheet({
   const [memberSearch, setMemberSearch] = React.useState("");
   const isEditing = mode === "edit";
   const form = useForm({
-    defaultValues: channelDefaultValues,
+    defaultValues: { name: channel?.name ?? "" },
     onSubmit: async ({ value }) => {
       setError(null);
 
@@ -84,16 +83,18 @@ export function ChannelSheet({
 
           await updateOrganizationChannel({
             data: {
+              organizationId,
               channelId: channel.id,
               name: value.name,
             },
           });
         } else {
-          await createOrganizationChannel({ data: { name: value.name } });
+          await createOrganizationChannel({
+            data: { organizationId, name: value.name },
+          });
         }
 
         await onSaved();
-        form.reset();
         onOpenChange(false);
       } catch (caughtError) {
         setError(
@@ -125,12 +126,12 @@ export function ChannelSheet({
       return;
     }
 
-    form.setFieldValue("name", channel?.name ?? "");
+    form.reset();
     setError(null);
     setPermissionMode("workspace");
     setSelectedMemberIds(isEditing ? members.map((member) => member.id) : []);
     setMemberSearch("");
-  }, [channel?.name, form, isEditing, members, open]);
+  }, [form, isEditing, members, open]);
 
   const adminMembers = React.useMemo(
     () => members.filter((member) => isAdminRole(member.role)),
@@ -179,11 +180,19 @@ export function ChannelSheet({
     isEditing || permissionMode === "selected" || permissionMode === "admins";
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      disablePointerDismissal
+      onOpenChange={(nextOpen, details) => {
+        if (form.state.isSubmitting) {
+          details.cancel();
+          return;
+        }
+        onOpenChange(nextOpen);
+      }}
+    >
       <SheetContent
-        className="w-full data-[side=right]:border-l-0 sm:max-w-md"
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onInteractOutside={(event) => event.preventDefault()}
+        className="data-[side=right]:w-full data-[side=right]:border-l-0 data-[side=right]:sm:max-w-md"
       >
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
@@ -238,7 +247,10 @@ export function ChannelSheet({
               <div className="grid gap-2">
                 <Label htmlFor="channel-permission">Access</Label>
                 <Select
-                  onValueChange={handlePermissionModeChange}
+                  items={permissionLabels}
+                  onValueChange={(value) => {
+                    if (value !== null) handlePermissionModeChange(value);
+                  }}
                   value={permissionMode}
                 >
                   <SelectTrigger
@@ -248,13 +260,11 @@ export function ChannelSheet({
                     <SelectValue placeholder="Select access" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="workspace">
-                      All workspace members
-                    </SelectItem>
-                    <SelectItem value="selected">
-                      Selected people only
-                    </SelectItem>
-                    <SelectItem value="admins">Admins only</SelectItem>
+                    {Object.entries(permissionLabels).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

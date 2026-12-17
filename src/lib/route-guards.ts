@@ -33,7 +33,14 @@ export async function requireWorkspaceRoute({
 		throw redirect({ to: "/onboarding" });
 	}
 
-	await context.queryClient.ensureQueryData(workspaceSummaryQueryOptions());
+	const scope = {
+		userId: session.user.id,
+		organizationId: onboarding.organization.id,
+	};
+	await context.queryClient.ensureQueryData(
+		workspaceSummaryQueryOptions(scope),
+	);
+	return scope;
 }
 
 export async function requireWorkspaceSettingsRoute({
@@ -41,10 +48,10 @@ export async function requireWorkspaceSettingsRoute({
 }: {
 	context: PrivateRouteContext;
 }) {
-	await requireWorkspaceRoute({ context });
+	const scope = await requireWorkspaceRoute({ context });
 
 	const settings = await context.queryClient.ensureQueryData(
-		workspaceSettingsQueryOptions(),
+		workspaceSettingsQueryOptions(scope),
 	);
 
 	if (!settings) {

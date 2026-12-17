@@ -4,8 +4,6 @@
 
 @import "tw-animate-css";
 
-@import "tw-animate-css";
-
 @import "shadcn/tailwind.css";
 
 @import "@fontsource-variable/inter";
@@ -13,6 +11,14 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --ui-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ui-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ui-feedback: 100ms;
+  --ui-press: 140ms;
+  --ui-tooltip: 150ms;
+  --ui-popup: 180ms;
+  --ui-dialog: 220ms;
+  --ui-sheet: 260ms;
   --sea-ink: #173a40;
   --sea-ink-soft: #416166;
   --lagoon: #4fb8b2;
@@ -165,4 +171,91 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer components {
+  .ui-control,
+  .ui-press {
+    --control-transition:
+      color var(--ui-feedback) ease,
+      background-color var(--ui-feedback) ease,
+      border-color var(--ui-feedback) ease,
+      box-shadow var(--ui-feedback) ease;
+    transition: var(--control-transition);
+  }
+
+  .ui-press {
+    transition: var(--control-transition), transform var(--ui-press) var(--ui-ease-out);
+  }
+
+  /* Base UI keeps these surfaces mounted through their exit transitions. */
+  .ui-popup,
+  .ui-dialog,
+  .ui-sheet,
+  .ui-backdrop {
+    --enter: var(--ui-popup);
+    --exit: 120ms;
+    transition-property: opacity, transform;
+    transition-duration: var(--enter);
+    transition-timing-function: var(--ui-ease-out);
+  }
+
+  .ui-tooltip {
+    --enter: var(--ui-tooltip);
+    --exit: var(--ui-feedback);
+  }
+
+  .ui-dialog {
+    --enter: var(--ui-dialog);
+    --exit: 160ms;
+    transform-origin: center;
+  }
+
+  .ui-sheet {
+    --enter: var(--ui-sheet);
+    --exit: 200ms;
+    transition-timing-function: var(--ui-ease-out), var(--ui-ease-drawer);
+  }
+
+  .ui-backdrop {
+    --exit: 150ms;
+    transition-property: opacity;
+  }
+
+  :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop)[data-ending-style] {
+    transition-duration: var(--exit);
+  }
+
+  :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop):is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-keyboard]) .ui-press:active:not(:disabled, [aria-disabled="true"], [aria-haspopup], [data-variant="link"]) {
+      transform: scale(0.97);
+      transition-duration: var(--ui-feedback);
+    }
+
+    :is(.ui-popup, .ui-dialog):is([data-starting-style], [data-ending-style]) {
+      transform: scale(0.97);
+    }
+
+    .ui-sheet:is([data-starting-style], [data-ending-style]) {
+      &[data-side="left"] { transform: translateX(-100%); }
+      &[data-side="right"] { transform: translateX(100%); }
+      &[data-side="top"] { transform: translateY(-100%); }
+      &[data-side="bottom"] { transform: translateY(100%); }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop) {
+      transition: opacity var(--ui-feedback) ease;
+    }
+  }
+
+  .ui-popup[data-instant],
+  :root[data-keyboard] :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop, .ui-press, .ui-control) {
+    transition: none;
+  }
 }

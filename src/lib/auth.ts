@@ -2,15 +2,20 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 
-import { getDb } from "#/db/index.ts";
+import { getCoreDb } from "#/db/index.ts";
 import * as schema from "#/db/schema.ts";
-import { getEnvValue } from "#/server/env.ts";
+import { getEnv, getEnvValue } from "#/server/env.ts";
+
+const clientId = getEnvValue("GOOGLE_CLIENT_ID");
+const clientSecret = getEnvValue("GOOGLE_CLIENT_SECRET");
 
 export const auth = betterAuth({
 	appName: "TownSqr",
+	baseURL: getEnvValue("BETTER_AUTH_URL"),
 	basePath: "/api/auth",
-	database: drizzleAdapter(getDb(), {
-		provider: "pg",
+	database: drizzleAdapter(getCoreDb(getEnv()), {
+		provider: "sqlite",
+		transaction: false,
 		schema,
 	}),
 	emailAndPassword: {
@@ -23,12 +28,8 @@ export const auth = betterAuth({
 			requireLocalEmailVerified: false,
 		},
 	},
-	socialProviders: {
-		google: {
-			clientId: getEnvValue("GOOGLE_CLIENT_ID") ?? "",
-			clientSecret: getEnvValue("GOOGLE_CLIENT_SECRET") ?? "",
-		},
-	},
+	socialProviders:
+		clientId && clientSecret ? { google: { clientId, clientSecret } } : {},
 	secret: getEnvValue("BETTER_AUTH_SECRET"),
 	plugins: [tanstackStartCookies()],
 });

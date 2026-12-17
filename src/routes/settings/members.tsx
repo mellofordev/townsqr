@@ -55,6 +55,11 @@ export const Route = createFileRoute("/settings/members")({
 });
 
 const roleOptions = ["owner", "admin", "member"] as const;
+const roleItems = roleOptions.map((value) => ({ label: toTitleCase(value), value }));
+const accessItems = [
+  { value: "all-current", label: "All current channels" },
+  { value: "selected-only", label: "Selected channels only" },
+] as const;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface InviteMemberForm {
@@ -79,8 +84,10 @@ const dateFormatter = new Intl.DateTimeFormat("en", {
 
 function MembersSettingsPage() {
   const { data: settings } = useWorkspaceSettings();
+  const organizationId = settings?.organization.id;
   const queryClient = useQueryClient();
   const [isInviteSheetOpen, setIsInviteSheetOpen] = React.useState(false);
+  const resetInviteOnClose = React.useRef(false);
   const [inviteError, setInviteError] = React.useState<string | null>(null);
   const [roleError, setRoleError] = React.useState<string | null>(null);
   const [updatingMemberId, setUpdatingMemberId] = React.useState<string | null>(
@@ -89,11 +96,13 @@ function MembersSettingsPage() {
   const inviteForm = useForm({
     defaultValues: inviteMemberDefaultValues,
     onSubmit: async ({ value }) => {
+      if (!organizationId) return;
       setInviteError(null);
 
       try {
         await createOrganizationInvite({
           data: {
+            organizationId,
             channelAccess: value.channelAccess,
             channelIds:
               value.channelAccess === "selected-only" ? value.channelIds : [],
@@ -107,7 +116,7 @@ function MembersSettingsPage() {
           }),
           queryClient.invalidateQueries({ queryKey: workspaceSummaryQueryKey }),
         ]);
-        inviteForm.reset();
+        resetInviteOnClose.current = true;
         setIsInviteSheetOpen(false);
       } catch (caughtError) {
         setInviteError(
@@ -148,12 +157,14 @@ function MembersSettingsPage() {
     settings.member.role === "owner" || settings.member.role === "admin";
 
   async function updateMemberRole(memberId: string, role: string) {
+    if (!organizationId) return;
     setRoleError(null);
     setUpdatingMemberId(memberId);
 
     try {
       await updateOrganizationMemberRole({
         data: {
+          organizationId,
           memberId,
           role,
         },
@@ -180,17 +191,29 @@ function MembersSettingsPage() {
         title="Members"
       >
         {canWriteSettings ? (
-          <Sheet open={isInviteSheetOpen} onOpenChange={setIsInviteSheetOpen}>
-            <SheetTrigger asChild>
-              <Button size="sm">
-                <PlusIcon data-icon="inline-start" />
-                Invite member
-              </Button>
+          <Sheet
+            open={isInviteSheetOpen}
+            disablePointerDismissal
+            onOpenChange={(open, details) => {
+              if (inviteForm.state.isSubmitting) {
+                details.cancel();
+                return;
+              }
+              setIsInviteSheetOpen(open);
+            }}
+            onOpenChangeComplete={(open) => {
+              if (!open && resetInviteOnClose.current) {
+                inviteForm.reset();
+                resetInviteOnClose.current = false;
+              }
+            }}
+          >
+            <SheetTrigger render={<Button size="sm" />}>
+              <PlusIcon data-icon="inline-start" />
+              Invite member
             </SheetTrigger>
             <SheetContent
-              className="w-full data-[side=right]:border-l-0 sm:max-w-md"
-              onEscapeKeyDown={(event) => event.preventDefault()}
-              onInteractOutside={(event) => event.preventDefault()}
+              className="data-[side=right]:w-full data-[side=right]:border-l-0 data-[side=right]:sm:max-w-md"
             >
               <SheetHeader>
                 <SheetTitle>Invite member</SheetTitle>
@@ -246,7 +269,10 @@ function MembersSettingsPage() {
                       {(field) => (
                         <Select
                           name={field.name}
-                          onValueChange={field.handleChange}
+                          items={roleItems}
+                          onValueChange={(role) => {
+                            if (role !== null) field.handleChange(role);
+                          }}
                           value={field.state.value}
                         >
                           <SelectTrigger className="w-full" id="invite-role">
@@ -270,10 +296,9 @@ function MembersSettingsPage() {
                       {(field) => (
                         <Select
                           name={field.name}
-                          onValueChange={(value) => {
-                            const nextChannelAccess =
-                              value as InviteMemberForm["channelAccess"];
-
+                          items={accessItems}
+                          onValueChange={(nextChannelAccess) => {
+                            if (nextChannelAccess === null) return;
                             field.handleChange(nextChannelAccess);
 
                             if (nextChannelAccess === "all-current") {
@@ -286,12 +311,11 @@ function MembersSettingsPage() {
                             <SelectValue placeholder="Select channel access" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="all-current">
-                              All current channels
-                            </SelectItem>
-                            <SelectItem value="selected-only">
-                              Selected channels only
-                            </SelectItem>
+                            {accessItems.map(({ value, label }) => (
+                              <SelectItem key={value} value={value}>
+                                {label}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       )}
@@ -320,16 +344,17 @@ function MembersSettingsPage() {
                                   Channels
                                 </Label>
                                 <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Input
-                                      className="cursor-pointer"
-                                      id="invite-channels"
-                                      placeholder="Select channels"
-                                      readOnly
-                                      value={selectedChannels
-                                        .map((channel) => channel.name)
-                                        .join(", ")}
-                                    />
+                                  <DropdownMenuTrigger
+                                    id="invite-channels"
+                                    className="ui-control flex h-9 w-full min-w-0 items-center rounded-3xl border border-transparent bg-input/50 px-3 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+                                  >
+                                    {selectedChannels.length ? (
+                                      <span className="truncate">
+                                        {selectedChannels.map((channel) => channel.name).join(", ")}
+                                      </span>
+                                    ) : (
+                                      <span className="text-muted-foreground">Select channels</span>
+                                    )}
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent className="max-h-64 overflow-y-auto">
                                     {settings.channels.map((channel) => (
@@ -353,9 +378,7 @@ function MembersSettingsPage() {
                                                 ),
                                           )
                                         }
-                                        onSelect={(event) =>
-                                          event.preventDefault()
-                                        }
+                                        closeOnClick={false}
                                       >
                                         <HashtagIcon className="size-4 text-muted-foreground" />
                                         <span className="truncate">
@@ -444,7 +467,9 @@ function MembersSettingsPage() {
                       member.user.id !== settings.member.userId ? (
                         <Select
                           disabled={updatingMemberId === member.id}
+                          items={roleItems}
                           onValueChange={(role) => {
+                            if (role === null) return;
                             void updateMemberRole(member.id, role);
                           }}
                           value={
@@ -456,7 +481,7 @@ function MembersSettingsPage() {
                           }
                         >
                           <SelectTrigger
-                            aria-label="Member role"
+                            aria-label={`Role for ${member.user.name}`}
                             className="w-full"
                             size="sm"
                           >
