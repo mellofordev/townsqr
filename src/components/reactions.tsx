@@ -108,14 +108,14 @@ export function ReactionPicker({
 					<Popover.Positioner side="top" sideOffset={6} className="z-50">
 						<Popover.Popup
 							aria-label="Reactions"
-							className="ui-popup flex origin-(--transform-origin) gap-0.5 rounded-full bg-popover p-1 shadow-[0_0_0_1px_var(--border),0_8px_24px_-6px_rgb(0_0_0/0.18)]"
+							className="ui-popup flex origin-(--transform-origin) gap-0.5 rounded-full bg-popover/90 p-1 backdrop-blur-xl backdrop-saturate-150 shadow-(--float)"
 						>
 							{reactions.map((emoji) => (
 								<Button
 									key={emoji}
 									variant="ghost"
 									size="icon"
-									className="rounded-full text-lg aria-pressed:bg-foreground/[0.07]"
+									className="text-lg aria-pressed:bg-foreground/[0.07]"
 									aria-pressed={props.entry.reactions.some(
 										(r) => r.emoji === emoji && r.mine,
 									)}

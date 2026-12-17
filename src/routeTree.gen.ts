@@ -13,8 +13,10 @@ import { Route as SignupRouteImport } from './routes/signup'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as JoinRouteImport } from './routes/join'
+import { Route as FilesRouteImport } from './routes/files'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChannelsChannelIdRouteImport } from './routes/channels/$channelId'
+import { Route as ChatDmIndexRouteImport } from './routes/chat/dm/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const SignupRoute = SignupRouteImport.update({
@@ -37,6 +39,11 @@ const JoinRoute = JoinRouteImport.update({
   path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FilesRoute = FilesRouteImport.update({
+  id: '/files',
+  path: '/files',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -47,6 +54,11 @@ const ChannelsChannelIdRoute = ChannelsChannelIdRouteImport.update({
   path: '/channels/$channelId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChatDmIndexRoute = ChatDmIndexRouteImport.update({
+  id: '/chat/dm/',
+  path: '/chat/dm/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -55,70 +67,84 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/files': typeof FilesRoute
   '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/signup': typeof SignupRoute
   '/channels/$channelId': typeof ChannelsChannelIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/chat/dm/': typeof ChatDmIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/files': typeof FilesRoute
   '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/signup': typeof SignupRoute
   '/channels/$channelId': typeof ChannelsChannelIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/chat/dm': typeof ChatDmIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/files': typeof FilesRoute
   '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/signup': typeof SignupRoute
   '/channels/$channelId': typeof ChannelsChannelIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/chat/dm/': typeof ChatDmIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/files'
     | '/join'
     | '/login'
     | '/onboarding'
     | '/signup'
     | '/channels/$channelId'
     | '/api/auth/$'
+    | '/chat/dm/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/files'
     | '/join'
     | '/login'
     | '/onboarding'
     | '/signup'
     | '/channels/$channelId'
     | '/api/auth/$'
+    | '/chat/dm'
   id:
     | '__root__'
     | '/'
+    | '/files'
     | '/join'
     | '/login'
     | '/onboarding'
     | '/signup'
     | '/channels/$channelId'
     | '/api/auth/$'
+    | '/chat/dm/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  FilesRoute: typeof FilesRoute
   JoinRoute: typeof JoinRoute
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   SignupRoute: typeof SignupRoute
   ChannelsChannelIdRoute: typeof ChannelsChannelIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ChatDmIndexRoute: typeof ChatDmIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -151,6 +177,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/files': {
+      id: '/files'
+      path: '/files'
+      fullPath: '/files'
+      preLoaderRoute: typeof FilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -165,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChannelsChannelIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chat/dm/': {
+      id: '/chat/dm/'
+      path: '/chat/dm'
+      fullPath: '/chat/dm/'
+      preLoaderRoute: typeof ChatDmIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -177,12 +217,14 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  FilesRoute: FilesRoute,
   JoinRoute: JoinRoute,
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   SignupRoute: SignupRoute,
   ChannelsChannelIdRoute: ChannelsChannelIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ChatDmIndexRoute: ChatDmIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

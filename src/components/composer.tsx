@@ -181,7 +181,7 @@ export function NewPostDialog({
 					)}
 					<div className="flex min-w-0 items-center justify-between gap-3">
 						{channel ? (
-							<span className="flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-muted px-2.5 text-sm font-medium">
+							<span className="flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-muted px-3 text-sm font-medium">
 								<Hash className="size-3.5 shrink-0 text-muted-foreground" />
 								<span className="truncate">{channel.name}</span>
 							</span>
@@ -244,6 +244,7 @@ export function CommentComposer({
 	field,
 	cancel,
 	onSent,
+	inline = false,
 }: {
 	workspace: Workspace;
 	root: Post;
@@ -251,18 +252,19 @@ export function CommentComposer({
 	field: RefObject<HTMLTextAreaElement | null>;
 	cancel: () => void;
 	onSent: (id: PostId) => void;
+	inline?: boolean;
 }) {
 	const nested = parent.id !== root.id;
 	const { fieldProps, send, disabled } = useComposer(workspace, onSent);
 	return (
 		<form
-			className="ui-control rounded-2xl border border-input bg-background p-1.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] focus-within:border-ring/70 focus-within:ring-3 focus-within:ring-ring/15 dark:bg-white/[0.02]"
+			className="ui-control rounded-xl bg-(--field) p-1.5 focus-within:bg-(--field-focus)"
 			onSubmit={(event) => {
 				event.preventDefault();
 				if (!disabled) send.mutate({ kind: "reply", parentId: parent.id });
 			}}
 		>
-			{nested && (
+			{nested && !inline && (
 				<div className="flex min-w-0 items-center gap-1.5 pl-2 text-xs text-muted-foreground">
 					<Reply className="size-3.5 shrink-0" />
 					<span className="truncate">Replying to {parent.authorName}</span>
@@ -283,7 +285,13 @@ export function CommentComposer({
 					{...fieldProps}
 					ref={field}
 					aria-label={nested ? "Write a reply" : "Write a comment"}
-					placeholder={nested ? "Write a reply…" : "Write a comment…"}
+					placeholder={
+						inline
+							? `Reply to ${parent.authorName}…`
+							: nested
+								? "Write a reply…"
+								: "Write a comment…"
+					}
 					rows={1}
 					className="min-h-8 max-h-[min(10rem,25dvh)] min-w-0 flex-1 resize-none overscroll-y-contain bg-transparent px-2 py-1.5 text-base leading-5 outline-none placeholder:text-muted-foreground/70 [field-sizing:content] md:text-md"
 					onKeyDown={(event) => {
@@ -296,6 +304,18 @@ export function CommentComposer({
 						else fieldProps.onKeyDown(event);
 					}}
 				/>
+				{inline && (
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label="Cancel reply"
+						className="text-muted-foreground"
+						onClick={cancel}
+					>
+						<X />
+					</Button>
+				)}
 				<Button
 					type="submit"
 					size="icon"

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronsUpDown, LogOut, Moon, Settings2 } from "lucide-react";
+import { LogOut, Moon, Settings2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -45,24 +45,20 @@ export function ProfileMenu({ workspace }: { workspace: Profile }) {
 							ref={trigger}
 							aria-label="Profile menu"
 							variant="ghost"
-							className="ui-row mt-1 h-9 w-full justify-start gap-2 rounded-lg px-1.5 hover:bg-(--workspace-hover) aria-expanded:bg-(--workspace-selected)"
+							size="icon"
+							className="size-9 rounded-full p-0 hover:bg-transparent aria-expanded:bg-transparent"
 						/>
 					}
 				>
 					<Avatar
 						name={user.name}
-						small
-						className="bg-foreground/10 text-foreground/80"
+						className="size-8 bg-foreground/10 text-foreground/80 ring-2 ring-transparent transition-shadow duration-100 group-hover/button:ring-foreground/10 group-aria-expanded/button:ring-foreground/15"
 					/>
-					<span className="truncate">
-						{user.name === user.email ? "My account" : user.name}
-					</span>
-					<ChevronsUpDown className="ml-auto size-3.5 text-muted-foreground" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent
-					align="start"
-					side="top"
-					sideOffset={6}
+					align="end"
+					side="right"
+					sideOffset={8}
 					aria-label="Profile"
 					className="w-64 min-w-0 max-w-[calc(100vw-1.5rem)]"
 				>
@@ -77,7 +73,7 @@ export function ProfileMenu({ workspace }: { workspace: Profile }) {
 							</p>
 						</div>
 					</div>
-					<div className="mx-1 mb-1 flex min-w-0 items-center justify-between gap-2 rounded-lg bg-muted px-2.5 py-1.5 text-xs">
+					<div className="mx-1 mb-1 flex min-w-0 items-center justify-between gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs">
 						<span className="truncate font-medium">{workspace.name}</span>
 						<span className="shrink-0 text-muted-foreground capitalize">
 							{workspace.role}

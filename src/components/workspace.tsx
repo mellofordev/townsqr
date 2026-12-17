@@ -10,22 +10,20 @@ import {
 import {
 	ArrowLeft,
 	Check,
-	ChevronDown,
 	ChevronRight,
 	Copy,
 	Hash,
 	Newspaper,
-	PanelLeft,
 	Plus,
 	SlidersHorizontal,
 	SquarePen,
 	UserPlus,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { NewPostDialog } from "#/components/composer.tsx";
 import { DeleteMenu } from "#/components/delete-menu.tsx";
 import { Feed, type FeedDisplay } from "#/components/feed.tsx";
-import { ProfileMenu } from "#/components/profile-menu.tsx";
+import { WorkspaceShell } from "#/components/shell.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Dialog,
@@ -39,17 +37,10 @@ import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
-	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import {
-	Sheet,
-	SheetContent,
-	SheetTitle,
-	SheetTrigger,
-} from "#/components/ui/sheet.tsx";
 import {
 	Tooltip,
 	TooltipContent,
@@ -60,7 +51,6 @@ import { cn } from "#/lib/utils.ts";
 import {
 	type Channel,
 	createChannel,
-	switchWorkspace,
 	type Workspace,
 	workspaceOptions,
 } from "#/lib/workspace.ts";
@@ -92,155 +82,90 @@ export function WorkspacePage({
 	function newPost() {
 		setComposing(true);
 	}
-	const [collapsed, setCollapsed] = useState(false);
 	const [display, setDisplay] = useState<FeedDisplay>({
 		groupByDay: false,
 	});
 	const workspace = data?.id === initial.id ? data : initial;
-	const [open, setOpen] = useState(false);
 	if (channel && !workspace.channels.some((item) => item.id === channel.id))
 		return <Navigate to="/" replace />;
-	const compose = workspace.channels.length > 0 && (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<Button
-						aria-label="Compose post"
-						size="icon-sm"
-						variant="ghost"
-						className="text-muted-foreground hover:text-foreground"
-						onClick={newPost}
-					/>
-				}
-			>
-				<SquarePen className="size-4" />
-			</TooltipTrigger>
-			<TooltipContent side="bottom">New post</TooltipContent>
-		</Tooltip>
-	);
+	const canPost = workspace.channels.length > 0;
 	return (
-		<div className="workspace-shell flex h-dvh overflow-hidden text-foreground bg-(--workspace)">
-			<aside
-				className={cn("hidden w-56 shrink-0 lg:w-60", !collapsed && "md:block")}
-			>
-				<Navigation workspace={workspace} channel={channel} action={compose} />
-			</aside>
-			<main
-				className={cn(
-					"flex min-w-0 flex-1 flex-col overflow-hidden bg-(--feed) md:my-2 md:mr-2 md:rounded-xl md:shadow-[0_0_0_1px_var(--panel-ring)]",
-					collapsed && "md:ml-2",
-				)}
-			>
-				<header className="flex h-12 shrink-0 items-center gap-1 px-2 sm:px-3">
-					{postId ? (
-						<>
-							<Button
-								aria-label="Back to feed"
-								variant="ghost"
-								size="sm"
-								className="min-w-0 shrink gap-1.5 px-2 text-muted-foreground"
-								onClick={goBack}
-							>
-								<ArrowLeft />
-								<span className="truncate">
-									{channel ? `#${channel.name}` : "Feed"}
-								</span>
-							</Button>
-							<ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />
-							<h1 className="shrink-0 px-1 text-md font-medium">Post</h1>
-						</>
-					) : (
-						<>
-							<Sheet open={open} onOpenChange={setOpen}>
-								<SheetTrigger
-									render={
-										<Button
-											variant="ghost"
-											size="icon"
-											className="md:hidden"
-											aria-label="Open channels"
-										/>
-									}
-								>
-									<PanelLeft />
-								</SheetTrigger>
-								<SheetContent
-									side="left"
-									className="max-w-64 gap-0 bg-(--workspace) data-[side=left]:border-0"
-									showCloseButton={false}
-								>
-									<SheetTitle className="sr-only">
-										Workspace navigation
-									</SheetTitle>
-									<Navigation
-										workspace={workspace}
-										channel={channel}
-										close={() => setOpen(false)}
-									/>
-								</SheetContent>
-							</Sheet>
-							<Tooltip>
-								<TooltipTrigger
-									render={
-										<Button
-											variant="ghost"
-											size="icon-sm"
-											className="hidden text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground md:inline-flex"
-											aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
-											aria-expanded={!collapsed}
-											onClick={() => setCollapsed(!collapsed)}
-										/>
-									}
-								>
-									<PanelLeft />
-								</TooltipTrigger>
-								<TooltipContent side="bottom">
-									{collapsed ? "Show sidebar" : "Hide sidebar"}
-								</TooltipContent>
-							</Tooltip>
-							{channel && (
-								<Hash className="ml-1 size-4 shrink-0 text-muted-foreground" />
-							)}
-							<h1 className="truncate px-1 text-md font-medium">
-								{channel?.name ?? "Feed"}
-							</h1>
-							{channel && workspace.canManageChannels && (
-								<DeleteMenu
-									key={channel.id}
-									workspace={workspace}
-									target={{ kind: "channel", channel }}
-								/>
-							)}
-						</>
-					)}
-					<div className="ml-auto flex shrink-0 items-center gap-1">
-						{!postId && <DisplayMenu display={display} onChange={setDisplay} />}
-						{workspace.channels.length > 0 && (
-							<Button
-								onClick={newPost}
-								variant="ghost"
-								size="sm"
-								aria-label="New post"
-								className="max-[28rem]:w-7 max-[28rem]:p-0"
-							>
-								<SquarePen className="min-[28rem]:hidden" />
-								<Plus className="max-[28rem]:hidden" />
-								<span className="max-[28rem]:hidden">New post</span>
-							</Button>
-						)}
-					</div>
-				</header>
-				<Feed
-					display={display}
-					viewport={viewport}
-					postId={postId}
-					onNewPost={newPost}
-					key={workspace.id + (channel?.id ?? "")}
+		<WorkspaceShell
+			workspace={workspace}
+			section="home"
+			sidebar={(close) => (
+				<Navigation
 					workspace={workspace}
 					channel={channel}
+					close={close}
+					onNewPost={canPost ? newPost : undefined}
 				/>
-			</main>
-			{workspace.channels.length > 0 && (
+			)}
+			leading={
+				postId && (
+					<>
+						<Button
+							aria-label="Back to feed"
+							variant="ghost"
+							size="sm"
+							className="min-w-0 shrink gap-1.5 px-2 text-muted-foreground"
+							onClick={goBack}
+						>
+							<ArrowLeft />
+							<span className="truncate">
+								{channel ? `#${channel.name}` : "Feed"}
+							</span>
+						</Button>
+						<ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />
+						<h1 className="shrink-0 px-1 text-md font-medium">Post</h1>
+					</>
+				)
+			}
+			title={
+				<>
+					{channel && (
+						<Hash className="ml-1 size-4 shrink-0 text-muted-foreground" />
+					)}
+					<h1 className="truncate px-1 text-md font-medium">
+						{channel?.name ?? "Feed"}
+					</h1>
+					{channel && workspace.canManageChannels && (
+						<DeleteMenu
+							key={channel.id}
+							workspace={workspace}
+							target={{ kind: "channel", channel }}
+						/>
+					)}
+				</>
+			}
+			actions={
+				<>
+					{!postId && <DisplayMenu display={display} onChange={setDisplay} />}
+					{canPost && (
+						<Button
+							onClick={newPost}
+							size="sm"
+							aria-label="New post"
+							className="ml-1 pr-3 pl-2.5 max-[28rem]:w-7 max-[28rem]:p-0"
+						>
+							<SquarePen className="min-[28rem]:hidden" />
+							<Plus className="max-[28rem]:hidden" />
+							<span className="max-[28rem]:hidden">New post</span>
+						</Button>
+					)}
+				</>
+			}
+		>
+			<Feed
+				display={display}
+				viewport={viewport}
+				postId={postId}
+				onNewPost={newPost}
+				key={workspace.id + (channel?.id ?? "")}
+				workspace={workspace}
+				channel={channel}
+			/>
+			{canPost && (
 				<NewPostDialog
 					key={channel?.id ?? workspace.id}
 					workspace={workspace}
@@ -253,7 +178,7 @@ export function WorkspacePage({
 					}}
 				/>
 			)}
-		</div>
+		</WorkspaceShell>
 	);
 }
 
@@ -272,7 +197,7 @@ function DisplayMenu({
 						<DropdownMenuTrigger
 							render={
 								<Button
-									variant="ghost"
+									variant="outline"
 									size="icon-sm"
 									aria-label="Display"
 									className="text-muted-foreground hover:text-foreground"
@@ -304,14 +229,9 @@ function DisplayMenu({
 function Navigation({
 	workspace,
 	channel,
-	action,
 	close,
-}: View & { action?: ReactNode; close?: () => void }) {
-	const change = useMutation({
-		mutationFn: (organizationId: string) =>
-			switchWorkspace({ data: { organizationId } }),
-		onSuccess: () => window.location.assign("/"),
-	});
+	onNewPost,
+}: View & { close?: () => void; onNewPost?: () => void }) {
 	const link = (active: boolean) =>
 		cn(
 			"ui-row flex h-[34px] min-w-0 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 pointer-coarse:h-11 [&_svg]:size-4 [&_svg]:shrink-0",
@@ -321,50 +241,33 @@ function Navigation({
 		);
 	return (
 		<nav
-			aria-label="Workspace"
+			aria-label="Channels"
 			className="workspace-nav flex h-full min-h-0 flex-col px-2 pb-2"
 		>
-			<div className="mb-2 flex h-14 shrink-0 items-center justify-between gap-1 pr-0.5">
-				<DropdownMenu>
-					<DropdownMenuTrigger
-						render={
-							<Button
-								variant="ghost"
-								className="ui-row h-8 min-w-0 shrink justify-start gap-2 px-1.5 hover:bg-(--workspace-hover) aria-expanded:bg-(--workspace-selected)"
-							/>
-						}
-					>
-						<span
-							aria-hidden="true"
-							className="grid size-5 shrink-0 place-items-center rounded-[6px] bg-foreground text-[11px] font-semibold text-background"
+			<div className="mb-2 flex h-14 shrink-0 items-center justify-between gap-1 pr-0.5 pl-2">
+				<h2 className="truncate text-[15px] font-semibold tracking-[-0.01em]">
+					{workspace.name}
+				</h2>
+				{onNewPost && (
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<Button
+									aria-label="Compose post"
+									size="icon-sm"
+									variant="outline"
+									onClick={() => {
+										close?.();
+										onNewPost();
+									}}
+								/>
+							}
 						>
-							{workspace.name.slice(0, 1).toUpperCase()}
-						</span>
-						<span className="truncate text-md font-semibold tracking-[-0.01em]">
-							{workspace.name}
-						</span>
-						<ChevronDown className="size-3.5 text-muted-foreground" />
-					</DropdownMenuTrigger>
-					<DropdownMenuContent className="w-56" sideOffset={4}>
-						{workspace.choices.map((item) => (
-							<DropdownMenuItem
-								key={item.id}
-								disabled={change.isPending}
-								onClick={() => {
-									if (item.id !== workspace.id) change.mutate(item.id);
-								}}
-							>
-								<span className="truncate">{item.name}</span>
-								{item.id === workspace.id && <Check className="ml-auto" />}
-							</DropdownMenuItem>
-						))}
-						<DropdownMenuItem render={<Link to="/join" />}>
-							<Plus />
-							Join workspace
-						</DropdownMenuItem>
-					</DropdownMenuContent>
-				</DropdownMenu>
-				{action}
+							<SquarePen className="size-4" />
+						</TooltipTrigger>
+						<TooltipContent side="bottom">New post</TooltipContent>
+					</Tooltip>
+				)}
 			</div>
 			<Link
 				to="/"
@@ -403,13 +306,11 @@ function Navigation({
 					))}
 				</Collapsible.Panel>
 			</Collapsible.Root>
-			{change.isError && (
-				<p role="alert" className="p-2 text-xs text-destructive">
-					Could not switch workspaces. Try again.
-				</p>
+			{workspace.inviteCode && (
+				<div className="mt-2 flex h-10 shrink-0 items-center">
+					<Invite code={workspace.inviteCode} />
+				</div>
 			)}
-			{workspace.inviteCode && <Invite code={workspace.inviteCode} />}
-			<ProfileMenu workspace={workspace} />
 		</nav>
 	);
 }
@@ -522,7 +423,7 @@ function Invite({ code }: { code: string }) {
 				render={
 					<Button
 						variant="ghost"
-						className="ui-row mt-2 h-[34px] justify-start gap-2 rounded-lg px-2 text-foreground/70 hover:bg-(--workspace-hover) [&_svg]:text-foreground/50"
+						className="ui-row h-[34px] w-full justify-start gap-2 rounded-lg px-2 text-foreground/70 hover:bg-(--workspace-hover) [&_svg]:text-foreground/50"
 					/>
 				}
 			>

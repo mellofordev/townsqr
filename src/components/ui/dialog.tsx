@@ -25,7 +25,7 @@ function DialogOverlay({
 		<DialogPrimitive.Backdrop
 			data-slot="dialog-overlay"
 			className={cn(
-				"ui-backdrop fixed inset-0 isolate z-50 bg-black/20 dark:bg-black/60",
+				"ui-backdrop fixed inset-0 isolate z-50 bg-black/15 supports-backdrop-filter:backdrop-blur-[2px] dark:bg-black/55",
 				className,
 			)}
 			{...props}
@@ -47,7 +47,7 @@ function DialogContent({
 			<DialogPrimitive.Popup
 				data-slot="dialog-content"
 				className={cn(
-					"ui-dialog fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-y-contain gap-4 rounded-2xl bg-popover p-6 text-sm text-popover-foreground shadow-[0_0_0_1px_var(--border),0_16px_48px_-12px_rgb(0_0_0/0.25)] outline-none sm:max-w-md",
+					"ui-dialog fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-y-contain gap-4 rounded-xl bg-popover p-6 text-sm text-popover-foreground shadow-(--float) outline-none sm:max-w-md",
 					className,
 				)}
 				{...props}

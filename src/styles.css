@@ -21,8 +21,13 @@
   --workspace-hover: rgb(0 0 0 / 4%);
   --workspace-selected: rgb(0 0 0 / 7%);
   --feed: #ffffff;
-  --panel-ring: rgb(0 0 0 / 7%);
+  --panel-ring: rgb(0 0 0 / 5%);
+  --float: 0 1px 2px rgb(0 0 0 / 4%), 0 4px 12px -2px rgb(0 0 0 / 8%),
+    0 16px 40px -8px rgb(0 0 0 / 14%);
+  --field: rgb(0 0 0 / 4%);
+  --field-focus: rgb(0 0 0 / 5.5%);
   --comments: #f3f3f3;
+  --thread: #dedede;
   --background: #ffffff;
   --foreground: #171717;
   --card: #ffffff;
@@ -42,7 +47,6 @@
   --border: rgb(0 0 0 / 8%);
   --input: rgb(0 0 0 / 11%);
   --ring: #737373;
-  --radius: 0.75rem;
 }
 
 .dark {
@@ -51,8 +55,12 @@
   --workspace-hover: rgb(255 255 255 / 4.5%);
   --workspace-selected: rgb(255 255 255 / 8%);
   --feed: #111111;
-  --panel-ring: rgb(255 255 255 / 7%);
+  --panel-ring: rgb(255 255 255 / 5%);
+  --float: 0 4px 12px -2px rgb(0 0 0 / 40%), 0 16px 40px -8px rgb(0 0 0 / 60%);
+  --field: rgb(255 255 255 / 5%);
+  --field-focus: rgb(255 255 255 / 7%);
   --comments: #222222;
+  --thread: #303030;
   --background: #111111;
   --foreground: #ededed;
   --card: #161616;
@@ -103,14 +111,15 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+  --radius-4xl: 32px;
   --font-heading: var(--font-sans);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 @layer base {
@@ -147,7 +156,8 @@
       color var(--ui-feedback) ease,
       background-color var(--ui-feedback) ease,
       border-color var(--ui-feedback) ease,
-      box-shadow var(--ui-feedback) ease;
+      box-shadow var(--ui-feedback) ease,
+      filter var(--ui-popup) ease;
     transition: var(--control-transition);
   }
 
@@ -191,11 +201,137 @@
     }
   }
 
+  /* Black gloss: light falls from the top, a soft inner highlight and a hairline edge. */
+  .ui-primary {
+    background-image: linear-gradient(#3d3d3d, #121212);
+    box-shadow:
+      inset 0 0 1px 1px rgb(255 255 255 / 14%),
+      0 0 0 1px #0a0a0a,
+      0 1px 2px rgb(0 0 0 / 12%),
+      0 2px 4px -1px rgb(0 0 0 / 10%);
+    text-shadow: 0 0.5px rgb(0 0 0 / 45%);
+  }
+
+  .dark .ui-primary {
+    background-image: linear-gradient(#ffffff, #d9d9d9);
+    box-shadow:
+      inset 0 0 1px 1px rgb(255 255 255 / 70%),
+      0 0 0 1px #c7c7c7,
+      0 1px 2px rgb(0 0 0 / 40%);
+    text-shadow: 0 0.5px rgb(255 255 255 / 60%);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ui-primary:hover:not(:disabled) {
+      filter: brightness(1.35);
+    }
+
+    .dark .ui-primary:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+  }
+
+  .ui-frosted {
+    background-color: rgb(255 255 255 / 68%);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 1px 2px -1px rgb(0 0 0 / 8%);
+  }
+
+  .dark .ui-frosted {
+    background-color: rgb(255 255 255 / 6%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ui-frosted:hover:not(:disabled) {
+      box-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%), 0 1px 3px rgb(0 0 0 / 8%);
+    }
+
+    .dark .ui-frosted:hover:not(:disabled) {
+      background-color: rgb(255 255 255 / 10%);
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+    }
+  }
+
+  /* Content scrolls beneath the header; the blur only appears once it does. */
+  .ui-scroller {
+    padding-top: 3rem;
+    scroll-padding-top: 3.5rem;
+  }
+
+  .ui-progressive-blur {
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+
+  [data-scrolled] > .ui-header > .ui-progressive-blur {
+    opacity: 1;
+  }
+
+  .ui-progressive-blur > span,
+  .ui-progressive-blur::after {
+    position: absolute;
+    inset: 0;
+  }
+
+  .ui-progressive-blur > :nth-child(1) {
+    -webkit-backdrop-filter: blur(0.25px);
+    backdrop-filter: blur(0.25px);
+    mask-image: linear-gradient(to top, transparent 0%, #000 16.67%, #000 33.33%, transparent 50%);
+  }
+
+  .ui-progressive-blur > :nth-child(2) {
+    -webkit-backdrop-filter: blur(0.5px);
+    backdrop-filter: blur(0.5px);
+    mask-image: linear-gradient(to top, transparent 16.67%, #000 33.33%, #000 50%, transparent 66.67%);
+  }
+
+  .ui-progressive-blur > :nth-child(3) {
+    -webkit-backdrop-filter: blur(1px);
+    backdrop-filter: blur(1px);
+    mask-image: linear-gradient(to top, transparent 33.33%, #000 50%, #000 66.67%, transparent 83.33%);
+  }
+
+  .ui-progressive-blur > :nth-child(4) {
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    mask-image: linear-gradient(to top, transparent 50%, #000 66.67%, #000 83.33%, transparent 100%);
+  }
+
+  .ui-progressive-blur > :nth-child(5) {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    mask-image: linear-gradient(to top, transparent 66.67%, #000 83.33%);
+  }
+
+  .ui-progressive-blur::after {
+    content: "";
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--feed) 100%, transparent) 0%,
+      color-mix(in oklab, var(--feed) 98.7%, transparent) 8.1%,
+      color-mix(in oklab, var(--feed) 95.1%, transparent) 15.5%,
+      color-mix(in oklab, var(--feed) 89.6%, transparent) 22.5%,
+      color-mix(in oklab, var(--feed) 82.5%, transparent) 29%,
+      color-mix(in oklab, var(--feed) 74.1%, transparent) 35.3%,
+      color-mix(in oklab, var(--feed) 64.8%, transparent) 41.2%,
+      color-mix(in oklab, var(--feed) 55%, transparent) 47.1%,
+      color-mix(in oklab, var(--feed) 45%, transparent) 52.9%,
+      color-mix(in oklab, var(--feed) 35.2%, transparent) 58.8%,
+      color-mix(in oklab, var(--feed) 25.9%, transparent) 64.7%,
+      color-mix(in oklab, var(--feed) 17.5%, transparent) 71%,
+      color-mix(in oklab, var(--feed) 10.4%, transparent) 77.5%,
+      color-mix(in oklab, var(--feed) 4.9%, transparent) 84.5%,
+      color-mix(in oklab, var(--feed) 1.3%, transparent) 91.9%,
+      color-mix(in oklab, var(--feed) 0%, transparent) 100%
+    );
+  }
+
   .feed-column {
-    margin-inline: auto;
     width: 100%;
-    max-width: 42rem;
-    padding-inline: 0.75rem;
+    max-width: 46rem;
+    padding-inline: 0.5rem 1rem;
   }
 
 

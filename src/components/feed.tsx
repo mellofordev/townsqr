@@ -1,7 +1,14 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { MessageCircle, MessagesSquare, Plus } from "lucide-react";
-import { Fragment, type RefObject, useEffect, useRef, useState } from "react";
+import {
+	Fragment,
+	type ReactNode,
+	type RefObject,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { CommentComposer } from "#/components/composer.tsx";
 import { DeleteMenu } from "#/components/delete-menu.tsx";
@@ -14,7 +21,6 @@ import {
 } from "#/components/ui/tooltip.tsx";
 import { type Conversation, conversations, feedOptions } from "#/lib/feed.ts";
 import type { PostId } from "#/lib/model.ts";
-import { cn } from "#/lib/utils.ts";
 import type { Channel, Workspace } from "#/lib/workspace.ts";
 
 declare module "@tanstack/react-router" {
@@ -67,7 +73,7 @@ export function Feed({
 				hidden={!!postId}
 				aria-label="Feed posts"
 				data-scroll-restoration-id="feed"
-				className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+				className="ui-scroller min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
 			>
 				<div className="feed-column flex min-h-full flex-col gap-1 pt-3 pb-10 sm:pt-5">
 					{feed.isPending && (
@@ -107,7 +113,7 @@ export function Feed({
 										: "A workspace admin can create a channel."}
 							</p>
 							{workspace.channels.length > 0 && (
-								<Button onClick={onNewPost} className="mt-3 rounded-full px-4">
+								<Button onClick={onNewPost} className="mt-3">
 									<Plus />
 									Create first post
 								</Button>
@@ -182,27 +188,28 @@ function PostView({
 	const initialTarget = useLocation({
 		select: (location) => location.state.commentOn,
 	});
-	const [replyId, setReplyId] = useState(initialTarget);
+	const [replyId, setReplyId] = useState(
+		initialTarget === postId ? undefined : initialTarget,
+	);
 	const field = useRef<HTMLTextAreaElement>(null);
-	const thread = useRef<HTMLElement>(null);
-	const parent =
-		replyId && replyId !== postId ? posts?.find((p) => p.id === replyId) : root;
-	const target = parent?.body === null ? undefined : parent;
+	const inlineField = useRef<HTMLTextAreaElement>(null);
+	const scroller = useRef<HTMLElement>(null);
 	const [sentId, setSentId] = useState<PostId>();
+	const ready = !!root;
+	const target = replyId ? posts?.find((p) => p.id === replyId) : undefined;
 	useEffect(() => {
-		if (replyId && target?.id === replyId)
+		if (ready && initialTarget === postId)
 			field.current?.focus({ preventScroll: true });
-	}, [replyId, target?.id]);
+	}, [ready, initialTarget, postId]);
+	useEffect(() => {
+		if (target) inlineField.current?.focus();
+	}, [target]);
 	useEffect(() => {
 		if (sentId)
-			thread.current
+			scroller.current
 				?.querySelector(`[data-comment="${sentId}"]`)
 				?.scrollIntoView({ block: "nearest" });
 	}, [sentId]);
-	function replyTo(message: Conversation) {
-		setReplyId(message.id);
-		field.current?.focus({ preventScroll: true });
-	}
 	if (!root)
 		return (
 			<div className="m-auto grid justify-items-center gap-4 text-sm text-muted-foreground">
@@ -218,49 +225,67 @@ function PostView({
 				)}
 			</div>
 		);
+	const thread: Thread = {
+		workspace,
+		onReply: (message) => {
+			if (message.id === root.id) {
+				setReplyId(undefined);
+				field.current?.focus({ preventScroll: true });
+			} else
+				setReplyId((current) =>
+					current === message.id ? undefined : message.id,
+				);
+		},
+		composer: (entry) =>
+			entry.id === replyId && (
+				<CommentComposer
+					inline
+					workspace={workspace}
+					root={root}
+					parent={entry}
+					field={inlineField}
+					cancel={() => setReplyId(undefined)}
+					onSent={(id) => {
+						setReplyId(undefined);
+						setSentId(id);
+					}}
+				/>
+			),
+	};
 	return (
 		<>
 			<section
-				ref={thread}
+				ref={scroller}
 				aria-label="Post and comments"
-				className="ui-post-view min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+				className="ui-post-view ui-scroller min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
 			>
-				<div className="feed-column min-h-full pb-6">
+				<div className="feed-column min-h-full pb-8">
 					<PostDetail
-						workspace={workspace}
 						entry={root}
 						source={workspace.channels.find(
 							(item) => item.id === root.channelId,
 						)}
-						onReply={replyTo}
+						thread={thread}
 					/>
 				</div>
 			</section>
 			<div className="feed-column shrink-0 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-				{target ? (
-					<CommentComposer
-						workspace={workspace}
-						root={root}
-						parent={target}
-						field={field}
-						cancel={() => {
-							setReplyId(undefined);
-							field.current?.focus();
-						}}
-						onSent={(id) => {
-							setReplyId(undefined);
-							setSentId(id);
-						}}
-					/>
-				) : result.isPending ? null : root.body === null ? (
-					<p className="text-sm text-muted-foreground">
-						This post was deleted. You can still reply to a comment.
-					</p>
-				) : (
-					<Button variant="secondary" onClick={() => replyTo(root)}>
-						Comment on post
-					</Button>
-				)}
+				<div className="px-3">
+					{root.body === null ? (
+						<p className="text-sm text-muted-foreground">
+							This post was deleted. You can still reply to a comment.
+						</p>
+					) : (
+						<CommentComposer
+							workspace={workspace}
+							root={root}
+							parent={root}
+							field={field}
+							cancel={() => field.current?.blur()}
+							onSent={setSentId}
+						/>
+					)}
+				</div>
 			</div>
 		</>
 	);
@@ -344,6 +369,9 @@ function ChannelLink({ channel }: { channel: Channel }) {
 
 function ActionBar({ workspace, entry, onReply }: EntryProps) {
 	const count = entry.commentCount;
+	const reply = entry.parentId !== null;
+	const label = reply ? "Reply" : "Comment";
+	const unit = reply ? ["reply", "replies"] : ["comment", "comments"];
 	return (
 		<div className="-ml-2 flex flex-wrap items-center gap-1">
 			<Tooltip>
@@ -352,8 +380,8 @@ function ActionBar({ workspace, entry, onReply }: EntryProps) {
 						<Button
 							variant="ghost"
 							size="sm"
-							aria-label={`Comment${count ? `, ${count} ${count === 1 ? "comment" : "comments"}` : ""}`}
-							className="h-8 gap-1.5 rounded-full px-2 font-normal text-muted-foreground tabular-nums [&_svg]:size-[18px]"
+							aria-label={`${label}${count ? `, ${count} ${count === 1 ? unit[0] : unit[1]}` : ""}`}
+							className="h-8 gap-1.5 px-2 font-normal text-muted-foreground tabular-nums [&_svg]:size-[18px]"
 							onClick={() => onReply(entry)}
 						/>
 					}
@@ -361,13 +389,13 @@ function ActionBar({ workspace, entry, onReply }: EntryProps) {
 					<MessageCircle />
 					{count > 0 && count}
 				</TooltipTrigger>
-				<TooltipContent>Comment</TooltipContent>
+				<TooltipContent>{label}</TooltipContent>
 			</Tooltip>
 			<ReactionPicker
 				compact
 				entry={entry}
 				workspace={workspace}
-				className="size-8 rounded-full [&_svg]:size-[18px]"
+				className="size-8 [&_svg]:size-[18px]"
 			/>
 			<Reactions entry={entry} workspace={workspace} />
 		</div>
@@ -389,7 +417,7 @@ function FeedPost({
 		resetScroll: false,
 	} as const;
 	return (
-		<article className="ui-reveal-host relative flex gap-3 rounded-2xl px-3 pt-3 pb-2 transition-colors duration-100 hover:bg-foreground/[0.025]">
+		<article className="ui-reveal-host relative flex gap-3 rounded-xl px-3 pt-3 pb-2 transition-colors duration-100 hover:bg-foreground/[0.025]">
 			{deleted ? (
 				<span className="size-10 shrink-0 rounded-full bg-foreground/[0.04]" />
 			) : (
@@ -441,7 +469,7 @@ function FeedPost({
 							</header>
 							<Link
 								{...open}
-								className="mt-0.5 block rounded-sm outline-none before:absolute before:inset-0 before:rounded-2xl focus-visible:before:ring-2 focus-visible:before:ring-ring/50"
+								className="mt-0.5 block rounded-sm outline-none before:absolute before:inset-0 before:rounded-xl focus-visible:before:ring-2 focus-visible:before:ring-ring/50"
 							>
 								<p className="whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]">
 									{entry.body}
@@ -462,19 +490,28 @@ function FeedPost({
 	);
 }
 
+type Thread = {
+	workspace: Workspace;
+	onReply: (message: Conversation) => void;
+	composer: (entry: Conversation) => ReactNode;
+};
+
 function PostDetail({
-	workspace,
 	entry,
 	source,
-	onReply,
-}: EntryProps & { source?: Channel }) {
-	const hasReplies = entry.replies.length > 0;
+	thread,
+}: {
+	entry: Conversation;
+	source?: Channel;
+	thread: Thread;
+}) {
+	const count = entry.commentCount;
 	return (
 		<article>
 			{entry.body === null ? (
-				<p className="px-3 py-4 text-sm text-muted-foreground">Post deleted</p>
+				<p className="px-3 pt-5 text-sm text-muted-foreground">Post deleted</p>
 			) : (
-				<div className="ui-reveal-host px-3 pt-5 pb-2">
+				<div className="ui-reveal-host px-3 pt-5">
 					<header className="flex items-center gap-3">
 						<Avatar name={entry.authorName} className="size-10 text-xs" />
 						<div className="min-w-0 flex-1">
@@ -490,7 +527,7 @@ function PostDetail({
 						{entry.canDelete && (
 							<span className="ui-reveal">
 								<DeleteMenu
-									workspace={workspace}
+									workspace={thread.workspace}
 									target={{ kind: "post", post: entry }}
 								/>
 							</span>
@@ -508,106 +545,179 @@ function PostDetail({
 							{fullDate.format(entry.createdAt)}
 						</time>
 					</p>
-					<ActionBar workspace={workspace} entry={entry} onReply={onReply} />
+					<ActionBar
+						workspace={thread.workspace}
+						entry={entry}
+						onReply={thread.onReply}
+					/>
 				</div>
 			)}
-			<div className="mx-1 mt-2 space-y-4 rounded-2xl bg-(--comments) p-4">
-				{hasReplies ? (
-					entry.replies.map((comment) => (
-						<Comment
-							key={comment.id}
-							workspace={workspace}
-							entry={comment}
-							onReply={onReply}
-							depth={1}
-						/>
-					))
+			<section
+				aria-label="Comments"
+				className="mt-6 px-3 [--indent:2.5rem] [--trunk:16px] sm:[--indent:2.75rem]"
+			>
+				{count > 0 && (
+					<h2 className="mb-4 text-xs font-medium text-muted-foreground">
+						{count} {count === 1 ? "comment" : "comments"}
+					</h2>
+				)}
+				{entry.replies.length > 0 ? (
+					<div className="space-y-5">
+						{entry.replies.map((comment) => (
+							<Comment
+								key={comment.id}
+								entry={comment}
+								depth={1}
+								thread={thread}
+							/>
+						))}
+					</div>
 				) : (
-					<p className="py-2 text-sm text-muted-foreground">
+					<p className="text-sm text-muted-foreground">
 						No comments yet. Start the conversation below.
 					</p>
 				)}
-			</div>
+			</section>
 		</article>
 	);
 }
 
+const maxIndent = 5;
+
+type Reply = { entry: Conversation; parentName?: string };
+
+function descendants(entry: Conversation): Reply[] {
+	return entry.replies.flatMap((reply) => [
+		{ entry: reply, parentName: entry.authorName },
+		...descendants(reply),
+	]);
+}
+
+function Branch({
+	last,
+	reach = "h-8",
+	children,
+}: {
+	last: boolean;
+	reach?: string;
+	children: ReactNode;
+}) {
+	return (
+		<div className="relative pt-4 pl-(--indent)">
+			{!last && (
+				<span
+					aria-hidden="true"
+					className="absolute inset-y-0 left-[calc(var(--trunk)-0.5px)] w-px bg-(--thread)"
+				/>
+			)}
+			<span
+				aria-hidden="true"
+				className={`absolute top-0 left-[calc(var(--trunk)-0.5px)] w-[calc(var(--indent)-var(--trunk)-4px)] rounded-bl-[10px] border-b border-l border-(--thread) ${reach}`}
+			/>
+			{children}
+		</div>
+	);
+}
+
 function Comment({
-	onReply,
-	workspace,
 	entry,
 	depth,
 	parentName,
-}: EntryProps & { depth: number; parentName?: string }) {
+	thread,
+}: {
+	entry: Conversation;
+	depth: number;
+	parentName?: string;
+	thread: Thread;
+}) {
+	const deleted = entry.body === null;
+	const composer = deleted ? null : thread.composer(entry);
+	const replies: Reply[] =
+		depth >= maxIndent
+			? []
+			: depth + 1 < maxIndent
+				? entry.replies.map((reply) => ({ entry: reply }))
+				: entry.replies.flatMap((reply) => [
+						{ entry: reply },
+						...descendants(reply),
+					]);
+	const branches = (composer ? 1 : 0) + replies.length;
 	return (
 		<article data-comment={entry.id}>
-			{entry.body === null ? (
-				<p className="py-1 text-sm text-muted-foreground">Comment deleted</p>
-			) : (
-				<div className="ui-reveal-host flex items-start gap-2.5">
-					<Avatar name={entry.authorName} className="size-7 text-[10px]" />
-					<div className="min-w-0 flex-1">
-						<header className="flex min-w-0 items-center gap-1 text-sm">
-							<h3 className="min-w-0 shrink truncate font-semibold">
-								{entry.authorName}
-							</h3>
-							{depth > 3 && parentName && (
-								<span className="min-w-0 truncate text-muted-foreground">
-									to {parentName}
-								</span>
-							)}
-							<span aria-hidden="true" className="text-muted-foreground">
-								·
-							</span>
-							<span className="shrink-0 text-muted-foreground tabular-nums">
-								<PostTime date={entry.createdAt} />
-							</span>
-							{entry.canDelete && (
-								<span className="ui-reveal -my-1 ml-auto">
-									<DeleteMenu
-										workspace={workspace}
-										target={{ kind: "comment", post: entry }}
-									/>
-								</span>
-							)}
-						</header>
-						<p className="whitespace-pre-wrap text-md leading-[1.5] [overflow-wrap:anywhere]">
-							{entry.body}
-						</p>
-						<div className="mt-0.5 -ml-1.5 flex flex-wrap items-center gap-0.5">
-							<Button
-								variant="ghost"
-								size="xs"
-								className="rounded-full px-1.5 text-muted-foreground pointer-coarse:h-9"
-								onClick={() => onReply(entry)}
-							>
-								Reply
-							</Button>
-							<ReactionPicker
-								compact
-								entry={entry}
-								workspace={workspace}
-								className="rounded-full"
-							/>
-							<Reactions entry={entry} workspace={workspace} />
-						</div>
-					</div>
-				</div>
-			)}
-			{entry.replies.length > 0 && (
-				<div className={cn("mt-3 space-y-3", depth < 3 && "ml-[38px]")}>
-					{entry.replies.map((item) => (
-						<Comment
-							key={item.id}
-							workspace={workspace}
-							entry={item}
-							onReply={onReply}
-							depth={depth + 1}
-							parentName={entry.authorName}
+			<div className="flex gap-3 max-sm:gap-2.5">
+				<div className="flex w-8 shrink-0 flex-col items-center">
+					{deleted ? (
+						<span className="size-8 rounded-full bg-foreground/[0.04]" />
+					) : (
+						<Avatar name={entry.authorName} className="size-8 text-[11px]" />
+					)}
+					{branches > 0 && (
+						<span
+							aria-hidden="true"
+							className="mt-1 w-px flex-1 bg-(--thread)"
 						/>
-					))}
+					)}
 				</div>
+				<div className="min-w-0 flex-1">
+					{deleted ? (
+						<p className="flex h-8 items-center text-sm text-muted-foreground">
+							Comment deleted
+						</p>
+					) : (
+						<div className="ui-reveal-host">
+							<header className="flex min-h-8 min-w-0 items-center gap-1 text-md">
+								<h3 className="min-w-0 shrink truncate font-semibold tracking-[-0.01em]">
+									{entry.authorName}
+								</h3>
+								{parentName && (
+									<span className="min-w-0 truncate text-muted-foreground">
+										to {parentName}
+									</span>
+								)}
+								<span aria-hidden="true" className="text-muted-foreground">
+									·
+								</span>
+								<span className="shrink-0 text-muted-foreground tabular-nums">
+									<PostTime date={entry.createdAt} />
+								</span>
+								{entry.canDelete && (
+									<span className="ui-reveal ml-auto">
+										<DeleteMenu
+											workspace={thread.workspace}
+											target={{ kind: "comment", post: entry }}
+										/>
+									</span>
+								)}
+							</header>
+							<p className="-mt-1 whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]">
+								{entry.body}
+							</p>
+							<div className="mt-1">
+								<ActionBar
+									workspace={thread.workspace}
+									entry={entry}
+									onReply={thread.onReply}
+								/>
+							</div>
+						</div>
+					)}
+				</div>
+			</div>
+			{composer && (
+				<Branch last={replies.length === 0} reach="h-[39px]">
+					{composer}
+				</Branch>
 			)}
+			{replies.map((reply, index) => (
+				<Branch key={reply.entry.id} last={index === replies.length - 1}>
+					<Comment
+						entry={reply.entry}
+						depth={depth + 1}
+						parentName={reply.parentName}
+						thread={thread}
+					/>
+				</Branch>
+			))}
 		</article>
 	);
 }

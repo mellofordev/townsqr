@@ -79,7 +79,7 @@ export function DeleteMenu({
 							variant="ghost"
 							size="icon-sm"
 							className={cn(
-								"relative z-10 rounded-full text-muted-foreground [&_svg]:size-4",
+								"relative z-10 text-muted-foreground [&_svg]:size-4",
 								target.kind === "comment" && "size-6",
 							)}
 							aria-label={`${label} actions`}
@@ -123,7 +123,7 @@ export function DeleteMenu({
 						</DialogDescription>
 					</DialogHeader>
 					{!channel && (
-						<p className="line-clamp-3 rounded-xl bg-muted px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
+						<p className="line-clamp-3 rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
 							{target.post.body}
 						</p>
 					)}

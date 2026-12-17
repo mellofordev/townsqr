@@ -33,7 +33,7 @@ function DropdownMenuContent({
 				<MenuPrimitive.Popup
 					data-slot="dropdown-menu-content"
 					className={cn(
-						"ui-popup z-50 max-h-(--available-height) w-(--anchor-width) min-w-44 origin-(--transform-origin) overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-xl bg-popover p-1.5 text-popover-foreground shadow-[0_0_0_1px_var(--border),0_4px_8px_-2px_rgb(0_0_0/0.06),0_12px_32px_-8px_rgb(0_0_0/0.16)] outline-none data-closed:overflow-hidden dark:shadow-[0_0_0_1px_var(--border),0_12px_32px_-8px_rgb(0_0_0/0.6)]",
+						"ui-popup z-50 max-h-(--available-height) w-(--anchor-width) min-w-44 origin-(--transform-origin) overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-xl bg-popover/90 p-1 text-popover-foreground shadow-(--float) backdrop-blur-xl backdrop-saturate-150 outline-none data-closed:overflow-hidden",
 						className,
 					)}
 					{...props}
@@ -44,7 +44,7 @@ function DropdownMenuContent({
 }
 
 const itemStyles =
-	"ui-row flex cursor-default items-center min-h-8 gap-2 rounded-md px-2.5 py-1.5 text-sm pointer-coarse:min-h-10 outline-hidden select-none data-highlighted:bg-accent data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
+	"ui-row flex cursor-default items-center min-h-8 gap-2 rounded-lg px-2 py-1.5 text-sm pointer-coarse:min-h-10 outline-hidden select-none data-highlighted:bg-accent data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0";
 
 function DropdownMenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
 	return (
