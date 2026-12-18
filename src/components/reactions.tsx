@@ -9,12 +9,12 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { setReaction } from "#/lib/feed.ts";
-import { type Emoji, reactions } from "#/lib/model.ts";
-import type { Post } from "#/lib/posts.ts";
-import { workspaceKeys } from "#/lib/query-keys.ts";
+import { setReaction } from "#/functions/feed.ts";
 import { cn } from "#/lib/utils.ts";
-import type { Workspace } from "#/lib/workspace.ts";
+import { workspaceKeys } from "#/store/query-keys.ts";
+import { type Emoji, reactions } from "#/types/model.ts";
+import type { Post } from "#/types/posts.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
 type ReactionProps = { entry: Post; workspace: Workspace };
 

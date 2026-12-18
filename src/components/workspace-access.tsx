@@ -27,20 +27,20 @@ import {
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { WorkspaceChannelAccess } from "#/components/workspace-channel-access.tsx";
-import type { WorkspaceId } from "#/lib/model.ts";
-import { mutationToast } from "#/lib/mutation-toast.ts";
-import { userKeys, workspaceKeys } from "#/lib/query-keys.ts";
-import type { Workspace } from "#/lib/workspace.ts";
 import {
 	changeMemberRole,
 	changeSharedInvite,
 	createWorkspaceInvitation,
-	getWorkspaceAccess,
 	removeWorkspaceMember,
 	revokeWorkspaceInvitation,
-} from "#/lib/workspace-admin.ts";
+} from "#/functions/workspace-admin.ts";
+import { mutationToast } from "#/lib/mutation-toast.ts";
+import { workspaceAccessOptions } from "#/store/access.ts";
+import { userKeys } from "#/store/query-keys.ts";
+import type { WorkspaceAccessData as Access } from "#/types/access.ts";
+import type { WorkspaceId } from "#/types/model.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
-type Access = Awaited<ReturnType<typeof getWorkspaceAccess>>;
 type Confirmation = {
 	title: string;
 	description: string;
@@ -54,13 +54,7 @@ export function WorkspaceAccess({ workspace }: { workspace: Workspace }) {
 	const client = useQueryClient();
 	const organizationId = workspace.id;
 	const workspaceKey = userKeys(workspace.user.id).workspace;
-	const access = useQuery({
-		queryKey: workspaceKeys(workspace.user.id, organizationId).workspaceAccess,
-		queryFn: () => getWorkspaceAccess({ data: { organizationId } }),
-		gcTime: 0,
-		retry: false,
-		refetchInterval: 60_000,
-	});
+	const access = useQuery(workspaceAccessOptions(workspace));
 	const [action, setAction] = useState<Confirmation>();
 	const [open, setOpen] = useState(false);
 	function confirm(action: Confirmation) {

@@ -5,7 +5,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { authClient } from "#/lib/auth-client.ts";
-import { useAuthProviders } from "#/lib/auth-session.ts";
+import { useAuthProviders } from "#/store/auth.ts";
 
 function GoogleIcon() {
 	return (

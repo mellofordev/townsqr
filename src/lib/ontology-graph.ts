@@ -1,7 +1,8 @@
 import { z } from "zod";
-import type { KnowledgeSource } from "#/lib/knowledge.ts";
-import { channelId, type PostId } from "#/lib/model.ts";
-import { conceptKey, conceptKind } from "#/lib/ontology.ts";
+import { conceptKey } from "#/lib/ontology.ts";
+import type { KnowledgeSource } from "#/types/knowledge.ts";
+import { channelId, type PostId } from "#/types/model.ts";
+import { conceptKind } from "#/types/ontology.ts";
 
 export const entityRef = z.union([
 	z.object({

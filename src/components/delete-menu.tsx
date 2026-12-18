@@ -15,17 +15,14 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import { deletePost } from "#/lib/feed.ts";
+import { deleteChannel } from "#/functions/channels.ts";
+import { deletePost } from "#/functions/feed.ts";
 import { mutationToast } from "#/lib/mutation-toast.ts";
-import type { Post } from "#/lib/posts.ts";
-import { invalidatePosts } from "#/lib/query-keys.ts";
 import { cn } from "#/lib/utils.ts";
-import {
-	type Channel,
-	deleteChannel,
-	type Workspace,
-	workspaceOptions,
-} from "#/lib/workspace.ts";
+import { invalidatePosts } from "#/store/query-keys.ts";
+import { invalidateWorkspace } from "#/store/workspace.ts";
+import type { Post } from "#/types/posts.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
 type Target =
 	| { kind: "channel"; channel: Channel }
@@ -65,10 +62,7 @@ export function DeleteAction({
 			setConfirming(false);
 			await Promise.all([
 				invalidatePosts(client, workspace.user.id, workspace.id),
-				target.kind === "channel" &&
-					client.invalidateQueries({
-						queryKey: workspaceOptions(workspace.user.id).queryKey,
-					}),
+				target.kind === "channel" && invalidateWorkspace(client, workspace),
 			]);
 		},
 	});

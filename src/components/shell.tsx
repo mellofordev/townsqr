@@ -29,7 +29,7 @@ import {
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { cn } from "#/lib/utils.ts";
-import type { Workspace } from "#/lib/workspace.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
 const sections = [
 	{ id: "home", label: "Home", to: "/", icon: HouseIcon },

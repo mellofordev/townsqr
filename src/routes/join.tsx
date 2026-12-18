@@ -4,9 +4,9 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import { authSessionQueryOptions } from "#/lib/auth-session.ts";
-import { acceptOrganizationInvite } from "#/lib/invites.ts";
-import { inviteSearch } from "#/lib/model.ts";
+import { acceptOrganizationInvite } from "#/functions/invites.ts";
+import { authSessionQueryOptions } from "#/store/auth.ts";
+import { inviteSearch } from "#/types/model.ts";
 
 export const Route = createFileRoute("/join")({
 	validateSearch: inviteSearch,

@@ -5,17 +5,12 @@ import { Avatar } from "#/components/avatar.tsx";
 import { SettingsGroup } from "#/components/settings.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { updateChannelAccess } from "#/functions/channel-access.ts";
 import { mutationToast } from "#/lib/mutation-toast.ts";
-import { workspaceKeys } from "#/lib/query-keys.ts";
-import {
-	type Channel,
-	getChannelAccess,
-	updateChannelAccess,
-	type Workspace,
-	workspaceOptions,
-} from "#/lib/workspace.ts";
-
-type Access = Awaited<ReturnType<typeof getChannelAccess>>;
+import { channelAccessOptions } from "#/store/access.ts";
+import { invalidateWorkspace } from "#/store/workspace.ts";
+import type { ChannelAccessData as Access } from "#/types/access.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
 const accessOptions = [
 	{
@@ -41,16 +36,8 @@ export function ChannelAccess({
 }) {
 	const client = useQueryClient();
 	const target = { organizationId: workspace.id, channelId: channel.id };
-	const queryKey = [
-		...workspaceKeys(workspace.user.id, workspace.id).access,
-		channel.id,
-	];
-	const access = useQuery({
-		queryKey,
-		queryFn: () => getChannelAccess({ data: target }),
-		retry: false,
-		gcTime: 0,
-	});
+	const options = channelAccessOptions(workspace, channel);
+	const access = useQuery(options);
 	if (access.isPending)
 		return (
 			<output className="block px-2 py-2 text-sm text-muted-foreground">
@@ -70,10 +57,8 @@ export function ChannelAccess({
 	async function onSave(memberIds: string[] | null) {
 		await updateChannelAccess({ data: { ...target, memberIds } });
 		await Promise.all([
-			client.invalidateQueries({ queryKey }),
-			client.invalidateQueries({
-				queryKey: workspaceOptions(workspace.user.id).queryKey,
-			}),
+			client.invalidateQueries({ queryKey: options.queryKey }),
+			invalidateWorkspace(client, workspace),
 		]);
 	}
 	return <AccessForm access={access.data} onSave={onSave} />;

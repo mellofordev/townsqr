@@ -10,9 +10,9 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 import { TownButton } from "#/components/live-room.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
-import { CallContext, useCall } from "#/hooks/use-call.ts";
-import { channelId } from "#/lib/model.ts";
 import { townIceServers } from "#/server/turn.ts";
+import { CallContext, useCall } from "#/store/call.ts";
+import { channelId } from "#/types/model.ts";
 
 const origin = {
 	id: channelId.parse("general"),

@@ -30,10 +30,11 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { feedOptions } from "#/lib/feed.ts";
-import type { PostId } from "#/lib/model.ts";
-import { type Conversation, conversations, type Post } from "#/lib/posts.ts";
-import type { Channel, Workspace, WorkspaceView } from "#/lib/workspace.ts";
+import { conversations } from "#/lib/posts.ts";
+import { feedOptions } from "#/store/feed.ts";
+import type { PostId } from "#/types/model.ts";
+import type { Conversation, Post } from "#/types/posts.ts";
+import type { Channel, Workspace, WorkspaceView } from "#/types/workspace.ts";
 
 declare module "@tanstack/react-router" {
 	interface HistoryState {

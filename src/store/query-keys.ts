@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { WorkspaceId } from "#/lib/model.ts";
+import type { WorkspaceId } from "#/types/model.ts";
 
 export const providersKey = ["auth", "providers"] as const;
 export const sessionKey = ["auth", "session"] as const;

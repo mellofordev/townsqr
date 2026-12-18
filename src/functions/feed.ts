@@ -1,4 +1,3 @@
-import { infiniteQueryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import {
 	and,
@@ -14,22 +13,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { post, postConcept, reaction } from "#/db/schema/workspace.ts";
-
-import { maxFiles } from "#/lib/attachments.ts";
-import {
-	channelId,
-	channelTarget,
-	draft,
-	feedPage,
-	includesMention,
-	newPost,
-	type PostId,
-	postId,
-	reactionChange,
-	workspaceId,
-} from "#/lib/model.ts";
 import { collectPosts, townStatusFor } from "#/lib/posts.ts";
-import { workspaceKeys } from "#/lib/query-keys.ts";
 import { visiblePost } from "#/server/authorization/workspace.ts";
 import { openWorkspace } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
@@ -37,6 +21,18 @@ import { authorProfiles, channelPeople } from "#/server/people.ts";
 import { removeFiles, storeFiles } from "#/server/post-media.ts";
 import { findDestination, insertPost } from "#/server/post-write.ts";
 import { notify, townCounts } from "#/server/realtime.ts";
+import { maxFiles } from "#/types/attachments.ts";
+import {
+	channelId,
+	channelTarget,
+	draft,
+	feedPage,
+	includesMention,
+	newPost,
+	postId,
+	reactionChange,
+	workspaceId,
+} from "#/types/model.ts";
 
 const pageSize = 20;
 
@@ -280,23 +276,3 @@ export const setReaction = createServerFn({ method: "POST" })
 			});
 		else if (active) throw appError("POST_NOT_FOUND", 404, "Post not found.");
 	});
-
-const firstPage: PostId | null = null;
-export function feedOptions(
-	scope: Omit<z.infer<typeof feedPage>, "before"> & { userId: string },
-) {
-	const { organizationId, channelId, userId, postId } = scope;
-	return infiniteQueryOptions({
-		queryKey: [
-			...workspaceKeys(userId, organizationId).feed,
-			channelId,
-			postId,
-		],
-		initialPageParam: firstPage,
-		queryFn: ({ pageParam }) =>
-			getFeed({
-				data: { organizationId, channelId, postId, before: pageParam },
-			}),
-		getNextPageParam: (last) => last.before,
-	});
-}

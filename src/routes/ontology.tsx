@@ -14,9 +14,6 @@ import { WorkspaceShell } from "#/components/shell.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Navigation } from "#/components/workspace.tsx";
-import { useRoom } from "#/hooks/use-room.ts";
-import { knowledgeOptions } from "#/lib/knowledge.ts";
-import { conceptKind } from "#/lib/ontology.ts";
 import {
 	connectionsFor,
 	type EntityRef,
@@ -27,7 +24,11 @@ import {
 } from "#/lib/ontology-graph.ts";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 import { cn } from "#/lib/utils.ts";
-import { type Workspace, workspaceOptions } from "#/lib/workspace.ts";
+import { knowledgeOptions } from "#/store/knowledge.ts";
+import { useRoom } from "#/store/room.ts";
+import { workspaceOptions } from "#/store/workspace.ts";
+import { conceptKind } from "#/types/ontology.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
 export const Route = createFileRoute("/ontology")({
 	validateSearch: z.object({

@@ -25,23 +25,25 @@ import { Feed } from "#/components/feed.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { ChannelMenu } from "#/components/workspace.tsx";
 import { WorkspaceChannelAccess } from "#/components/workspace-channel-access.tsx";
-import { channelId, postId, workspaceId } from "#/lib/model.ts";
-import { userKeys, workspaceKeys } from "#/lib/query-keys.ts";
 import {
-	deleteChannel,
 	setChannelMemberAccess,
 	updateChannelAccess,
-	type Workspace,
-} from "#/lib/workspace.ts";
+} from "#/functions/channel-access.ts";
+import { deleteChannel } from "#/functions/channels.ts";
+import { userKeys, workspaceKeys } from "#/store/query-keys.ts";
+import { channelId, postId, workspaceId } from "#/types/model.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
-vi.mock("#/lib/workspace.ts", () => ({
-	deleteChannel: vi.fn(),
-	getChannelAccess: vi.fn(),
+vi.mock("#/functions/workspace.ts", () => ({}));
+vi.mock("#/functions/workspace-admin.ts", () => ({}));
+vi.mock("#/functions/channels.ts", () => ({ deleteChannel: vi.fn() }));
+vi.mock("#/functions/channel-access.ts", () => ({
 	setChannelMemberAccess: vi.fn(),
 	updateChannelAccess: vi.fn(),
-	workspaceOptions: () => ({ queryKey: ["workspace"] }),
 }));
-vi.mock("#/lib/feed.ts", () => ({
+vi.mock("#/functions/feed.ts", () => ({}));
+vi.mock("#/store/feed.ts", async (original) => ({
+	...(await original<typeof import("#/store/feed.ts")>()),
 	feedOptions: ({ postId }: { postId?: number }) => ({
 		queryKey: ["cached-feed", postId],
 		initialData: {
@@ -64,7 +66,7 @@ vi.mock("#/lib/feed.ts", () => ({
 		staleTime: Infinity,
 	}),
 }));
-vi.mock("#/lib/knowledge.ts", () => ({}));
+vi.mock("#/functions/knowledge.ts", () => ({}));
 
 const channel = {
 	id: channelId.parse("c1"),

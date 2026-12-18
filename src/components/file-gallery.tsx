@@ -9,14 +9,10 @@ import {
 } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { MediaPreview, useMediaViewer } from "#/components/attachments.tsx";
-import {
-	type Attachment,
-	attachmentSource,
-	fileSize,
-} from "#/lib/attachments.ts";
-import type { KnowledgeSource } from "#/lib/knowledge.ts";
-
-import type { WorkspaceId } from "#/lib/model.ts";
+import { attachmentSource, fileSize } from "#/lib/attachments.ts";
+import type { Attachment } from "#/types/attachments.ts";
+import type { KnowledgeSource } from "#/types/knowledge.ts";
+import type { WorkspaceId } from "#/types/model.ts";
 
 function documentIcon(ext: string) {
 	if (ext === "PDF") return FilePdfIcon;

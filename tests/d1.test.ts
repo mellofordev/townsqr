@@ -7,14 +7,23 @@ import {
 	organizationMember,
 	workspaceInvitation,
 } from "#/db/schema.ts";
-import { getAccountInfo, updateAvatar } from "#/lib/account.ts";
-import { getAuthProviders } from "#/lib/auth-session.ts";
+import { getAccountInfo, updateAvatar } from "#/functions/account.ts";
+import { getAuthProviders } from "#/functions/auth-session.ts";
+import {
+	getChannelAccess,
+	setChannelMemberAccess,
+	updateChannelAccess,
+} from "#/functions/channel-access.ts";
+import {
+	createChannel,
+	deleteChannel,
+	renameChannel,
+} from "#/functions/channels.ts";
 import {
 	getDirectInbox,
 	getDirectMessages,
-	mergeHistory,
 	sendDirectMessage,
-} from "#/lib/direct-messages.ts";
+} from "#/functions/direct-messages.ts";
 import {
 	deletePost,
 	findPeople,
@@ -22,24 +31,16 @@ import {
 	publish,
 	publishWithFiles,
 	setReaction,
-} from "#/lib/feed.ts";
-import { acceptOrganizationInvite } from "#/lib/invites.ts";
-import { conversations } from "#/lib/posts.ts";
-import { roomEvent } from "#/lib/realtime.ts";
+} from "#/functions/feed.ts";
+import { acceptOrganizationInvite } from "#/functions/invites.ts";
 import {
-	createChannel,
 	createWorkspace,
-	deleteChannel,
-	getChannelAccess,
 	getWorkspacePeople,
 	getWorkspaceSummary,
-	renameChannel,
 	renameWorkspace,
-	setChannelMemberAccess,
 	switchWorkspace,
-	updateChannelAccess,
 	updateWorkspaceLogo,
-} from "#/lib/workspace.ts";
+} from "#/functions/workspace.ts";
 import {
 	changeMemberRole,
 	changeSharedInvite,
@@ -47,12 +48,15 @@ import {
 	getWorkspaceAccess,
 	removeWorkspaceMember,
 	revokeWorkspaceInvitation,
-} from "#/lib/workspace-admin.ts";
+} from "#/functions/workspace-admin.ts";
+import { conversations } from "#/lib/posts.ts";
 import { serveAvatar } from "#/server/avatar.ts";
 import { createRequestContext } from "#/server/context.ts";
 import type { AppEnv } from "#/server/env.ts";
 import { provisionWorkspace } from "#/server/provision-workspace.ts";
 import { serveWorkspaceLogo } from "#/server/workspace-logo.ts";
+import { mergeHistory } from "#/store/direct-messages.ts";
+import { roomEvent } from "#/types/realtime.ts";
 
 let env: AppEnv & { WORKSPACE_DB_001: AppEnv["CORE_DB"] };
 
@@ -153,7 +157,7 @@ test("configured Google sign-in exposes only availability and starts OAuth", asy
 	env.GOOGLE_CLIENT_ID = "test-client.apps.googleusercontent.com";
 	env.GOOGLE_CLIENT_SECRET = "test-client-secret";
 	expect(await getAuthProviders()).toEqual({ google: true });
-	const { auth } = await import("#/lib/auth.ts");
+	const { auth } = await import("#/server/auth.ts");
 	const origin = "http://localhost:3000";
 	const response = await auth.handler(
 		new Request(`${origin}/api/auth/sign-in/social`, {
@@ -175,7 +179,7 @@ test("configured Google sign-in exposes only availability and starts OAuth", asy
 });
 
 async function login(name: string, action = "sign-up") {
-	const { auth } = await import("#/lib/auth.ts");
+	const { auth } = await import("#/server/auth.ts");
 	const response = await auth.handler(
 		new Request(`http://localhost:3000/api/auth/${action}/email`, {
 			method: "POST",
@@ -903,7 +907,7 @@ test("only admins and owners can delete channels and deletion is scoped to one c
 });
 
 test("direct messages persist across both ends, are retry-safe and stay private even from owners", async () => {
-	const { searchKnowledge } = await import("#/lib/knowledge.ts");
+	const { searchKnowledge } = await import("#/functions/knowledge.ts");
 	const { enableRoom } = await import("./room-worker.ts");
 	const { upgrade } = await import("#/server/realtime.ts");
 	await enableRoom(mf, env);
@@ -1098,7 +1102,7 @@ test("Yourself is workspace scoped and pages backwards without gaps as new messa
 });
 
 test("the DM directory and ontology keep memberships and visible sources scoped to the workspace", async () => {
-	const { searchKnowledge } = await import("#/lib/knowledge.ts");
+	const { searchKnowledge } = await import("#/functions/knowledge.ts");
 	const { entitiesFor, connectionsFor, entityFilter } = await import(
 		"#/lib/ontology-graph.ts"
 	);
@@ -1177,7 +1181,7 @@ test("the DM directory and ontology keep memberships and visible sources scoped 
 });
 
 test("knowledge follows its source across grants, soft deletes, and workspace boundaries", async () => {
-	const { searchKnowledge } = await import("#/lib/knowledge.ts");
+	const { searchKnowledge } = await import("#/functions/knowledge.ts");
 	const owner = await login("knowledge-owner");
 	const { organizationId } = await setup("Research");
 	const team = await getWorkspaceSummary();
@@ -1294,7 +1298,7 @@ test("Town messages, live updates and video signals are limited to authorized ch
 		expect(response.status).toBe(101);
 		const ws = (response as import("miniflare").Response).webSocket;
 		expect.assert(ws);
-		const events: import("#/lib/realtime.ts").RoomEvent[] = [];
+		const events: import("#/types/realtime.ts").RoomEvent[] = [];
 		const closed = vi.fn();
 		ws.addEventListener("close", (event) => closed(event.code));
 		ws.addEventListener("message", (event) =>
@@ -1486,7 +1490,7 @@ test("Town messages, live updates and video signals are limited to authorized ch
 
 test("private files and mentions follow channel grants, including file-only messages", async () => {
 	const { serveAttachment } = await import("#/server/post-media.ts");
-	const { searchKnowledge } = await import("#/lib/knowledge.ts");
+	const { searchKnowledge } = await import("#/functions/knowledge.ts");
 	const owner = await login("owner");
 	const { organizationId } = await setup("Studio");
 	const team = await getWorkspaceSummary();

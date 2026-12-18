@@ -23,10 +23,10 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { type Call, CallContext } from "#/hooks/use-call.ts";
-import type { Participant, VideoSource } from "#/lib/realtime.ts";
 import { cn } from "#/lib/utils.ts";
-import type { Workspace } from "#/lib/workspace.ts";
+import { type Call, CallContext } from "#/store/call.ts";
+import type { Participant, VideoSource } from "#/types/realtime.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
 export function TownDock({ workspace }: { workspace: Workspace }) {
 	const call = useContext(CallContext);

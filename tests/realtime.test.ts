@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 import { townStatusFor } from "#/lib/posts.ts";
+import { connection, notification } from "#/server/room-protocol.ts";
 import {
 	callLimit,
 	command,
 	decodeFrame,
 	roomEvent,
 	townSnapshot,
-} from "#/lib/realtime.ts";
-import { connection, notification } from "#/server/room-protocol.ts";
+} from "#/types/realtime.ts";
 
 const peer = {
 	id: crypto.randomUUID(),

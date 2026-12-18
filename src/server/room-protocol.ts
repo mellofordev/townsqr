@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isWorkspaceBinding } from "#/db/bindings.ts";
-import { channelId, postId, workspaceId } from "#/lib/model.ts";
-import { participant } from "#/lib/realtime.ts";
+import { channelId, postId, workspaceId } from "#/types/model.ts";
+import { participant } from "#/types/realtime.ts";
 
 const databaseBinding = z
 	.string()

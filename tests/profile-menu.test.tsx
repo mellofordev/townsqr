@@ -21,12 +21,12 @@ import { ProfileMenu } from "#/components/profile-menu.tsx";
 import { NameForm } from "#/components/settings.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
-import { updateAvatar } from "#/lib/account.ts";
+import { updateAvatar } from "#/functions/account.ts";
 import { authClient } from "#/lib/auth-client.ts";
-import { workspaceId } from "#/lib/model.ts";
+import { workspaceId } from "#/types/model.ts";
 
-vi.mock("#/lib/workspace.ts", () => ({ switchWorkspace: vi.fn() }));
-vi.mock("#/lib/account.ts", () => ({ updateAvatar: vi.fn() }));
+vi.mock("#/functions/workspace.ts", () => ({ switchWorkspace: vi.fn() }));
+vi.mock("#/functions/account.ts", () => ({ updateAvatar: vi.fn() }));
 vi.mock("#/lib/auth-client.ts", () => ({
 	authClient: {
 		updateUser: vi.fn(async () => ({ error: { message: "Offline" } })),

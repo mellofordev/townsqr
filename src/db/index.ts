@@ -1,5 +1,4 @@
 import { drizzle } from "drizzle-orm/d1";
-
 import type { AppEnv } from "#/server/env.ts";
 import { appError } from "#/server/errors.ts";
 import { isWorkspaceBinding } from "./bindings.ts";

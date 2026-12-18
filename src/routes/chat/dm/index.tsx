@@ -2,23 +2,20 @@ import { ArrowLeftIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { z } from "zod";
 import { Avatar } from "#/components/avatar.tsx";
 import { DirectConversation } from "#/components/direct-conversation.tsx";
 import { WorkspaceShell } from "#/components/shell.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { useRoom } from "#/hooks/use-room.ts";
-import { type Contact, getDirectInbox } from "#/lib/direct-messages.ts";
-import { workspaceKeys } from "#/lib/query-keys.ts";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 import { cn } from "#/lib/utils.ts";
-import type { Workspace } from "#/lib/workspace.ts";
+import { inboxOptions } from "#/store/direct-messages.ts";
+import { useRoom } from "#/store/room.ts";
+import { type Contact, inboxSearch } from "#/types/direct-messages.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
 export const Route = createFileRoute("/chat/dm/")({
-	validateSearch: z.object({
-		to: z.string().min(1).max(128).optional().catch(undefined),
-	}),
+	validateSearch: inboxSearch,
 	loader: requireWorkspaceRoute,
 	component: DirectMessages,
 	head: () => ({ meta: [{ title: "Direct messages | TownSqr" }] }),
@@ -41,11 +38,7 @@ function label(person: Contact) {
 function Inbox({ workspace }: { workspace: Workspace }) {
 	useRoom(workspace, null);
 	const { to } = Route.useSearch();
-	const directory = useQuery({
-		queryKey: [...workspaceKeys(workspace.user.id, workspace.id).dms, "inbox"],
-		queryFn: () => getDirectInbox({ data: { organizationId: workspace.id } }),
-		gcTime: 0,
-	});
+	const directory = useQuery(inboxOptions(workspace));
 	const [search, setSearch] = useState("");
 	const people = directory.data ?? [];
 	const term = search.trim().toLowerCase();

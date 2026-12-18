@@ -1,11 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { post } from "#/db/schema/workspace.ts";
-import { type Attachment, fileError, videoHint } from "#/lib/attachments.ts";
-import { postId, type WorkspaceId, workspaceId } from "#/lib/model.ts";
+import { fileError, videoHint } from "#/lib/attachments.ts";
 import { visiblePost } from "#/server/authorization/workspace.ts";
 import { openWorkspace } from "#/server/context.ts";
 import { getEnv } from "#/server/env.ts";
+import type { Attachment } from "#/types/attachments.ts";
+import { postId, type WorkspaceId, workspaceId } from "#/types/model.ts";
 
 // Choose inline content types from the bytes, never from a client MIME type.
 // Unknown content (including HTML and SVG) must stay download-only.

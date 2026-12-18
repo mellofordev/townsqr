@@ -1,10 +1,10 @@
-import type { ChannelId, WorkspaceId } from "#/lib/model.ts";
+import type { ChannelId, WorkspaceId } from "#/types/model.ts";
 import {
 	type Command,
 	decodeFrame,
 	type RoomEvent,
 	roomEvent,
-} from "#/lib/realtime.ts";
+} from "#/types/realtime.ts";
 
 type Subscription = {
 	workspaceId: WorkspaceId;

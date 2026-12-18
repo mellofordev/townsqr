@@ -11,11 +11,8 @@ import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { mutationToast } from "#/lib/mutation-toast.ts";
-import {
-	type Channel,
-	type Workspace,
-	workspaceOptions,
-} from "#/lib/workspace.ts";
+import { workspaceOptions } from "#/store/workspace.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
 export function useSettingsWorkspace(initial: Workspace) {
 	const { data } = useQuery({

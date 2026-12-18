@@ -10,8 +10,8 @@ import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Attachments, PendingFiles } from "#/components/attachments.tsx";
 import { FileGallery } from "#/components/file-gallery.tsx";
-import type { MediaItem } from "#/lib/attachments.ts";
-import { channelId, postId, workspaceId } from "#/lib/model.ts";
+import type { MediaItem } from "#/types/attachments.ts";
+import { channelId, postId, workspaceId } from "#/types/model.ts";
 
 vi.mock("#/components/media-viewer.tsx", () => ({
 	default: ({

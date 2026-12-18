@@ -4,7 +4,6 @@ import {
 	post,
 	postConcept,
 } from "#/db/schema/workspace.ts";
-import type { ChannelId, PostTarget } from "#/lib/model.ts";
 import { references } from "#/lib/ontology.ts";
 import {
 	type Membership,
@@ -12,6 +11,7 @@ import {
 	visiblePost,
 } from "#/server/authorization/workspace.ts";
 import type { WorkspaceScope } from "#/server/context.ts";
+import type { ChannelId, PostTarget } from "#/types/model.ts";
 
 type Writer = {
 	db: WorkspaceScope["db"];

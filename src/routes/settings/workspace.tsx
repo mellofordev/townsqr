@@ -8,12 +8,9 @@ import {
 	useSettingsWorkspace,
 } from "#/components/settings.tsx";
 import { WorkspaceAccess } from "#/components/workspace-access.tsx";
+import { renameWorkspace, updateWorkspaceLogo } from "#/functions/workspace.ts";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
-import {
-	renameWorkspace,
-	updateWorkspaceLogo,
-	workspaceOptions,
-} from "#/lib/workspace.ts";
+import { invalidateWorkspace } from "#/store/workspace.ts";
 
 export const Route = createFileRoute("/settings/workspace")({
 	loader: async ({ context }) => {
@@ -29,10 +26,7 @@ function WorkspaceSettings() {
 	const workspace = useSettingsWorkspace(Route.useLoaderData().workspace);
 	const client = useQueryClient();
 	if (!workspace?.canManageWorkspace) return <Navigate to="/" replace />;
-	const refresh = () =>
-		client.invalidateQueries({
-			queryKey: workspaceOptions(workspace.user.id).queryKey,
-		});
+	const refresh = () => invalidateWorkspace(client, workspace);
 	return (
 		<SettingsPage title="Workspace" workspace={workspace}>
 			<SettingsGroup key={workspace.id}>

@@ -1,34 +1,17 @@
-import { infiniteQueryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
-import { z } from "zod";
 import {
 	organizationChannel,
 	post,
 	postConcept,
 } from "#/db/schema/workspace.ts";
 import { organizationMember } from "#/db/schema.ts";
-import { channelId, type PostId, postId, workspaceId } from "#/lib/model.ts";
-import { conceptKey, conceptKind } from "#/lib/ontology.ts";
-import { workspaceKeys } from "#/lib/query-keys.ts";
-import type { Workspace } from "#/lib/workspace.ts";
+import { conceptKey } from "#/lib/ontology.ts";
 import { visiblePost } from "#/server/authorization/workspace.ts";
 import { openWorkspace } from "#/server/context.ts";
 import { authorProfiles } from "#/server/people.ts";
-
-export const knowledgeQuery = z.object({
-	organizationId: workspaceId,
-	filesOnly: z.boolean().optional(),
-	term: z.string().trim().max(120).optional(),
-	tagKind: conceptKind.optional(),
-	concept: z
-		.object({ kind: conceptKind, key: z.string().trim().min(1).max(120) })
-		.optional(),
-	channelId: channelId.optional(),
-	personId: z.string().min(1).max(128).optional(),
-	threadId: postId.optional(),
-	before: postId.optional(),
-});
+import { knowledgeQuery } from "#/types/knowledge.ts";
+import { channelId, postId } from "#/types/model.ts";
 
 // Return an evidence-backed neighborhood, never an unfiltered directory of
 // entities. Each result is a post with typed links to its author, channel,
@@ -160,28 +143,3 @@ export const searchKnowledge = createServerFn({ method: "POST" })
 			before: matches.length > page.length ? sources.at(-1)?.id : undefined,
 		};
 	});
-
-export type KnowledgeSource = Awaited<
-	ReturnType<typeof searchKnowledge>
->["sources"][number];
-type Filters = Omit<
-	z.infer<typeof knowledgeQuery>,
-	"organizationId" | "before"
->;
-const firstPage: PostId | undefined = undefined;
-
-export function knowledgeOptions(workspace: Workspace, filters: Filters) {
-	return infiniteQueryOptions({
-		queryKey: [
-			...workspaceKeys(workspace.user.id, workspace.id).knowledge,
-			filters,
-		],
-		queryFn: ({ pageParam }) =>
-			searchKnowledge({
-				data: { ...filters, organizationId: workspace.id, before: pageParam },
-			}),
-		initialPageParam: firstPage,
-		getNextPageParam: (page) => page.before,
-		gcTime: 0,
-	});
-}

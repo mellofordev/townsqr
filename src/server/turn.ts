@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { iceServers } from "#/lib/realtime.ts";
 import type { AppEnv } from "#/server/env.ts";
+import { iceServers } from "#/types/realtime.ts";
 
 const credentials = z.object({ iceServers });
 

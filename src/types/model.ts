@@ -12,18 +12,34 @@ export type WorkspaceId = z.infer<typeof workspaceId>;
 export type ChannelId = z.infer<typeof channelId>;
 export type PostId = z.infer<typeof postId>;
 
-export const channelTarget = z.object({
-	organizationId: workspaceId,
-	channelId,
+export const memberId = z.string().min(1).max(128);
+export const workspaceTarget = z.object({ organizationId: workspaceId });
+export const channelTarget = workspaceTarget.extend({ channelId });
+export const channelGrant = channelTarget.extend({
+	memberId,
+	granted: z.boolean(),
 });
+export const channelAccessInput = z.union([
+	channelTarget.extend({ restricted: z.boolean() }),
+	// Opening a channel clears grants. An empty list means admin-only.
+	channelTarget.extend({ memberIds: z.array(memberId).nullable() }),
+]);
+export type ChannelGrant = z.input<typeof channelGrant>;
+export type ChannelAccessInput = z.input<typeof channelAccessInput>;
 
 export const reactions = ["👍", "❤️", "😂", "🎉", "👏", "👀"] as const;
 export const emoji = z.enum(reactions);
 export type Emoji = z.infer<typeof emoji>;
 
-export const newWorkspace = z.object({
-	name: z.string().trim().min(2).max(80),
-});
+export const workspaceName = z.string().trim().min(2).max(80);
+export const channelName = z
+	.string()
+	.trim()
+	.min(2)
+	.max(40)
+	.regex(/[a-z0-9]/i)
+	.transform((name) => name.replace(/\s+/g, " "));
+export const newWorkspace = z.object({ name: workspaceName });
 export const joinWorkspace = z.object({
 	inviteCode: z
 		.string()
@@ -32,17 +48,8 @@ export const joinWorkspace = z.object({
 		.regex(/^[A-Z0-9]{6,24}$/),
 });
 export const inviteSearch = joinWorkspace.partial().catch({});
-export const newChannel = z
-	.object({
-		organizationId: workspaceId,
-		name: z
-			.string()
-			.trim()
-			.min(2)
-			.max(40)
-			.regex(/[a-z0-9]/i)
-			.transform((name) => name.replace(/\s+/g, " ")),
-	})
+export const newChannel = workspaceTarget
+	.extend({ name: channelName })
 	.transform(({ organizationId, name }) => ({
 		organizationId,
 		name,
@@ -63,7 +70,7 @@ export const feedPage = z.object({
 });
 export const maxBodyLength = 20_000;
 export const mention = z.object({
-	memberId: z.string().min(1).max(128),
+	memberId,
 	name: z.string().min(1).max(128),
 });
 export type Mention = z.infer<typeof mention>;

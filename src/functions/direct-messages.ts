@@ -1,22 +1,18 @@
-import { queryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
-import { z } from "zod";
 import { directMessage } from "#/db/schema/workspace.ts";
 import { organizationMember } from "#/db/schema.ts";
 import { avatarFor } from "#/lib/avatar.ts";
-import { maxBodyLength, workspaceId } from "#/lib/model.ts";
-import { workspaceKeys } from "#/lib/query-keys.ts";
-import type { Workspace } from "#/lib/workspace.ts";
 import { openWorkspace } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
 import { workspacePeople } from "#/server/people.ts";
 import { notify } from "#/server/realtime.ts";
-
-const target = z.object({
-	organizationId: workspaceId,
-	peerId: z.string().min(1).max(128).nullable(),
-});
+import {
+	type DirectTarget,
+	directHistoryInput,
+	directMessageInput,
+} from "#/types/direct-messages.ts";
+import { workspaceTarget } from "#/types/model.ts";
 
 // The caller supplies only the other end. Even an owner cannot choose the
 // viewer, and a new membership cannot inherit a former member's history.
@@ -24,7 +20,7 @@ function conversationKey(viewer: string, peer: string | null) {
 	return JSON.stringify([viewer, peer ?? viewer].sort());
 }
 
-async function openConversation(data: z.infer<typeof target>) {
+async function openConversation(data: DirectTarget) {
 	const { core, db, workspace } = await openWorkspace(data.organizationId);
 	const senderId = workspace.memberId;
 	const recipientId = data.peerId ?? senderId;
@@ -51,7 +47,7 @@ async function openConversation(data: z.infer<typeof target>) {
 }
 
 export const getDirectInbox = createServerFn({ method: "POST" })
-	.validator(target.pick({ organizationId: true }))
+	.validator(workspaceTarget)
 	.handler(async ({ data }) => {
 		const { db, workspace, core, user } = await openWorkspace(
 			data.organizationId,
@@ -98,12 +94,10 @@ export const getDirectInbox = createServerFn({ method: "POST" })
 		});
 	});
 
-export type Contact = Awaited<ReturnType<typeof getDirectInbox>>[number];
-
 const pageSize = 50;
 
 export const getDirectMessages = createServerFn({ method: "POST" })
-	.validator(target.extend({ before: z.int().positive().nullable() }))
+	.validator(directHistoryInput)
 	.handler(async ({ data }) => {
 		const { db, senderId, conversation } = await openConversation(data);
 		const rows = await db
@@ -133,12 +127,7 @@ export const getDirectMessages = createServerFn({ method: "POST" })
 	});
 
 export const sendDirectMessage = createServerFn({ method: "POST" })
-	.validator(
-		target.extend({
-			body: z.string().trim().min(1).max(maxBodyLength),
-			clientId: z.uuid(),
-		}),
-	)
+	.validator(directMessageInput)
 	.handler(async ({ data }) => {
 		const { db, workspace, senderId, recipientId, conversation } =
 			await openConversation(data);
@@ -172,40 +161,3 @@ export const sendDirectMessage = createServerFn({ method: "POST" })
 		await notify(workspace, { type: "dm.changed", senderId, recipientId });
 		return sent.id;
 	});
-
-type History = Awaited<ReturnType<typeof getDirectMessages>>;
-
-// Refresh just the latest page. Retain older messages when the pages overlap.
-// After a long disconnect, restart at the latest page instead of showing a gap.
-export function mergeHistory(loaded: History | undefined, latest: History) {
-	if (!loaded || !latest.before) return latest;
-	const overlap = loaded.messages.findIndex(
-		(message) => message.id === latest.before,
-	);
-	if (overlap < 0) return latest;
-	return {
-		before: loaded.before,
-		messages: [...loaded.messages.slice(0, overlap), ...latest.messages],
-	};
-}
-
-export function directMessageOptions(
-	workspace: Workspace,
-	peerId: string | null,
-) {
-	const queryKey = [
-		...workspaceKeys(workspace.user.id, workspace.id).dms,
-		"conversation",
-		peerId,
-	] as const;
-	return queryOptions({
-		queryKey,
-		queryFn: async ({ client }) => {
-			const latest = await getDirectMessages({
-				data: { organizationId: workspace.id, peerId, before: null },
-			});
-			return mergeHistory(client.getQueryData<History>(queryKey), latest);
-		},
-		gcTime: 0,
-	});
-}

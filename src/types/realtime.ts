@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { postId } from "#/lib/model.ts";
+import { postId } from "#/types/model.ts";
 
 export const callLimit = 6;
 // Video offers include codec descriptions for both camera and screen.

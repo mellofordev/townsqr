@@ -24,20 +24,23 @@ import {
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { mutationToast } from "#/lib/mutation-toast.ts";
-import { userKeys, workspaceKeys } from "#/lib/query-keys.ts";
 import {
-	type Channel,
 	setChannelMemberAccess,
 	updateChannelAccess,
-	type Workspace,
-} from "#/lib/workspace.ts";
-import type { getWorkspaceAccess } from "#/lib/workspace-admin.ts";
+} from "#/functions/channel-access.ts";
+import { mutationToast } from "#/lib/mutation-toast.ts";
+import { userKeys, workspaceKeys } from "#/store/query-keys.ts";
+import type {
+	WorkspaceAccessData as Access,
+	WorkspaceMember as Member,
+} from "#/types/access.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
-type Access = Awaited<ReturnType<typeof getWorkspaceAccess>>;
-type Member = Access["members"][number];
 type Props = { workspace: Workspace; members: Member[] };
-type Grant = { memberId: string; granted: boolean };
+
+import type { ChannelGrant } from "#/types/model.ts";
+
+type Grant = Pick<ChannelGrant, "memberId" | "granted">;
 
 export function WorkspaceChannelAccess({ workspace, members }: Props) {
 	const [filter, setFilter] = useState("");

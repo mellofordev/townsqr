@@ -6,12 +6,12 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { CallContext } from "#/hooks/use-call.ts";
-import type { ChannelId, PostId } from "#/lib/model.ts";
-import type { TownStatus } from "#/lib/posts.ts";
-import { callLimit, type LiveTown } from "#/lib/realtime.ts";
 import { cn } from "#/lib/utils.ts";
-import type { Channel, Workspace } from "#/lib/workspace.ts";
+import { CallContext } from "#/store/call.ts";
+import type { ChannelId, PostId } from "#/types/model.ts";
+import type { TownStatus } from "#/types/posts.ts";
+import { callLimit, type LiveTown } from "#/types/realtime.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
 type TownAction =
 	| { mode: "composer"; town?: LiveTown | null }

@@ -1,14 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import type { ChannelId } from "#/lib/model.ts";
+import { openRoomSocket } from "#/lib/room-socket.ts";
 import {
 	invalidatePosts,
 	refreshDirectMessages,
 	userKeys,
-} from "#/lib/query-keys.ts";
-import type { LiveTown } from "#/lib/realtime.ts";
-import { openRoomSocket } from "#/lib/room-socket.ts";
-import type { Channel, Workspace } from "#/lib/workspace.ts";
+	workspaceKeys,
+} from "#/store/query-keys.ts";
+import type { ChannelId } from "#/types/model.ts";
+import type { LiveTown } from "#/types/realtime.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
 export function useRoom(workspace: Workspace, channel: Channel | null) {
 	const client = useQueryClient();
@@ -30,6 +31,9 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 			window.clearTimeout(refresh);
 			refresh = undefined;
 			void client.invalidateQueries({ queryKey: userKeys(userId).workspace });
+			const keys = workspaceKeys(userId, workspaceId);
+			void client.invalidateQueries({ queryKey: keys.access });
+			void client.invalidateQueries({ queryKey: keys.mentions });
 			void invalidatePosts(client, userId, workspaceId);
 			void refreshDirectMessages(client, userId, workspaceId);
 		}

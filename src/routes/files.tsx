@@ -4,10 +4,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FileGallery } from "#/components/file-gallery.tsx";
 import { WorkspaceShell } from "#/components/shell.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { useRoom } from "#/hooks/use-room.ts";
-import { knowledgeOptions } from "#/lib/knowledge.ts";
-
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
+import { knowledgeOptions } from "#/store/knowledge.ts";
+import { useRoom } from "#/store/room.ts";
 
 export const Route = createFileRoute("/files")({
 	loader: requireWorkspaceRoute,

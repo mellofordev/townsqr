@@ -50,17 +50,13 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { useRoom } from "#/hooks/use-room.ts";
-import type { PostId } from "#/lib/model.ts";
+import { createChannel } from "#/functions/channels.ts";
 import { mutationToast } from "#/lib/mutation-toast.ts";
 import { cn } from "#/lib/utils.ts";
-import {
-	type Channel,
-	createChannel,
-	type Workspace,
-	type WorkspaceView,
-	workspaceOptions,
-} from "#/lib/workspace.ts";
+import { useRoom } from "#/store/room.ts";
+import { invalidateWorkspace, workspaceOptions } from "#/store/workspace.ts";
+import type { PostId } from "#/types/model.ts";
+import type { Channel, Workspace, WorkspaceView } from "#/types/workspace.ts";
 
 export function WorkspacePage({
 	workspace: initial,
@@ -375,9 +371,7 @@ function CreateChannel({
 		mutationFn: (name: string) =>
 			createChannel({ data: { organizationId: workspace.id, name } }),
 		onSuccess: async ({ slug }) => {
-			await client.invalidateQueries({
-				queryKey: workspaceOptions(workspace.user.id).queryKey,
-			});
+			await invalidateWorkspace(client, workspace);
 			setOpen(false);
 			close?.();
 			await navigate({

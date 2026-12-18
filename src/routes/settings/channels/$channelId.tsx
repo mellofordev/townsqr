@@ -15,8 +15,9 @@ import {
 	SettingsRow,
 	useSettingsWorkspace,
 } from "#/components/settings.tsx";
+import { renameChannel } from "#/functions/channels.ts";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
-import { renameChannel, workspaceOptions } from "#/lib/workspace.ts";
+import { invalidateWorkspace } from "#/store/workspace.ts";
 
 export const Route = createFileRoute("/settings/channels/$channelId")({
 	validateSearch: z.object({
@@ -91,9 +92,7 @@ function ChannelSettings() {
 										name,
 									},
 								});
-								await client.invalidateQueries({
-									queryKey: workspaceOptions(workspace.user.id).queryKey,
-								});
+								await invalidateWorkspace(client, workspace);
 							}}
 						/>
 					</SettingsGroup>

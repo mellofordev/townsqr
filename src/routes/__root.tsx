@@ -9,8 +9,8 @@ import {
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import { useDarkMode } from "#/hooks/use-account.ts";
-import { CallContext, useCall } from "#/hooks/use-call.ts";
 import { useKeyboardInput } from "#/hooks/use-keyboard-input.ts";
+import { CallContext, useCall } from "#/store/call.ts";
 import appCss from "../styles.css?url";
 
 interface MyRouterContext {

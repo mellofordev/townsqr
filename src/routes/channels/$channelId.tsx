@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { WorkspacePage } from "#/components/workspace.tsx";
-import { postSearch } from "#/lib/model.ts";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
+import { postSearch } from "#/types/model.ts";
 
 export const Route = createFileRoute("/channels/$channelId")({
 	validateSearch: postSearch,

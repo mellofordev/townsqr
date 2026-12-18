@@ -9,16 +9,6 @@ import type {
 import { eq } from "drizzle-orm";
 import { getWorkspaceDb } from "#/db/index.ts";
 import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
-import { type ChannelId, postId as postIdSchema } from "#/lib/model.ts";
-import {
-	type Command,
-	callLimit,
-	command,
-	decodeFrame,
-	type RoomEvent,
-	signalLimit,
-	type TownSnapshot,
-} from "#/lib/realtime.ts";
 import { townAccess } from "#/server/authorization/call.ts";
 import { canManageWorkspace } from "#/server/authorization/workspace.ts";
 import type { AppEnv } from "#/server/env.ts";
@@ -31,8 +21,17 @@ import {
 	type Viewer,
 	viewer as viewerSchema,
 } from "#/server/room-protocol.ts";
-
 import { townIceServers } from "#/server/turn.ts";
+import { type ChannelId, postId as postIdSchema } from "#/types/model.ts";
+import {
+	type Command,
+	callLimit,
+	command,
+	decodeFrame,
+	type RoomEvent,
+	signalLimit,
+	type TownSnapshot,
+} from "#/types/realtime.ts";
 
 declare const WebSocketPair: typeof Pair;
 declare const WebSocketRequestResponsePair: typeof AutoResponse;

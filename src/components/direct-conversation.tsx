@@ -5,15 +5,19 @@ import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
-	type Contact,
-	directMessageOptions,
 	getDirectMessages,
 	sendDirectMessage,
-} from "#/lib/direct-messages.ts";
-import { maxBodyLength } from "#/lib/model.ts";
-import { refreshDirectMessages } from "#/lib/query-keys.ts";
+} from "#/functions/direct-messages.ts";
 import { cn } from "#/lib/utils.ts";
-import type { Workspace } from "#/lib/workspace.ts";
+import { directMessageOptions } from "#/store/direct-messages.ts";
+import { refreshDirectMessages } from "#/store/query-keys.ts";
+import type {
+	Contact,
+	DirectHistory,
+	DirectMessageInput,
+} from "#/types/direct-messages.ts";
+import { maxBodyLength } from "#/types/model.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
 type Draft = {
 	body: string;
@@ -31,11 +35,7 @@ function useDirectDraft(workspace: Workspace, peerId: string | null) {
 	}
 	const send = useMutation({
 		gcTime: 0,
-		mutationFn: (message: {
-			peerId: string | null;
-			clientId: string;
-			body: string;
-		}) =>
+		mutationFn: (message: Omit<DirectMessageInput, "organizationId">) =>
 			sendDirectMessage({ data: { organizationId: workspace.id, ...message } }),
 		onSuccess: (_, { peerId }) => {
 			update(peerId, { body: "" });
@@ -282,7 +282,7 @@ const MessageRows = memo(function MessageRows({
 	messages,
 	person,
 }: {
-	messages: Awaited<ReturnType<typeof getDirectMessages>>["messages"];
+	messages: DirectHistory["messages"];
 	person: Contact;
 }) {
 	const self = person.memberId === null;

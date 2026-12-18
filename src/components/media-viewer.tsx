@@ -21,8 +21,7 @@ import { VideoPlayer } from "#/components/video-player.tsx";
 import { isKeyboardInput } from "#/hooks/use-keyboard-input.ts";
 import "yet-another-react-lightbox/styles.css";
 import "./media-viewer.css";
-
-import type { MediaItem } from "#/lib/attachments.ts";
+import type { MediaItem } from "#/types/attachments.ts";
 
 function MediaTitle({ items }: { items: MediaItem[] }) {
 	const { currentIndex } = useLightboxState();

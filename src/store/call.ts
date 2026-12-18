@@ -3,11 +3,11 @@ import { useMatches } from "@tanstack/react-router";
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CallMedia, type VideoState } from "#/lib/call-media.ts";
-import type { PostId, WorkspaceId } from "#/lib/model.ts";
-import { userKeys } from "#/lib/query-keys.ts";
-import type { Command, Participant, VideoSource } from "#/lib/realtime.ts";
 import { openRoomSocket } from "#/lib/room-socket.ts";
-import type { Channel } from "#/lib/workspace.ts";
+import { userKeys } from "#/store/query-keys.ts";
+import type { PostId, WorkspaceId } from "#/types/model.ts";
+import type { Command, Participant, VideoSource } from "#/types/realtime.ts";
+import type { Channel } from "#/types/workspace.ts";
 
 type Session =
 	| { status: "idle" }

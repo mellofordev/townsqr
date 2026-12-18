@@ -6,18 +6,16 @@ import {
 } from "@phosphor-icons/react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
+import { attachmentSource, fileSize, videoHint } from "#/lib/attachments.ts";
+import { cn } from "#/lib/utils.ts";
 import {
 	type Attachment,
-	attachmentSource,
 	type DraftFile,
-	fileSize,
 	type MediaItem,
 	mediaType,
-	videoHint,
-} from "#/lib/attachments.ts";
-import type { WorkspaceId } from "#/lib/model.ts";
-import type { Post } from "#/lib/posts.ts";
-import { cn } from "#/lib/utils.ts";
+} from "#/types/attachments.ts";
+import type { WorkspaceId } from "#/types/model.ts";
+import type { Post } from "#/types/posts.ts";
 
 const MediaViewer = lazy(() => import("#/components/media-viewer.tsx"));
 

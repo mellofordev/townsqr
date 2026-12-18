@@ -10,12 +10,12 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 import { CommentComposer, NewPostDialog } from "#/components/composer.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
-import { findPeople, publish, publishWithFiles } from "#/lib/feed.ts";
-import { channelId, postId, workspaceId } from "#/lib/model.ts";
-import type { Post } from "#/lib/posts.ts";
-import type { Channel, Workspace } from "#/lib/workspace.ts";
+import { findPeople, publish, publishWithFiles } from "#/functions/feed.ts";
+import { channelId, postId, workspaceId } from "#/types/model.ts";
+import type { Post } from "#/types/posts.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
-vi.mock("#/lib/feed.ts", () => ({
+vi.mock("#/functions/feed.ts", () => ({
 	publish: vi.fn(),
 	findPeople: vi.fn(),
 	publishWithFiles: vi.fn(),

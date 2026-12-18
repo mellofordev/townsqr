@@ -25,10 +25,10 @@ import {
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { isKeyboardInput } from "#/hooks/use-keyboard-input.ts";
-import type { PostId } from "#/lib/model.ts";
-import type { Post } from "#/lib/posts.ts";
-import type { LiveTown } from "#/lib/realtime.ts";
-import type { Workspace, WorkspaceView } from "#/lib/workspace.ts";
+import type { PostId } from "#/types/model.ts";
+import type { Post } from "#/types/posts.ts";
+import type { LiveTown } from "#/types/realtime.ts";
+import type { Workspace, WorkspaceView } from "#/types/workspace.ts";
 
 // Keep the larger layout while resizing so the draft never scales with the frame.
 function prepareResize(dialog: HTMLDivElement, expanded: boolean) {

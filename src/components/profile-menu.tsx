@@ -31,8 +31,9 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { switchWorkspace } from "#/functions/workspace.ts";
 import { useDarkMode, useSignOut } from "#/hooks/use-account.ts";
-import { switchWorkspace, type Workspace } from "#/lib/workspace.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
 type Profile = Pick<
 	Workspace,

@@ -2,7 +2,7 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { AccountSettings } from "#/components/account-settings.tsx";
 import { SettingsPage, useSettingsWorkspace } from "#/components/settings.tsx";
-import { getAccountInfo } from "#/lib/account.ts";
+import { getAccountInfo } from "#/functions/account.ts";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 
 export const Route = createFileRoute("/settings/account")({

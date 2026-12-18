@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { expect, test } from "vitest";
-import { channelId, workspaceId } from "#/lib/model.ts";
-import { invalidatePosts, workspaceKeys } from "#/lib/query-keys.ts";
+import { invalidatePosts, workspaceKeys } from "#/store/query-keys.ts";
+import { channelId, workspaceId } from "#/types/model.ts";
 
 test("a post mutation refreshes the feed, search and files for just one account and workspace", async () => {
 	const client = new QueryClient();

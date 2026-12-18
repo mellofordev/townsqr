@@ -11,12 +11,12 @@ import {
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
+import { type getAccountInfo, updateAvatar } from "#/functions/account.ts";
 import { useDarkMode, useSignOut } from "#/hooks/use-account.ts";
-import { type getAccountInfo, updateAvatar } from "#/lib/account.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { mutationToast } from "#/lib/mutation-toast.ts";
-import { sessionKey, userKeys } from "#/lib/query-keys.ts";
-import type { Workspace } from "#/lib/workspace.ts";
+import { sessionKey, userKeys } from "#/store/query-keys.ts";
+import type { Workspace } from "#/types/workspace.ts";
 
 type Account = Awaited<ReturnType<typeof getAccountInfo>>;
 

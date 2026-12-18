@@ -10,7 +10,6 @@ import {
 	user,
 	workspaceInvitation,
 } from "#/db/schema.ts";
-import { type WorkspaceId, workspaceId } from "#/lib/model.ts";
 import {
 	assertCanManageWorkspace,
 	canManageWorkspace,
@@ -19,8 +18,9 @@ import { createRequestContext, requireWorkspace } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
 import { workspaceRoster } from "#/server/people.ts";
 import { notify } from "#/server/realtime.ts";
+import { memberId, type WorkspaceId, workspaceTarget } from "#/types/model.ts";
 
-const target = z.object({ organizationId: workspaceId });
+const target = workspaceTarget;
 
 async function requireManager(id: WorkspaceId) {
 	const ctx = await createRequestContext();
@@ -183,7 +183,7 @@ export const changeSharedInvite = createServerFn({ method: "POST" })
 		await notify(workspace, { type: "workspace.changed" });
 	});
 
-const memberTarget = target.extend({ memberId: z.string().min(1) });
+const memberTarget = target.extend({ memberId });
 
 async function editableMember({
 	organizationId,

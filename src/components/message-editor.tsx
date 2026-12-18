@@ -28,8 +28,12 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { type DraftFile, fileError } from "#/lib/attachments.ts";
-import { findPeople, publish, publishWithFiles } from "#/lib/feed.ts";
+import { publish, publishWithFiles } from "#/functions/feed.ts";
+import { fileError } from "#/lib/attachments.ts";
+import { cn } from "#/lib/utils.ts";
+import { mentionOptions } from "#/store/feed.ts";
+import { invalidatePosts } from "#/store/query-keys.ts";
+import type { DraftFile } from "#/types/attachments.ts";
 import {
 	includesMention,
 	type Mention,
@@ -38,11 +42,9 @@ import {
 	type PostId,
 	type PostTarget,
 	reactions,
-} from "#/lib/model.ts";
-import { type Concept, kinds } from "#/lib/ontology.ts";
-import { invalidatePosts, workspaceKeys } from "#/lib/query-keys.ts";
-import { cn } from "#/lib/utils.ts";
-import type { Channel, Workspace } from "#/lib/workspace.ts";
+} from "#/types/model.ts";
+import { type Concept, kinds } from "#/types/ontology.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
 export function useComposer(
 	workspace: Workspace,
@@ -282,20 +284,8 @@ export function MessageEditor({
 	const listId = useId();
 	const term = suggestion?.term ?? "";
 	const people = useQuery({
-		queryKey: [
-			...workspaceKeys(workspace.user.id, workspace.id).mentions,
-			channelId,
-			term,
-		],
+		...mentionOptions(workspace, channelId, term),
 		enabled: !!suggestion && !!channelId,
-		gcTime: 0,
-		retry: false,
-		queryFn: () =>
-			channelId
-				? findPeople({
-						data: { organizationId: workspace.id, channelId, term },
-					})
-				: [],
 	});
 	const options = people.data ?? [];
 	function suggest(text: string, end: number) {

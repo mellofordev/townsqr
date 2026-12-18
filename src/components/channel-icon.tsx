@@ -1,5 +1,5 @@
 import { HashIcon, LockSimpleIcon } from "@phosphor-icons/react";
-import type { Channel } from "#/lib/workspace.ts";
+import type { Channel } from "#/types/workspace.ts";
 
 export function ChannelIcon({
 	channel,

@@ -3,7 +3,7 @@ import type {
 	Participant,
 	Signal,
 	VideoSource,
-} from "#/lib/realtime.ts";
+} from "#/types/realtime.ts";
 
 type VideoTracks = Partial<Record<VideoSource, MediaStreamTrack>>;
 export type VideoState = {

@@ -4,8 +4,9 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
+import { createWorkspace } from "#/functions/workspace.ts";
 import { requireSessionRoute } from "#/lib/route-guards.ts";
-import { createWorkspace, workspaceOptions } from "#/lib/workspace.ts";
+import { workspaceOptions } from "#/store/workspace.ts";
 
 export const Route = createFileRoute("/onboarding")({
 	loader: async ({ context }) => {

@@ -1,7 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
-
 import { getCoreDb } from "#/db/index.ts";
 import * as schema from "#/db/schema.ts";
 import { getEnv, getEnvValue } from "#/server/env.ts";

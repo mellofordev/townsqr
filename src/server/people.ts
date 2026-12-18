@@ -2,7 +2,6 @@ import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
 import { organizationMember, user } from "#/db/schema.ts";
 import { avatarFor } from "#/lib/avatar.ts";
-import { type ChannelId, type Mention, maxMentions } from "#/lib/model.ts";
 import {
 	assertCanManageWorkspace,
 	visibleChannel,
@@ -13,6 +12,7 @@ import type {
 	WorkspaceScope,
 } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
+import { type ChannelId, type Mention, maxMentions } from "#/types/model.ts";
 
 // Only the server uses account IDs. Views receive workspace-scoped member
 // IDs and avatar URLs. Use one SQL parameter even for long conversations.
