@@ -1,0 +1,455 @@
+.ui-media-viewer {
+	--yarl__container_background_color: rgb(10 10 11 / 96%);
+	--yarl__button_filter: none;
+	--yarl__button_padding: 10px;
+	--yarl__navigation_button_padding: 10px;
+	--yarl__toolbar_padding: 0;
+	--viewer-top: max(12px, env(safe-area-inset-top));
+	--viewer-gutter: clamp(12px, 2vw, 24px);
+}
+
+.ui-media-viewer .yarl__container {
+	padding: calc(var(--viewer-top) + 52px) var(--viewer-gutter)
+		max(52px, env(safe-area-inset-bottom));
+	backdrop-filter: blur(14px);
+}
+
+.ui-media-viewer .yarl__toolbar {
+	top: var(--viewer-top);
+	right: var(--viewer-gutter);
+	gap: 2px;
+}
+
+.ui-media-title {
+	top: var(--viewer-top);
+	height: 40px;
+	max-width: calc(100% - 266px);
+}
+
+.ui-media-viewer .yarl__button {
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	transition:
+		background-color var(--ui-feedback) ease,
+		color var(--ui-feedback) ease;
+}
+
+.ui-media-viewer .yarl__button svg {
+	width: 20px;
+	height: 20px;
+}
+
+.ui-media-viewer :is(.yarl__navigation_prev, .yarl__navigation_next) {
+	margin-inline: var(--viewer-gutter);
+	background-color: rgb(18 18 19 / 70%);
+	box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+	backdrop-filter: blur(12px);
+}
+
+.ui-media-viewer :is(.yarl__navigation_prev, .yarl__navigation_next):disabled {
+	visibility: hidden;
+}
+
+.ui-media-viewer .yarl__button:focus-visible {
+	outline: 2px solid white;
+	outline-offset: 1px;
+}
+
+.ui-media-viewer:has(.yarl__slide_current video)
+	.yarl__button:has(.ui-media-zoom) {
+	display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.ui-media-viewer .yarl__button:enabled:hover {
+		background-color: rgb(255 255 255 / 12%);
+	}
+	.ui-media-viewer
+		:is(.yarl__navigation_prev, .yarl__navigation_next):enabled:hover {
+		background-color: rgb(18 18 19 / 90%);
+	}
+}
+
+@media (width < 40rem) {
+	.ui-media-viewer .yarl__container {
+		padding-inline: 0;
+		padding-bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px);
+	}
+	.ui-media-title span:last-child {
+		display: none;
+	}
+	.ui-media-viewer :is(.yarl__navigation_prev, .yarl__navigation_next) {
+		top: auto;
+		bottom: max(8px, env(safe-area-inset-bottom));
+		transform: none;
+	}
+}
+
+/* The lightbox fades the backdrop. Keep the image transform separate from
+   its zoom wrapper so gestures can take over during the entrance. */
+:root:not([data-keyboard])
+	.ui-media-viewer:not(.ui-media-instant)
+	:is(.yarl__slide_image, .ui-player) {
+	transition: opacity var(--ui-press) var(--ui-ease-out);
+}
+
+.ui-player[data-loading] {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.ui-player-loading {
+	position: absolute;
+	pointer-events: none;
+	color: white;
+	transition: opacity var(--ui-press) var(--ui-ease-out) var(--ui-dialog);
+	@starting-style {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root:not([data-keyboard])
+		.ui-media-viewer:not(.ui-media-instant)
+		:is(.yarl__slide_image, .ui-player) {
+		transition:
+			opacity var(--ui-dialog) var(--ui-ease-out),
+			transform var(--ui-dialog) var(--ui-ease-out);
+
+		@starting-style {
+			opacity: 0;
+			transform: scale(0.96);
+		}
+	}
+
+	.ui-media-viewer:not(.yarl__portal_open) :is(.yarl__slide_image, .ui-player),
+	.ui-media-viewer .yarl__slide .yarl__slide_image_loading,
+	.ui-media-viewer .ui-player[data-loading] {
+		transform: scale(0.96);
+		opacity: 0;
+	}
+}
+
+.ui-media-viewer:has(.yarl__slide_current .ui-player) {
+	--yarl__container_background_color: #0a0a0b;
+
+	.yarl__container {
+		backdrop-filter: none;
+	}
+
+	.yarl__button:has(.ui-media-fullscreen) {
+		display: none;
+	}
+
+	:is(.yarl__navigation_prev, .yarl__navigation_next) {
+		background: transparent;
+		box-shadow: none;
+		backdrop-filter: none;
+	}
+}
+
+.ui-player {
+	position: relative;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	isolation: isolate;
+	container-type: size;
+	color: white;
+	border-radius: 7px;
+	color-scheme: dark;
+}
+
+.ui-player:fullscreen {
+	width: 100%;
+	height: 100%;
+	border-radius: 0;
+}
+
+.ui-player[data-portrait] {
+	background-color: black;
+}
+
+.ui-player video,
+.ui-player-surface {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+
+.ui-player-surface {
+	cursor: pointer;
+	outline-offset: -4px;
+}
+
+.ui-player-controls {
+	position: absolute;
+	inset: auto 0 0;
+	isolation: isolate;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	padding: 0 min(5cqw, 64px)
+		max(8px, min(1.6cqw, 20px), env(safe-area-inset-bottom));
+	border: 0;
+	color: white;
+	font-size: 13px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	transition: opacity var(--ui-press) var(--ui-ease-out);
+}
+
+/* Keep controls neutral on bright frames. The fade hides with the controls. */
+.ui-player-controls::before {
+	content: "";
+	position: absolute;
+	inset: auto 0 0;
+	z-index: -1;
+	height: min(100cqh, calc(100% + clamp(60px, 14cqh, 100px)));
+	background: linear-gradient(
+		to top,
+		rgb(0 0 0 / 66%),
+		rgb(0 0 0 / 50%) 30%,
+		transparent
+	);
+	pointer-events: none;
+}
+
+.ui-player[data-idle] {
+	cursor: none;
+}
+
+.ui-player[data-idle] .ui-player-surface {
+	cursor: inherit;
+}
+
+.ui-player[data-idle] .ui-player-controls:not(:has(:focus-visible)) {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.ui-player-controls button,
+.ui-player-speed {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 32px;
+	height: 32px;
+	border-radius: 4px;
+	cursor: pointer;
+	transition:
+		opacity var(--ui-feedback) ease,
+		transform var(--ui-press) var(--ui-ease-out);
+}
+
+.ui-player-controls button svg {
+	width: 16px;
+	height: 16px;
+}
+
+.ui-player :is(button, input):focus-visible,
+.ui-player-speed:has(:focus-visible) {
+	outline: 2px solid white;
+}
+
+.ui-player-track {
+	--thumb-width: 2px;
+	--thumb-height: 4px;
+	position: relative;
+	display: grid;
+	align-items: center;
+	flex: 1;
+	min-width: 0;
+	height: 32px;
+}
+
+.ui-player-rail {
+	position: absolute;
+	inset-inline: 0;
+	height: 4px;
+	border-radius: 4px;
+	overflow: hidden;
+	background: #333;
+}
+
+.ui-player-buffer,
+.ui-player-fill {
+	position: absolute;
+	inset: 0;
+	transform-origin: left;
+	background: #666;
+}
+
+.ui-player-fill {
+	background: white;
+}
+
+.ui-player-track input {
+	position: relative;
+	width: 100%;
+	min-width: 0;
+	height: 100%;
+	cursor: pointer;
+	touch-action: none;
+	appearance: none;
+	background: transparent;
+	border-radius: 6px;
+}
+
+.ui-player-track input::-webkit-slider-thumb {
+	appearance: none;
+	width: var(--thumb-width);
+	height: var(--thumb-height);
+	border-radius: 4px;
+	background: white;
+}
+
+.ui-player-track input::-moz-range-thumb {
+	width: var(--thumb-width);
+	height: var(--thumb-height);
+	border: none;
+	border-radius: 4px;
+	background: white;
+}
+
+.ui-player-track input:is(:active, :focus-visible) {
+	--thumb-width: 8px;
+	--thumb-height: 8px;
+}
+
+.ui-player-time {
+	white-space: nowrap;
+}
+
+.ui-player-controls > .ui-player-track {
+	margin-inline: -4px;
+}
+
+.ui-player-hint {
+	display: none;
+	position: absolute;
+	bottom: 100%;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+
+.ui-player-audio {
+	position: relative;
+}
+
+/* Reveal the slider above the speaker without shortening the seek bar. */
+.ui-player-audio .ui-player-track {
+	--thumb-width: 8px;
+	--thumb-height: 8px;
+	position: absolute;
+	left: 50%;
+	bottom: 100%;
+	width: min(80px, 50cqh);
+	transform: translateY(50%) rotate(-90deg);
+	transform-origin: left center;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--ui-feedback) ease;
+}
+
+.ui-player-audio:has(:focus-visible) .ui-player-track {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.ui-player-speed {
+	position: relative;
+	width: 44px;
+}
+
+.ui-player-speed select {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.ui-player-hint {
+		display: block;
+	}
+
+	.ui-player-controls :is(button, .ui-player-speed):hover {
+		opacity: 0.8;
+	}
+
+	.ui-player-audio:hover .ui-player-track {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	.ui-player[data-idle]:has(.ui-player-controls:hover) .ui-player-controls {
+		opacity: 1;
+		pointer-events: auto;
+	}
+}
+
+@media (pointer: coarse) {
+	.ui-player-controls button,
+	.ui-player-speed {
+		width: 40px;
+		height: 40px;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root:not([data-keyboard]) .ui-player-controls button:active {
+		transform: scale(0.96);
+	}
+}
+
+@container (width < 640px) {
+	.ui-player-controls {
+		padding-inline: 12px;
+		gap: 6px;
+		font-size: 12px;
+	}
+}
+
+@container (width < 460px) {
+	.ui-player-controls {
+		padding-inline: 8px;
+		gap: 2px;
+	}
+	.ui-player-controls > .ui-player-track {
+		margin-inline: 4px;
+	}
+	.ui-player-controls button,
+	.ui-player-speed {
+		width: 34px;
+	}
+}
+
+@container (width < 360px) or ((width < 460px) and (orientation: portrait)) {
+	.ui-player-controls {
+		justify-content: space-between;
+		padding-top: 20px;
+	}
+	.ui-player-controls > .ui-player-track {
+		position: absolute;
+		inset: 0 12px auto;
+		height: 20px;
+	}
+	.ui-player-remaining {
+		margin-right: auto;
+		margin-left: 4px;
+	}
+}
+
+@container (width < 300px) {
+	.ui-player-controls .ui-player-pip {
+		display: none;
+	}
+}

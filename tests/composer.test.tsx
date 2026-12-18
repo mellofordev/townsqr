@@ -8,12 +8,17 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { NewPostDialog } from "#/components/composer.tsx";
-import { publish } from "#/lib/feed.ts";
+import { CommentComposer, NewPostDialog } from "#/components/composer.tsx";
+import { findPeople, publish, publishWithFiles } from "#/lib/feed.ts";
 import { channelId, postId, workspaceId } from "#/lib/model.ts";
+import type { Post } from "#/lib/posts.ts";
 import type { Channel, Workspace } from "#/lib/workspace.ts";
 
-vi.mock("#/lib/feed.ts", () => ({ publish: vi.fn() }));
+vi.mock("#/lib/feed.ts", () => ({
+	publish: vi.fn(),
+	findPeople: vi.fn(),
+	publishWithFiles: vi.fn(),
+}));
 
 const design = {
 	id: channelId.parse("d"),
@@ -32,7 +37,7 @@ const workspace: Workspace = {
 	name: "Studio",
 	user: { id: "user", name: "Jo", email: "jo@example.com" },
 	role: "member",
-	canManageChannels: false,
+	canManageWorkspace: false,
 	inviteCode: null,
 	channels: [design, general],
 	choices: [],
@@ -122,4 +127,107 @@ test("channel posts stay in that channel and keep their draft if posting fails",
 			target: { kind: "channel", channelId: design.id },
 		},
 	});
+});
+
+function comment() {
+	const root: Post = {
+		id: postId.parse(1),
+		channelId: general.id,
+		body: "Root",
+		parentId: null,
+		attachments: [],
+		mentions: [],
+		authorName: "Jo",
+		canDelete: false,
+		createdAt: new Date(),
+		reactions: [],
+	};
+	const onSent = vi.fn();
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<CommentComposer
+				workspace={workspace}
+				root={root}
+				parent={root}
+				field={{ current: null }}
+				cancel={vi.fn()}
+				onSent={onSent}
+			/>
+		</QueryClientProvider>,
+	);
+	return {
+		onSent,
+		field: screen.getByLabelText("Write a comment"),
+		send: screen.getByLabelText("Send comment"),
+	};
+}
+
+test("a file-only comment can be retried without losing pasted files", async () => {
+	vi.mocked(publishWithFiles)
+		.mockRejectedValueOnce(new Error("Offline"))
+		.mockResolvedValue(postId.parse(2));
+	const { onSent, field, send } = comment();
+	expect(send.hasAttribute("disabled")).toBe(true);
+	const photo = new File(["bytes"], "photo.png", { type: "image/png" });
+	fireEvent.paste(field, { clipboardData: { files: [photo] } });
+	fireEvent.drop(field, {
+		dataTransfer: { files: [new File(["draft"], "notes.md")] },
+	});
+	fireEvent.click(screen.getByLabelText("Remove notes.md"));
+	fireEvent.click(send);
+	expect(await screen.findByRole("alert")).toBeTruthy();
+	expect(screen.getByLabelText("Remove photo.png")).toBeTruthy();
+	fireEvent.click(send);
+	await waitFor(() => expect(onSent).toHaveBeenCalledWith(2));
+	const form = vi.mocked(publishWithFiles).mock.calls[1]?.[0].data;
+	expect.assert(form);
+	expect(form.getAll("file")).toEqual([photo]);
+	expect(JSON.parse(String(form.get("message")))).toMatchObject({
+		target: { kind: "reply", parentId: 1 },
+		body: "",
+	});
+	expect(screen.queryByLabelText("Remove photo.png")).toBeNull();
+});
+
+test("long comments support mentions without an expand button", async () => {
+	const person = { memberId: "m1", name: "Jo Brown" };
+	vi.mocked(findPeople).mockResolvedValue([person]);
+	vi.mocked(publish).mockResolvedValue(postId.parse(2));
+	const { field, onSent } = comment();
+	const body = "Launch plan\n".repeat(900);
+	fireEvent.change(field, { target: { value: body } });
+	expect(screen.queryByLabelText("Expand composer")).toBeNull();
+	expect(field).toHaveProperty("value", body);
+	fireEvent.change(field, { target: { value: `${body}@Jo` } });
+	await screen.findByRole("option", { name: "Jo Brown" });
+	fireEvent.keyDown(field, { key: "Enter" });
+	expect(field).toHaveProperty("value", `${body}@Jo Brown `);
+	fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+	await waitFor(() => expect(onSent).toHaveBeenCalledWith(2));
+	expect(publish).toHaveBeenCalledWith({
+		data: {
+			organizationId: workspace.id,
+			target: { kind: "reply", parentId: 1 },
+			body: `${body}@Jo Brown `,
+			mentions: [person],
+		},
+	});
+});
+
+test("rejects excess attachments and oversized pastes without changing the draft", () => {
+	const { field } = comment();
+	fireEvent.change(field, { target: { value: "Keep this text" } });
+	fireEvent.paste(field, {
+		clipboardData: { files: [], getData: () => "a".repeat(20_000) },
+	});
+	expect(screen.getByRole("alert").textContent).toContain("20,000");
+	const file = new File(["bytes"], "keep.txt");
+	fireEvent.change(screen.getByLabelText("Choose files"), {
+		target: { files: [file] },
+	});
+	fireEvent.drop(field, { dataTransfer: { files: Array(5).fill(file) } });
+	expect(screen.getByRole("alert").textContent).toContain("5 files");
+	expect(field).toHaveProperty("value", "Keep this text");
+	expect(screen.getAllByLabelText("Remove keep.txt")).toHaveLength(1);
+	expect(publishWithFiles).not.toHaveBeenCalled();
 });

@@ -1,0 +1,72 @@
+# How a Town works
+
+A Town is a live conversation attached to a channel post. Try **New post → Start Town**. A second member can use **Join Town** in the feed or the live indicator at the top right of the channel. The original channel stays in the bottom bar as you navigate.
+
+## Follow two people through a Town
+
+Imagine Alex opens a Town in #general and Sam joins. Three systems share the work.
+
+| System | Job | Lifetime |
+| --- | --- | --- |
+| Workspace D1 | Stores Alex’s Town post, replies and reactions. Checks who can see the channel. | The message can outlive the call. |
+| WorkspaceRoom | Coordinates membership and pairs browsers over WebSockets. | A Town lasts while at least one participant socket remains. |
+| WebRTC in each browser | Captures and plays media. Negotiates a network path for each pair. | Capture lasts until the user stops it or leaves. |
+
+```mermaid
+sequenceDiagram
+    participant A as Alex
+    participant W as Worker
+    participant R as WorkspaceRoom
+    participant D as D1
+    participant S as Sam
+    A->>W: Open WebSocket for #general
+    W->>R: Verified session and membership
+    A->>R: Start after microphone permission
+    R->>D: Check access and insert Town post
+    D-->>R: Post 42
+    R-->>S: Feed changed
+    S->>W: Request permitted posts
+    W-->>S: Post 42 with one participant
+    S->>W: Open WebSocket for #general
+    W->>R: Verified session and membership
+    S->>R: Join post 42 after microphone permission
+    R->>D: Recheck channel access
+    R-->>A: Participant list
+    R-->>S: Participant list
+    A->>R: Offer for Sam
+    R->>S: Forward offer
+    S->>R: Answer for Alex
+    R->>A: Forward answer
+    A<<->>R: ICE candidates
+    R<<->>S: ICE candidates
+    A<<->>S: WebRTC audio, camera and screen
+```
+
+The arrows to the room represent WebSocket messages over the connections accepted by the Worker. The final media path can also use a TURN relay.
+
+## Read the code in this order
+
+1. **Start from the composer.** [TownButton](../src/components/live-room.tsx) calls [useCall](../src/hooks/use-call.ts). The browser requests a microphone. Only after the socket opens and permission succeeds does it send a start or join command. Starting sends a separate invitation and leaves the current draft untouched.
+2. **Find the room.** The [Worker](../src/worker.ts) routes the upgrade to [upgrade](../src/server/realtime.ts), which checks origin, login and membership. `getByName(workspace.id)` selects one Durable Object for this workspace. It tags each channel socket with its original channel ID.
+3. **Create one invitation.** [WorkspaceRoom](../src/server/workspace-room.ts) checks [access](../src/server/authorization/call.ts), reserves the channel during the database write and inserts a post with the Town flag. Joining requires that exact live post ID. Typing “Started a Town” in an ordinary message cannot create an invitation. A second start cannot create a competing live Town.
+4. **Keep the feed current.** Each participant socket carries its Town post ID and peer state as a [WebSocket attachment](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). These survive object hibernation. A join or departure triggers a feed refresh. The [feed handler](../src/lib/feed.ts) reads visible posts from D1 and adds counts from the room’s private snapshot. The header also gets the current channel count directly. Only participants get names and media states. Once the last person leaves, the message shows **Town ended**.
+5. **Connect the browsers.** In [CallMedia](../src/lib/call-media.ts), each pair compares its random peer IDs. The lower ID sends an offer describing media formats. The other side answers. Both exchange ICE candidates, possible network addresses for reaching one another. The room forwards each [signaling message](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Signaling_and_video_calling) to its specific recipient in that channel. A stalled connection gets up to two [ICE restarts](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/restartIce).
+6. **Control the media.** The offer reserves two [video transceivers](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/addTransceiver), one for camera and one for screen. Each has a sender and a receiver. The browser uses [replaceTrack](https://developer.mozilla.org/en-US/docs/Web/API/RTCRtpSender/replaceTrack) to switch each source independently. Late joiners receive active sources when their connection is ready. The [screen picker](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia) is opened only by **Share screen** on supported browsers. Screen sharing sends video only. Muting disables the microphone track, leaving the camera and screen alone.
+7. **Switch channels.** The [root layout](../src/routes/__root.tsx) keeps the media and the participation socket alive. The [page socket](../src/hooks/use-room.ts) follows the channel you are viewing. If Alex goes to #design, Sam still hears Alex and #design members gain no access to #general. The [bottom bar](../src/components/town-dock.tsx) links back to #general.
+8. **Leave safely.** Leaving closes peer connections and stops capture, including devices that finish opening after cancellation. A page reload, sign-out, workspace switch or loss of the participation socket requires an explicit rejoin. Access changes can disconnect a member even while viewing another channel. The room rechecks active permissions every minute.
+
+## Verify it yourself
+
+Use localhost or HTTPS and two different accounts. Open browser developer tools, then Network → WS. Start a Town while watching the messages. The page socket receives counts. The second socket receives the roster, offers, answers and ICE candidates. Keep these messages private because they may include network addresses.
+
+In Chromium, open `chrome://webrtc-internals` before joining. Look for a connected peer and increasing inbound audio bytes. Turn on a camera and share a window. Watch the two video tracks gain decoded frames. Switch channels and check that the same peer connection continues. Stop sharing from the browser toolbar, then leave from both accounts. The camera and microphone indicators should disappear.
+
+## Network and scaling limits
+
+A six-person Town has 15 pairwise connections. Each browser can send its media five times. For larger groups, a selective forwarding unit (SFU) can receive one upload per source and forward it to the other participants.
+
+Direct connections use Cloudflare STUN to discover possible addresses. Direct peers may learn one another’s network addresses. When a firewall or network blocks the direct path, [TURN](https://developers.cloudflare.com/realtime/turn/what-is-turn/) provides a relay. The relay is optional and may incur provider charges.
+
+To enable it, configure the Worker secrets `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` from a [Cloudflare Realtime TURN key](https://developers.cloudflare.com/realtime/turn/generate-credentials/). For local development use the existing private environment file. The [server](../src/server/turn.ts) requests four-hour credentials and sends them only to the admitted participant. The long-lived key stays on the server. Missing keys or an unavailable credential service leave the browser using direct connections. Very long Towns may need a rejoin for fresh relay credentials.
+
+TownSqr stores the invitation and its thread in D1. It does not save media, transcripts, signaling descriptions or ICE candidates there.

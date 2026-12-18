@@ -55,6 +55,7 @@ test("preview, failed deployment and retry use a single remote database", async 
 		commands.mockImplementation((file, args) => {
 			if (file === "wrangler" && args[1] === "execute") {
 				const sql = args[args.indexOf("--command") + 1];
+				expect.assert(sql);
 				const results = db.prepare(sql).all();
 				return JSON.stringify([{ success: true, results }]);
 			}

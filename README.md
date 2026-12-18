@@ -9,16 +9,39 @@ TownSqr is a workspace feed built with TanStack Start, Cloudflare Workers, Bette
 3. **Feed** shows the newest posts across the workspace. Pick a destination in the composer or open a channel to post there. Use **Cmd+Enter** or **Ctrl+Enter** to send.
 4. Choose **Comment** on a post or **Reply** on any comment. The smile button adds emoji reactions. Select a reaction again to remove your own.
 
+The composer expands for longer drafts, up to 20,000 characters. Use **@** to tag people in the channel and the tag button to link projects, teams, decisions and topics to **Ontology**. Mentions are saved with the message and do not send notifications. **Aa** offers bold, italics and inline code.
+
+Open **DMs** to search workspace members and start a private text conversation. Press **Enter** to send or **Shift+Enter** for a new line. Messages and sidebar previews update live. Choose **Yourself** for private notes in the current workspace. DMs stay out of channels, the feed and Ontology.
+
+Use the paperclip, paste or drop to attach up to five files per message (10 MB each, 20 MB total). You can send files without text. **Files** shows a gallery of attachments from channels you can access. Open a photo or video to browse across posts, click a document to download it, or follow the channel link below a file to its original post or reply.
+
+Click an image or video in a draft to preview it locally before sending. The same viewer opens attachments in messages and **Files**. Swipe or use the navigation buttons to browse, double-click or pinch to zoom a photo, and press **Esc** to return. Use **Download** to save the original file.
+
+For video, use **Space** or **K** to play or pause, **←/→** to seek five seconds, **0–9** to jump to a percentage, and **Shift + ←/→** to change attachments. **M** toggles mute, **<** and **>** adjust speed, **F** toggles fullscreen and **P** toggles picture-in-picture where available. Playback of MP4, WebM and QuickTime depends on browser codec support.
+
 Owners and admins can open the **…** menu next to a channel name. **Manage channel** opens the General tab for renaming or deleting a channel. Renaming can change the link. Deletion requires confirmation. **Manage access** opens the Access tab. A restricted channel is visible to owners, admins and selected workspace members. Reopening it shares its history with the whole workspace.
 
-Open your profile menu and choose **Account settings** to change your display name, switch themes or sign out of this or other sessions. Accounts with a password can change it here.
+Open the workspace avatar at the bottom of the sidebar. Choose **Account settings** to change your display name, profile photo or theme. Select **Sign-in and security** to manage sessions or change your password if you have one.
+
+Profile photos are shared across your workspaces. Choose a JPEG, PNG or WebP up to 10 MB. Your browser crops the center to a 256 × 256 thumbnail before uploading it. **Remove photo** restores your initials.
+
+Owners and admins can choose **Workspace settings** in the same menu to rename the workspace or upload a logo. The browser crops the center of the image to fill the circular avatar in the sidebar and workspace switcher. Choose a PNG, JPEG or WebP file up to 10 MB. **Remove logo** restores the workspace initial.
 
 The feed uses a workspace WebSocket for live updates and refreshes on reconnect. A page contains up to 20 top-level posts with all their replies. Use the workspace menu to switch between joined workspaces.
 
-## Huddles and knowledge
+## Town
 
-- Open a channel and select **Huddle** to start or join an audio call with up to six people. Leaving the channel ends your participation. Use localhost or HTTPS. This version uses direct WebRTC audio and may need a TURN relay on restrictive networks.
-- In a post or reply, write `[[project:Atlas]]`, `[[team:Design]]`, `[[decision:Use navy]]` or `[[topic:Onboarding]]`. Click the reference to see related sources across channels you can read. **Knowledge** also searches ordinary posts and comments.
+Open **New post**, choose a channel and click **Start Town** in the composer. This posts a separate invitation. Your draft stays in the composer. The microphone starts on, and the camera starts off. Up to six members can join from the message or the live indicator at the top right of the channel.
+
+Use the bottom bar to mute, turn on your camera, share your screen, expand the view or leave. You stay connected when you switch channels within the workspace. Click the original channel name to return. When the last person leaves, the message shows **Town ended**.
+
+Use HTTPS or localhost. Apply workspace migrations through `0006_direct_messages.sql` before using this version. [How a Town works](docs/town.md) walks through the Durable Object, WebRTC, screen sharing, network limits and optional TURN configuration.
+
+## Ontology
+
+In a post or reply, write `[[project:Atlas]]`, `[[team:Design]]`, `[[decision:Use navy]]` or `[[topic:Onboarding]]`. Click a reference to open its graph, or choose **Ontology** in the sidebar to explore your workspace.
+
+Select a node to explore related posts. Select a line to see which posts connect two entities, then open a source to read the original discussion. **Entities** lists everyone and everything in the loaded results, including items that don’t fit on the graph. Search across accessible posts and replies, narrow the results by tag type, or load older posts to expand the graph.
 
 See [Live collaboration and company knowledge](docs/realtime-and-knowledge.md) for the data model, local checks and proposed provider bridge for Codex, Claude Code and other agents.
 
@@ -39,10 +62,23 @@ Visit [localhost:3000](http://localhost:3000). Use email and password locally. S
 - `bun run db:generate` generates separate core and workspace migrations after schema changes.
 - `bun run db:migrate` applies pending migrations to every configured **local** D1 binding.
 - `bun run db:capacity` lists free local workspace bindings.
+- `bun run check` checks formatting, imports and lint rules in application code, scripts, tests and TypeScript configuration files. Use `bun run check --write` to apply safe fixes.
 - `bun run test` checks workspace isolation, nested replies, reactions, pagination, tooltip timing and capacity management with disposable databases.
 - `bun run typecheck` and `bun run build` check TypeScript and build the Worker.
+- `bun run verify` runs the Biome checks, TypeScript, the full test suite and the production build in order.
 
 To add local capacity, copy a workspace entry in [wrangler.jsonc](wrangler.jsonc). Give it a new numeric suffix and database name. Keep `drizzle/d1/workspace`, run `bun run db:migrate` and restart the dev server. Keep existing binding names stable.
+
+## Where shared code lives
+
+| When changing | Start here |
+| --- | --- |
+| IDs, message drafts and targets | [Model schemas](src/lib/model.ts) validate input and provide branded TypeScript IDs. Derive types from these schemas with `z.infer`. |
+| Workspace pages | [Route guards](src/lib/route-guards.ts) return `{ workspace }`. Loaders can add page data alongside it. [Workspace](src/lib/workspace.ts) derives the view types from the server response. |
+| Posts and replies | [Post models](src/lib/posts.ts) group reactions and build threads. [Post writes](src/server/post-write.ts) check the destination during the insert for messages, replies and Town invitations. |
+| Profile data | [People](src/server/people.ts) resolves workspace memberships for feed and search results. Account IDs stay on the server. |
+| Cached reads | [Query keys](src/lib/query-keys.ts) scope results by account and workspace. Use `invalidatePosts` after post changes so the feed, Ontology and Files stay in sync. |
+| Town and live updates | [Realtime schemas](src/lib/realtime.ts) define browser commands and events. [Room socket](src/lib/room-socket.ts) handles heartbeat and cleanup. [Room protocol](src/server/room-protocol.ts) validates private Worker requests and stored socket state. |
 
 ## Google sign-in
 
@@ -55,6 +91,8 @@ The login and signup pages show Google when Better Auth has both credentials. Em
 See [Better Auth's Google provider guide](https://better-auth.com/docs/authentication/google) for the OAuth setup.
 
 ## Cloudflare deployment
+
+Create a private R2 bucket named `townsqr-attachments` in the deployment account for the `ATTACHMENTS` binding in [wrangler.jsonc](wrangler.jsonc). Keep public access disabled. The Worker checks channel membership on each file request. Wrangler provides local R2 storage during development.
 
 The [D1 setup guide](docs/d1-scaling.md#remote-setup) covers the core database, runner credentials and capacity ceiling. The deployment runner generates the remote bindings from the core registry. Leave the checked-in configuration local.
 

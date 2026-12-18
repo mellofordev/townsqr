@@ -1,23 +1,29 @@
 import { getCoreDb } from "#/db/index.ts";
-import { channelId, workspaceId } from "#/lib/model.ts";
+import { avatarFor } from "#/lib/avatar.ts";
+import { channelId, type WorkspaceId, workspaceId } from "#/lib/model.ts";
+import { townSnapshot } from "#/lib/realtime.ts";
 import { canManageWorkspace } from "#/server/authorization/workspace.ts";
+import type { WorkspaceContext } from "#/server/context.ts";
 import { type AppEnv, getEnv } from "#/server/env.ts";
+import type { Change, Viewer } from "#/server/room-protocol.ts";
 
-export type Viewer = {
-	organizationId: string;
-	channelId: string | null;
-	memberId: string;
-	manager: boolean;
-	sessionId: string;
-	expiresAt: number;
-	name: string;
-};
+type Placement = Pick<WorkspaceContext, "id" | "databaseBinding">;
 
-export type Change =
-	| { type: "feed.changed"; channelId: string }
-	| { type: "workspace.changed"; resetChannel?: string };
-
-type Placement = { id: string; databaseBinding: string };
+// This snapshot is used only for rendering. Joining always checks the live
+// socket roster again, including the exact post ID of this Town.
+export async function townCounts(workspaceId: WorkspaceId) {
+	const rooms = getEnv().WORKSPACE_ROOMS;
+	if (!rooms) return null;
+	try {
+		const response = await rooms
+			.getByName(workspaceId)
+			.fetch("https://room/towns");
+		if (response.ok) return townSnapshot.parse(await response.json());
+	} catch (error) {
+		console.warn("Could not read Town counts", error);
+	}
+	return null;
+}
 
 // Called only by server-side writers, after the D1 commit. A notification failure
 // must never turn a successful write into a retry that duplicates the post.
@@ -69,13 +75,14 @@ export async function upgrade(request: Request, env: AppEnv) {
 	);
 	if (!workspace) return new Response(null, { status: 404 });
 	const viewer: Viewer = {
-		organizationId: workspace.id,
+		organizationId: org.data,
 		channelId: channel.data,
 		memberId: workspace.memberId,
 		manager: canManageWorkspace(workspace.memberRole),
 		sessionId: login.session.id,
 		expiresAt: login.session.expiresAt.getTime(),
 		name: login.user.name.slice(0, 100),
+		...avatarFor(workspace.memberId, login.user.image),
 	};
 	// Only pass server-derived identity to the private DO binding. Never proxy
 	// arbitrary paths, headers, client-provided names, or session cookies.

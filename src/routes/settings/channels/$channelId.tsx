@@ -10,6 +10,7 @@ import { ChannelAccess } from "#/components/channel-access.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
 import {
 	NameForm,
+	SettingsGroup,
 	SettingsPage,
 	SettingsRow,
 	useSettingsWorkspace,
@@ -22,33 +23,37 @@ export const Route = createFileRoute("/settings/channels/$channelId")({
 		tab: z.literal("access").optional().catch(undefined),
 	}),
 	loader: async ({ context, params }) => {
-		const workspace = await requireWorkspaceRoute({ context });
+		const { workspace } = await requireWorkspaceRoute({ context });
 		if (
-			!workspace.canManageChannels ||
+			!workspace.canManageWorkspace ||
 			!workspace.channels.some((item) => item.id === params.channelId)
 		) {
 			throw redirect({ to: "/" });
 		}
-		return workspace;
+		return { workspace };
 	},
 	component: ChannelSettings,
 	head: () => ({ meta: [{ title: "Channel settings | TownSqr" }] }),
 });
 
 function ChannelSettings() {
-	const workspace = useSettingsWorkspace(Route.useLoaderData());
+	const workspace = useSettingsWorkspace(Route.useLoaderData().workspace);
 	const params = Route.useParams();
 	const { tab } = Route.useSearch();
 	const client = useQueryClient();
 	const channel = workspace?.channels.find(
 		(item) => item.id === params.channelId,
 	);
-	if (!workspace?.canManageChannels || !channel)
+	if (!workspace?.canManageWorkspace || !channel)
 		return <Navigate to="/" replace />;
 
 	return (
-		<SettingsPage workspace={workspace} channel={channel}>
-			<nav aria-label="Channel settings" className="mb-7 flex gap-6 border-b">
+		<SettingsPage
+			title={`#${channel.name}`}
+			workspace={workspace}
+			channel={channel}
+		>
+			<nav aria-label="Channel settings" className="mb-6 flex gap-6 border-b px-4">
 				{([undefined, "access"] as const).map((key) => (
 					<Link
 						key={key ?? "general"}
@@ -71,8 +76,9 @@ function ChannelSettings() {
 				/>
 			) : (
 				<div key={channel.id}>
+					<SettingsGroup>
 					<NameForm
-						channel
+						kind="channel"
 						value={channel.name}
 						onSave={async (name) => {
 							await renameChannel({
@@ -87,8 +93,10 @@ function ChannelSettings() {
 							});
 						}}
 					/>
-					<section className="mt-10 border-t pt-6">
-						<h2 className="mb-4 text-body font-semibold">Danger zone</h2>
+					</SettingsGroup>
+					<section className="mt-10">
+						<h2 className="mb-3 px-4 text-body font-semibold">Danger zone</h2>
+						<SettingsGroup>
 						<SettingsRow
 							title="Delete this channel"
 							description="Permanently delete all posts, comments and reactions in this channel."
@@ -98,6 +106,7 @@ function ChannelSettings() {
 								target={{ kind: "channel", channel }}
 							/>
 						</SettingsRow>
+						</SettingsGroup>
 					</section>
 				</div>
 			)}

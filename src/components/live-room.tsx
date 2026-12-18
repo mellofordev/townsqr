@@ -1,142 +1,153 @@
-import { Popover } from "@base-ui/react/popover";
-import {
-	HeadphonesIcon,
-	MicrophoneIcon,
-	MicrophoneSlashIcon,
-	PhoneDisconnectIcon,
-	SpeakerHighIcon,
-} from "@phosphor-icons/react";
-import { Avatar } from "#/components/avatar.tsx";
+import { WaveformIcon } from "@phosphor-icons/react";
+import { useContext } from "react";
 import { Button } from "#/components/ui/button.tsx";
-import { useRoom } from "#/hooks/use-room.ts";
-import { huddleLimit } from "#/lib/realtime.ts";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip.tsx";
+import { CallContext } from "#/hooks/use-call.ts";
+import type { ChannelId, PostId } from "#/lib/model.ts";
+import type { TownStatus } from "#/lib/posts.ts";
+import { callLimit, type LiveTown } from "#/lib/realtime.ts";
 import { cn } from "#/lib/utils.ts";
 import type { Channel, Workspace } from "#/lib/workspace.ts";
 
-export function LiveRoom({
-	workspace,
+type TownAction =
+	| { mode: "composer"; town?: LiveTown | null }
+	| { mode: "header" | "message"; town: LiveTown };
+
+export function TownButton({
 	channel,
-}: {
-	workspace: Workspace;
-	channel: Channel | null;
+	town,
+	mode,
+	disabled,
+	onAction,
+}: TownAction & {
+	channel: Channel;
+	disabled?: boolean;
+	onAction?: () => void;
 }) {
-	const room = useRoom(workspace, channel);
-	if (!channel) return null;
-	const full = room.count >= huddleLimit;
-	const label = room.self ? "In huddle" : room.count ? "Join huddle" : "Huddle";
+	const call = useContext(CallContext);
+	if (!call) return null;
+	const here = call.channel?.id === channel.id;
+	const other = call.channel && !here;
+	const full = !here && town && town.count >= callLimit;
+	const label = here
+		? "Open Town"
+		: full
+			? "Town full"
+			: town
+				? "Join Town"
+				: "Start Town";
+	const hint = other
+		? `Leave the Town in #${call.channel?.name} first.`
+		: here
+			? "Show your Town"
+			: full
+				? "This Town is full."
+				: town
+					? `Join #${channel.name} with your microphone on`
+					: `Post a Town invitation to #${channel.name} with your microphone on. Your draft stays here.`;
 	return (
-		<Popover.Root>
-			<Popover.Trigger
+		<Tooltip>
+			<TooltipTrigger
 				render={
 					<Button
-						variant="outline"
+						type="button"
 						size="sm"
-						aria-label={label}
+						variant={
+							mode === "message"
+								? "default"
+								: mode === "header"
+									? "outline"
+									: "ghost"
+						}
 						className={cn(
-							"max-[36rem]:px-2",
-							room.count > 0 && "text-emerald-700 dark:text-emerald-400",
+							mode === "composer" && "text-foreground",
+							mode === "header" && "text-emerald-700 dark:text-emerald-400",
+							(other || full) && "opacity-60",
 						)}
+						aria-label={
+							mode === "header"
+								? `${label} in #${channel.name}, ${town.count} connected`
+								: label
+						}
+						aria-disabled={!!(other || full)}
+						disabled={disabled}
+						onClick={() => {
+							if (other || full) return;
+							if (here) call.setExpanded(true);
+							else call.join(channel, town?.postId);
+							onAction?.();
+						}}
 					/>
 				}
 			>
-				<HeadphonesIcon weight={room.self ? "fill" : "regular"} />
-				<span className="max-[36rem]:hidden">{label}</span>
-				{room.count > 0 && <span className="tabular-nums">{room.count}</span>}
-				{room.self && room.muted && <MicrophoneSlashIcon />}
-				{(room.error || room.blocked) && (
-					<span className="size-1.5 rounded-full bg-destructive" />
+				{mode !== "message" && <WaveformIcon weight="bold" />}
+				{mode === "header" ? (
+					<>
+						<span className="max-[36rem]:hidden">Town</span>
+						<span className="tabular-nums">{town.count}</span>
+					</>
+				) : (
+					label
 				)}
-			</Popover.Trigger>
-			<Popover.Portal>
-				<Popover.Positioner
-					side="bottom"
-					align="end"
-					sideOffset={8}
-					className="z-50"
-				>
-					<Popover.Popup className="ui-popup grid max-h-(--available-height) w-72 max-w-[calc(100vw-2rem)] origin-(--transform-origin) gap-3 overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-(--float)">
-						<div className="min-w-0">
-							<Popover.Title className="truncate font-semibold">
-								Huddle in #{channel.name}
-							</Popover.Title>
-							<Popover.Description
-								className="mt-1 text-xs leading-relaxed text-muted-foreground"
-								aria-live="polite"
-							>
-								{description(room)}
-							</Popover.Description>
-						</div>
-						{room.self && (
-							<ul className="grid gap-2">
-								{room.peers.map((peer) => (
-									<li className="flex items-center gap-2" key={peer.id}>
-										<Avatar name={peer.name} small />
-										<span className="min-w-0 flex-1 truncate">
-											{peer.name}
-											{peer.id === room.self && " (you)"}
-										</span>
-										{peer.muted && (
-											<span className="flex items-center text-muted-foreground">
-												<MicrophoneSlashIcon size={16} />
-												<span className="sr-only">Muted</span>
-											</span>
-										)}
-									</li>
-								))}
-							</ul>
-						)}
-						{room.error && (
-							<p role="alert" className="text-xs text-destructive">
-								{room.error}
-							</p>
-						)}
-						{room.blocked && (
-							<Button variant="secondary" onClick={room.play}>
-								<SpeakerHighIcon />
-								Play audio
-							</Button>
-						)}
-						{room.self ? (
-							<div className="flex gap-2">
-								<Button
-									className="flex-1"
-									variant="secondary"
-									onClick={room.toggleMute}
-								>
-									{room.muted ? <MicrophoneSlashIcon /> : <MicrophoneIcon />}
-									{room.muted ? "Unmute" : "Mute"}
-								</Button>
-								<Button variant="destructive" onClick={room.leave}>
-									<PhoneDisconnectIcon />
-									Leave
-								</Button>
-							</div>
-						) : room.joining ? (
-							<Button variant="secondary" onClick={room.leave}>
-								Cancel
-							</Button>
-						) : (
-							<Button onClick={room.join} disabled={!room.online || full}>
-								<HeadphonesIcon />
-								{room.count > 0 ? "Join huddle" : "Start huddle"}
-							</Button>
-						)}
-					</Popover.Popup>
-				</Popover.Positioner>
-			</Popover.Portal>
-		</Popover.Root>
+			</TooltipTrigger>
+			<TooltipContent className="max-w-64 text-center text-wrap">
+				{hint}
+			</TooltipContent>
+		</Tooltip>
 	);
 }
 
-function description(room: ReturnType<typeof useRoom>) {
-	if (!room.online) return "Connecting to the channel…";
-	if (room.self)
-		return room.count === 1
-			? "Waiting for others to join."
-			: `${room.count} people in this huddle`;
-	if (room.joining) return "Connecting your microphone…";
-	if (room.count >= huddleLimit) return "This huddle is full.";
-	if (room.count)
-		return `${room.count} here now. Join with your microphone on.`;
-	return `Start an audio call for up to ${huddleLimit} people. Leaving this channel ends your call.`;
+export function TownMessage({
+	workspace,
+	channelId,
+	postId,
+	town,
+}: {
+	workspace: Workspace;
+	channelId: ChannelId;
+	postId: PostId;
+	town: TownStatus;
+}) {
+	const channel = workspace.channels.find((item) => item.id === channelId);
+	const call = useContext(CallContext);
+	if (!channel) return null;
+	const other = call?.channel && call.channel.id !== channel.id;
+	if (town.status !== "live")
+		return (
+			<p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+				<WaveformIcon size={16} />{" "}
+				{town.status === "unavailable"
+					? "Town status unavailable"
+					: "Town ended"}
+			</p>
+		);
+	return (
+		<div className="mt-2 flex max-w-sm flex-wrap items-center gap-2.5 rounded-xl border bg-(--workspace) p-2.5 sm:gap-3 sm:p-3">
+			<span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
+				<WaveformIcon size={21} weight="bold" />
+			</span>
+			<div className="min-w-0 flex-1">
+				<p className="text-md font-semibold">Town is live</p>
+				<p className="text-xs text-muted-foreground">
+					{town.count === 1 ? "1 person" : `${town.count} people`} here
+				</p>
+			</div>
+			<div className="relative z-10">
+				<TownButton
+					channel={channel}
+					town={{ postId, count: town.count }}
+					mode="message"
+				/>
+			</div>
+			{other && (
+				<p className="w-full truncate text-xs text-muted-foreground">
+					Leave the Town in #{call.channel?.name} to join this one.
+				</p>
+			)}
+		</div>
+	);
 }

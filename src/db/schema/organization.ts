@@ -15,6 +15,7 @@ export const organization = sqliteTable(
 	{
 		id: text("id").primaryKey(),
 		name: text("name").notNull(),
+		logoId: text("logo_id"),
 		type: text("type").notNull(),
 		databaseBinding: text("database_binding").notNull().unique(),
 		state: text("state", { enum: ["provisioning", "active"] })

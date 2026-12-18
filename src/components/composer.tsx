@@ -7,16 +7,10 @@ import {
 	CheckIcon,
 	XIcon,
 } from "@phosphor-icons/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-	type ChangeEvent,
-	type KeyboardEvent,
-	type RefObject,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { ChannelIcon } from "#/components/channel-icon.tsx";
+import { TownButton } from "#/components/live-room.tsx";
+import { MessageEditor, useComposer } from "#/components/message-editor.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog.tsx";
 import {
@@ -31,44 +25,10 @@ import {
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { isKeyboardInput } from "#/hooks/use-keyboard-input.ts";
-import { type Post, publish } from "#/lib/feed.ts";
-import { maxBodyLength, type PostId, type PostTarget } from "#/lib/model.ts";
-import type { Channel, Workspace } from "#/lib/workspace.ts";
-
-function useComposer(workspace: Workspace, onSent: (id: PostId) => void) {
-	const [body, setBody] = useState("");
-	const client = useQueryClient();
-	const send = useMutation({
-		mutationFn: (target: PostTarget) =>
-			publish({ data: { organizationId: workspace.id, body, target } }),
-		onSuccess: async (id) => {
-			setBody("");
-			await client.invalidateQueries({
-				queryKey: ["feed", workspace.user.id, workspace.id],
-			});
-			onSent(id);
-		},
-	});
-	function submitOnShortcut(event: KeyboardEvent<HTMLTextAreaElement>) {
-		if (
-			!event.nativeEvent.isComposing &&
-			event.key === "Enter" &&
-			(event.ctrlKey || event.metaKey)
-		) {
-			event.preventDefault();
-			event.currentTarget.form?.requestSubmit();
-		}
-	}
-	const fieldProps = {
-		value: body,
-		readOnly: send.isPending,
-		maxLength: maxBodyLength,
-		onChange: (event: ChangeEvent<HTMLTextAreaElement>) =>
-			setBody(event.target.value),
-		onKeyDown: submitOnShortcut,
-	};
-	return { fieldProps, send, disabled: !body.trim() || send.isPending };
-}
+import type { PostId } from "#/lib/model.ts";
+import type { Post } from "#/lib/posts.ts";
+import type { LiveTown } from "#/lib/realtime.ts";
+import type { Workspace, WorkspaceView } from "#/lib/workspace.ts";
 
 function SendError() {
 	return (
@@ -120,12 +80,12 @@ function prepareResize(dialog: HTMLDivElement, expanded: boolean) {
 export function NewPostDialog({
 	workspace,
 	channel,
+	town,
 	open,
 	onOpenChange,
 	onPosted,
-}: {
-	workspace: Workspace;
-	channel: Channel | null;
+}: WorkspaceView & {
+	town?: LiveTown | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onPosted: () => void;
@@ -171,16 +131,19 @@ export function NewPostDialog({
 	);
 	const destination =
 		channel ?? workspace.channels.find((c) => c.id === selected);
-	const { fieldProps, send, disabled } = useComposer(workspace, () => {
+	const draft = useComposer(workspace, () => {
 		onOpenChange(false);
 		onPosted();
 	});
+	const { send, disabled } = draft;
 	const expandLabel = expanded ? "Restore size" : "Expand composer";
 	return (
 		<Dialog
 			open={open}
-			onOpenChange={(next) => {
-				if (!send.isPending) onOpenChange(next);
+			modal={draft.preview === null}
+			onOpenChange={(next, details) => {
+				if (send.isPending || draft.preview !== null) details.cancel();
+				else onOpenChange(next);
 			}}
 			onOpenChangeComplete={(next) => {
 				if (!next) {
@@ -198,6 +161,7 @@ export function NewPostDialog({
 			>
 				<div className="ui-composer-frame pointer-events-none absolute inset-0 -z-10 origin-top rounded-[inherit] bg-popover shadow-(--float)" />
 				<form
+					{...draft.formProps}
 					className="flex max-h-[inherit] min-w-0 flex-col gap-3 p-3 sm:p-4"
 					onSubmit={(event) => {
 						event.preventDefault();
@@ -248,13 +212,26 @@ export function NewPostDialog({
 							<XIcon />
 						</Button>
 					</div>
-					<textarea
-						{...fieldProps}
-						ref={field}
-						data-corner="top-left"
-						aria-label="Write a post"
+					<MessageEditor
+						draft={draft}
+						field={field}
+						channelId={destination?.id}
+						label="Write a post"
 						placeholder="Share an update…"
-						className="h-(--composer-height) min-h-16 w-full resize-none overscroll-y-contain bg-transparent px-1 text-base leading-relaxed outline-none placeholder:text-muted-foreground/70 sm:text-body"
+						postTool={
+							destination && (
+								<TownButton
+									mode="composer"
+									channel={destination}
+									town={town}
+									disabled={send.isPending}
+									onAction={() => {
+										onOpenChange(false);
+										onPosted();
+									}}
+								/>
+							)
+						}
 					/>
 					{send.isError && <SendError />}
 					{!destination && (
@@ -285,6 +262,7 @@ export function NewPostDialog({
 											type="button"
 											className="min-w-0 shrink gap-1.5 px-2.5"
 											aria-label="Post to channel"
+											disabled={send.isPending}
 										/>
 									}
 								>
@@ -304,7 +282,10 @@ export function NewPostDialog({
 									{workspace.channels.map((item) => (
 										<DropdownMenuItem
 											key={item.id}
-											onClick={() => setSelected(item.id)}
+											onClick={() => {
+												if (item.id !== destination?.id) draft.setPeople([]);
+												setSelected(item.id);
+											}}
 										>
 											<ChannelIcon channel={item} />
 											<span className="truncate">{item.name}</span>
@@ -349,10 +330,12 @@ export function CommentComposer({
 	inline?: boolean;
 }) {
 	const nested = parent.id !== root.id;
-	const { fieldProps, send, disabled } = useComposer(workspace, onSent);
+	const draft = useComposer(workspace, onSent);
+	const { send, disabled } = draft;
 	return (
 		<form
-			className="ui-control rounded-xl bg-(--field) p-1.5 focus-within:bg-(--field-focus)"
+			{...draft.formProps}
+			className="ui-control rounded-2xl bg-(--field) p-2 shadow-[inset_0_0_0_1px_var(--panel-ring)] focus-within:bg-(--field-focus) focus-within:ring-1 focus-within:ring-foreground/15"
 			onSubmit={(event) => {
 				event.preventDefault();
 				if (!disabled) send.mutate({ kind: "reply", parentId: parent.id });
@@ -368,57 +351,52 @@ export function CommentComposer({
 						size="icon-xs"
 						className="ml-auto"
 						aria-label="Cancel reply"
+						disabled={send.isPending}
 						onClick={cancel}
 					>
 						<XIcon />
 					</Button>
 				</div>
 			)}
-			<div className="flex items-end gap-2">
-				<textarea
-					{...fieldProps}
-					ref={field}
-					aria-label={nested ? "Write a reply" : "Write a comment"}
-					placeholder={
-						inline
-							? `Reply to ${parent.authorName}…`
-							: nested
-								? "Write a reply…"
-								: "Write a comment…"
-					}
-					rows={1}
-					className="min-h-8 max-h-[min(10rem,25dvh)] min-w-0 flex-1 resize-none overscroll-y-contain bg-transparent px-2 py-1.5 text-base leading-5 outline-none placeholder:text-muted-foreground/70 [field-sizing:content] md:text-md"
-					onKeyDown={(event) => {
-						if (
-							event.key === "Escape" &&
-							nested &&
-							!event.nativeEvent.isComposing
-						)
-							cancel();
-						else fieldProps.onKeyDown(event);
-					}}
-				/>
-				{inline && (
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						aria-label="Cancel reply"
-						className="text-muted-foreground"
-						onClick={cancel}
-					>
-						<XIcon />
-					</Button>
-				)}
-				<Button
-					type="submit"
-					size="icon"
-					disabled={disabled}
-					aria-label={nested ? "Send reply" : "Send comment"}
-				>
-					<ArrowUpIcon />
-				</Button>
-			</div>
+			<MessageEditor
+				draft={draft}
+				channelId={parent.channelId}
+				field={field}
+				label={nested ? "Write a reply" : "Write a comment"}
+				placeholder={
+					inline
+						? `Reply to ${parent.authorName}…`
+						: nested
+							? "Write a reply…"
+							: "Write a comment…"
+				}
+				onEscape={nested && !send.isPending ? cancel : undefined}
+				actions={
+					<>
+						{inline && (
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label="Cancel reply"
+								disabled={send.isPending}
+								className="text-muted-foreground"
+								onClick={cancel}
+							>
+								<XIcon />
+							</Button>
+						)}
+						<Button
+							type="submit"
+							size="icon"
+							disabled={disabled}
+							aria-label={nested ? "Send reply" : "Send comment"}
+						>
+							<ArrowUpIcon />
+						</Button>
+					</>
+				}
+			/>
 			{send.isError && <SendError />}
 		</form>
 	);

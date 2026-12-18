@@ -2,8 +2,11 @@ import { LockSimpleIcon, UsersIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
+import { SettingsGroup } from "#/components/settings.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { notifySuccess } from "#/components/ui/toast.tsx";
+import { workspaceKeys } from "#/lib/query-keys.ts";
 import {
 	type Channel,
 	getChannelAccess,
@@ -24,9 +27,7 @@ export function ChannelAccess({
 	const client = useQueryClient();
 	const target = { organizationId: workspace.id, channelId: channel.id };
 	const queryKey = [
-		"channel-access",
-		workspace.user.id,
-		workspace.id,
+		...workspaceKeys(workspace.user.id, workspace.id).access,
 		channel.id,
 	];
 	const access = useQuery({
@@ -78,7 +79,10 @@ export function AccessForm({
 	const [filter, setFilter] = useState("");
 	const save = useMutation({
 		mutationFn: onSave,
-		onSuccess: () => setDraft(undefined),
+		onSuccess: () => {
+			setDraft(undefined);
+			notifySuccess("Channel access updated.");
+		},
 	});
 	const { members } = access;
 	const selected = members.filter((m) => m.selected && !m.automatic);
@@ -100,10 +104,10 @@ export function AccessForm({
 			}}
 		>
 			<fieldset disabled={save.isPending} className="min-w-0">
-				<legend className="mb-4 text-body font-semibold">
+				<legend className="mb-3 px-4 text-body font-semibold">
 					Who can read and post?
 				</legend>
-				<div className="divide-y rounded-xl border">
+				<SettingsGroup>
 					{[
 						{
 							value: false,
@@ -122,7 +126,7 @@ export function AccessForm({
 					].map(({ value, icon: Icon, title, description }) => (
 						<label
 							key={title}
-							className="flex cursor-pointer items-center gap-3 px-4 py-3"
+							className="flex cursor-pointer items-center gap-3 py-4"
 						>
 							<Icon className="size-5 shrink-0 text-muted-foreground" />
 							<span className="flex-1">
@@ -143,10 +147,10 @@ export function AccessForm({
 							/>
 						</label>
 					))}
-				</div>
+				</SettingsGroup>
 				{restricted && (
 					<div className="mt-6">
-						<div className="mb-3 flex items-center justify-between gap-3">
+						<div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-4">
 							<h2 className="text-md font-medium">Workspace members</h2>
 							<span className="text-muted-foreground">
 								{members.filter((m) => m.automatic || ids.has(m.id)).length} of{" "}
@@ -166,13 +170,13 @@ export function AccessForm({
 								className="mb-2"
 							/>
 						)}
-						<div className="max-h-64 divide-y overflow-y-auto">
+						<div className="max-h-64 divide-y overflow-y-auto rounded-2xl border bg-card px-4 shadow-xs">
 							{matches.map((m) => (
 								<label
 									key={m.id}
 									className="flex items-center gap-3 py-2.5 pr-1 has-enabled:cursor-pointer"
 								>
-									<Avatar name={m.name} />
+									<Avatar name={m.name} image={m.image} />
 									<span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
 										<span className="block font-medium">{m.name}</span>
 										<span className="block text-xs text-muted-foreground">
@@ -212,11 +216,6 @@ export function AccessForm({
 						Could not save access. Try again.
 					</p>
 				)}
-				{save.isSuccess && (
-					<output className="mr-auto text-muted-foreground">
-						Channel access updated.
-					</output>
-				)}
 				{!restricted && access.restricted && (
 					<p className="mr-auto text-muted-foreground">
 						Everyone in this workspace will see all past posts.
@@ -235,8 +234,8 @@ export function AccessForm({
 						Cancel
 					</Button>
 				)}
-				<Button type="submit" disabled={!changed || save.isPending}>
-					{save.isPending ? "Saving…" : "Save changes"}
+				<Button type="submit" disabled={!changed} loading={save.isPending}>
+					Save changes
 				</Button>
 			</div>
 		</form>

@@ -3,31 +3,54 @@ import { Miniflare } from "miniflare";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getCoreDb, getWorkspaceDb } from "#/db/index.ts";
 import { organization, organizationMember } from "#/db/schema.ts";
-import { getAccountInfo } from "#/lib/account.ts";
+import { getAccountInfo, updateAvatar } from "#/lib/account.ts";
 import { getAuthProviders } from "#/lib/auth-session.ts";
-import { acceptOrganizationInvite } from "#/lib/invites.ts";
 import {
-	conversations,
+	getDirectInbox,
+	getDirectMessages,
+	mergeHistory,
+	sendDirectMessage,
+} from "#/lib/direct-messages.ts";
+import {
 	deletePost,
+	findPeople,
 	getFeed,
 	publish,
+	publishWithFiles,
 	setReaction,
 } from "#/lib/feed.ts";
+import { acceptOrganizationInvite } from "#/lib/invites.ts";
+import { conversations } from "#/lib/posts.ts";
+import { roomEvent } from "#/lib/realtime.ts";
 import {
 	createChannel,
-	deleteChannel,
 	createWorkspace,
+	deleteChannel,
 	getChannelAccess,
+	getWorkspacePeople,
 	getWorkspaceSummary,
 	renameChannel,
+	renameWorkspace,
 	switchWorkspace,
 	updateChannelAccess,
+	updateWorkspaceLogo,
 } from "#/lib/workspace.ts";
+import { serveAvatar } from "#/server/avatar.ts";
 import { createRequestContext } from "#/server/context.ts";
 import type { AppEnv } from "#/server/env.ts";
 import { provisionWorkspace } from "#/server/provision-workspace.ts";
+import { serveWorkspaceLogo } from "#/server/workspace-logo.ts";
 
-let env: AppEnv;
+let env: AppEnv & { WORKSPACE_DB_001: AppEnv["CORE_DB"] };
+
+function itemAt<T>(items: readonly T[], index = 0): T {
+	const item = items[index];
+	expect.assert(
+		item !== undefined,
+		`Expected item ${index} in array of length ${items.length}`,
+	);
+	return item;
+}
 const client = { cookie: "" };
 vi.mock("cloudflare:workers", () => ({
 	get env() {
@@ -66,9 +89,13 @@ beforeEach(async () => {
 		modules: true,
 		script: "export default { fetch() { return new Response() } }",
 		d1Databases: [...bindings],
+		r2Buckets: ["ATTACHMENTS"],
 	});
 	env = {
 		BETTER_AUTH_SECRET: crypto.randomUUID(),
+		ATTACHMENTS: (await mf.getR2Bucket(
+			"ATTACHMENTS",
+		)) as unknown as AppEnv["ATTACHMENTS"],
 		BETTER_AUTH_URL: "http://localhost:3000",
 		CORE_DB: await mf.getD1Database("CORE_DB"),
 		WORKSPACE_DB_001: await mf.getD1Database("WORKSPACE_DB_001"),
@@ -76,6 +103,7 @@ beforeEach(async () => {
 	};
 	for (const key of bindings) {
 		const db = env[key];
+		expect.assert(db);
 		const folder =
 			key === "CORE_DB" ? "drizzle/d1/core" : "drizzle/d1/workspace";
 		for (const file of readdirSync(folder)
@@ -172,6 +200,151 @@ test("account settings require a session and expose only sign-in methods and the
 	});
 });
 
+test("profile photos follow workspace membership and are retired on replacement or removal", async () => {
+	const upload = (bytes: Uint8Array<ArrayBuffer>) => {
+		const data = new FormData();
+		data.set("photo", new File([bytes], "photo.jpg", { type: "image/jpeg" }));
+		return updateAvatar({ data });
+	};
+	const read = (url: string) =>
+		serveAvatar(new Request(new URL(url, "http://localhost:3000")));
+	const stored = async () =>
+		(await env.ATTACHMENTS?.list({ prefix: "avatars/" }))?.objects;
+	const jpeg = new Uint8Array([255, 216, 255, 224, 0, 2, 255, 217]);
+	await expect(upload(jpeg)).rejects.toMatchObject({ status: 401 });
+	const owner = await login("artist");
+	const { organizationId } = await setup("Studio");
+	const studio = await getWorkspaceSummary();
+	expect.assert(studio?.inviteCode);
+	const channelId = itemAt(studio.channels).id;
+	await publish({
+		data: {
+			organizationId,
+			body: "Hello",
+			target: { kind: "channel", channelId },
+		},
+	});
+	await expect(upload(new TextEncoder().encode("<svg/>"))).rejects.toThrow();
+	await expect(upload(new Uint8Array(256 * 1024 + 1))).rejects.toThrow();
+	expect(await stored()).toHaveLength(0);
+	await upload(jpeg);
+	const url = (await getWorkspaceSummary())?.user.image;
+	expect.assert(url);
+	const response = await read(url);
+	expect(response.headers.get("Content-Type")).toBe("image/jpeg");
+	expect(new Uint8Array(await response.arrayBuffer())).toEqual(jpeg);
+	client.cookie = "";
+	expect((await read(url)).status).toBe(404);
+	await login("reader");
+	expect((await read(url)).status).toBe(404);
+	await acceptOrganizationInvite({ data: { inviteCode: studio.inviteCode } });
+	expect((await read(url)).status).toBe(200);
+	const feed = await getFeed({
+		data: { organizationId, channelId, before: null },
+	});
+	expect(itemAt(feed.posts).authorImage).toBe(url);
+	expect((await getWorkspaceSummary())?.user.image).toBeUndefined();
+
+	client.cookie = owner;
+	await upload(jpeg);
+	const next = (await getWorkspaceSummary())?.user.image;
+	expect.assert(next);
+	expect(next).not.toBe(url);
+	expect((await read(url)).status).toBe(404);
+	expect(await stored()).toHaveLength(1);
+	const remove = new FormData();
+	remove.set("remove", "true");
+	await updateAvatar({ data: remove });
+	expect((await read(next)).status).toBe(404);
+	expect((await getWorkspaceSummary())?.user.image).toBeUndefined();
+	expect(await stored()).toHaveLength(0);
+});
+
+test("workspace branding is shared with members and editable only by owners and admins", async () => {
+	const owner = await login("owner");
+	const { organizationId } = await setup("Studio");
+	const studio = await getWorkspaceSummary();
+	expect.assert(studio?.inviteCode);
+	const rename = (name: string) =>
+		renameWorkspace({ data: { organizationId, name } });
+	const logo = (bytes: Uint8Array<ArrayBuffer> | null) => {
+		const data = new FormData();
+		data.set("organizationId", organizationId);
+		if (bytes)
+			data.set("logo", new File([bytes], "logo.png", { type: "image/png" }));
+		else data.set("remove", "true");
+		return updateWorkspaceLogo({ data });
+	};
+	const read = (url: string) =>
+		serveWorkspaceLogo(new Request(new URL(url, "http://localhost:3000")));
+	const stored = async () =>
+		(await env.ATTACHMENTS?.list({ prefix: "workspace-logos/" }))?.objects;
+	const png = Uint8Array.from(
+		Buffer.from(
+			"iVBORw0KGgoAAAANSUhEUgAAAQAAAAEAAQAAAAB0CZXLAAAAH0lEQVR4nO3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAvg0hAAAB8Wch7gAAAABJRU5ErkJggg==",
+			"base64",
+		),
+	);
+
+	await expect(rename(" x ")).rejects.toThrow();
+	await expect(rename("x".repeat(81))).rejects.toThrow();
+	await expect(logo(new TextEncoder().encode("<svg/>"))).rejects.toThrow();
+	await expect(logo(new Uint8Array(321 * 1024))).rejects.toThrow();
+	expect(await stored()).toHaveLength(0);
+	await rename("  Orchard  ");
+	await logo(png);
+	const url = (await getWorkspaceSummary())?.logo;
+	expect.assert(url);
+	client.cookie = "";
+	expect((await read(url)).status).toBe(404);
+	await expect(logo(null)).rejects.toMatchObject({ status: 401 });
+	await login("teammate");
+	const other = await setup("Separate");
+	expect((await read(url)).status).toBe(404);
+	await expect(rename("Forbidden")).rejects.toMatchObject({ status: 404 });
+	await expect(logo(png)).rejects.toMatchObject({ status: 404 });
+	await acceptOrganizationInvite({ data: { inviteCode: studio.inviteCode } });
+	const joined = await getWorkspaceSummary();
+	expect.assert(joined);
+	expect(joined).toMatchObject({
+		name: "Orchard",
+		logo: url,
+		canManageWorkspace: false,
+	});
+	expect(joined.choices).toContainEqual({
+		id: organizationId,
+		name: "Orchard",
+		logo: url,
+	});
+	const response = await read(url);
+	expect(response.headers.get("Content-Type")).toBe("image/png");
+	expect(new Uint8Array(await response.arrayBuffer())).toEqual(png);
+	await expect(rename("Forbidden")).rejects.toMatchObject({ status: 403 });
+	await expect(logo(png)).rejects.toMatchObject({ status: 403 });
+	await expect(logo(null)).rejects.toMatchObject({ status: 403 });
+	await switchWorkspace({ data: other });
+	expect((await getWorkspaceSummary())?.logo).toBeUndefined();
+	expect((await read(url)).status).toBe(200);
+	await switchWorkspace({ data: { organizationId } });
+	await env.CORE_DB.prepare(
+		"update organization_member set role = 'admin' where user_id = ? and organization_id = ?",
+	)
+		.bind(joined.user.id, organizationId)
+		.run();
+	await rename("Meadow");
+	await logo(png);
+	const next = (await getWorkspaceSummary())?.logo;
+	expect.assert(next);
+	expect((await read(url)).status).toBe(404);
+	expect(await stored()).toHaveLength(1);
+	client.cookie = owner;
+	expect((await getWorkspaceSummary())?.name).toBe("Meadow");
+	await logo(null);
+	expect((await read(next)).status).toBe(404);
+	expect((await getWorkspaceSummary())?.logo).toBeUndefined();
+	expect(await stored()).toHaveLength(0);
+});
+
 test("workspace creation is idempotent, joins select a membership, and switching requires membership", async () => {
 	await login("alice");
 	const owner = await login("alice", "sign-in");
@@ -225,6 +398,7 @@ test("workspace creation is idempotent, joins select a membership, and switching
 
 test("a new Worker binding enables signup without changing existing assignments", async () => {
 	const spare = env.WORKSPACE_DB_002;
+	expect.assert(spare);
 	delete env.WORKSPACE_DB_002;
 	await login("existing");
 	const first = await setup("FULL01");
@@ -248,14 +422,10 @@ test("concurrent creators cannot claim the same database", async () => {
 	const first = await createRequestContext();
 	await login("second");
 	const second = await createRequestContext();
-	const results = await Promise.all(
-		[first, second].map((ctx, index) =>
-			provisionWorkspace(ctx, {
-				name: `Workspace ${index}`,
-			}),
-		),
-	);
-	const [a, b] = results;
+	const [a, b] = await Promise.all([
+		provisionWorkspace(first, { name: "Workspace 0" }),
+		provisionWorkspace(second, { name: "Workspace 1" }),
+	]);
 	expect(a.databaseBinding).not.toEqual(b.databaseBinding);
 	await getWorkspaceDb(env, a);
 	await getWorkspaceDb(env, b);
@@ -308,7 +478,7 @@ test("posts, nested replies and reactions are scoped to a workspace and shared b
 	const studio = await getWorkspaceSummary();
 	expect.assert(studio?.inviteCode);
 	const organizationId = studio.id;
-	const channelId = studio.channels[0].id;
+	const channelId = itemAt(studio.channels).id;
 	const feed = () =>
 		getFeed({ data: { organizationId, channelId, before: null } });
 	const root = await publish({
@@ -364,11 +534,11 @@ test("posts, nested replies and reactions are scoped to a workspace and shared b
 		},
 		{ id: deeper, parentId: nested, channelId },
 	]);
-	const [conversation] = conversations((await feed()).posts);
-	expect(conversation.replies[0].replies[0].replies[0].id).toBe(deeper);
+	const conversation = itemAt(conversations((await feed()).posts));
+	expect(conversation.replies[0]?.replies[0]?.replies[0]?.id).toBe(deeper);
 	expect(conversation.commentCount).toBe(3);
 	await react(false);
-	expect((await feed()).posts[0].reactions).toEqual([
+	expect(itemAt((await feed()).posts).reactions).toEqual([
 		{ emoji: "👍", mine: false, count: 1 },
 	]);
 	await expect(reply(900)).rejects.toMatchObject({ status: 404 });
@@ -401,6 +571,7 @@ test("older pages keep complete conversations and channel feeds exclude unrelate
 	const workspace = await getWorkspaceSummary();
 	expect.assert(workspace);
 	const [general, support] = workspace.channels;
+	expect.assert(general && support);
 	const post = (channelId: string) =>
 		publish({
 			data: {
@@ -446,7 +617,7 @@ test("deletion is author-only, preserving other replies until the last one is re
 	const { organizationId } = await setup("Workshop");
 	const workspace = await getWorkspaceSummary();
 	expect.assert(workspace?.inviteCode);
-	const channelId = workspace.channels[0].id;
+	const channelId = itemAt(workspace.channels).id;
 	const feed = async () =>
 		(await getFeed({ data: { organizationId, channelId, before: null } }))
 			.posts;
@@ -485,7 +656,7 @@ test("deletion is author-only, preserving other replies until the last one is re
 	});
 	client.cookie = owner;
 	await expect(remove(comment)).rejects.toMatchObject({ status: 404 });
-	expect((await feed())[0].canDelete).toBe(true);
+	expect(itemAt(await feed()).canDelete).toBe(true);
 	await remove(root);
 	await expect(remove(root)).rejects.toMatchObject({ status: 404 });
 	await expect(react()).rejects.toMatchObject({ status: 404 });
@@ -542,6 +713,7 @@ test("channel settings and grants are scoped to managers and current workspace m
 		.then((rows) =>
 			rows.filter((row) => row.organizationId !== organizationId),
 		);
+	expect.assert(other);
 	await expect(access()).rejects.toMatchObject({ status: 404 });
 	await acceptOrganizationInvite({ data: { inviteCode: studio.inviteCode } });
 	await expect(access()).rejects.toMatchObject({ status: 403 });
@@ -582,7 +754,7 @@ test("channel settings and grants are scoped to managers and current workspace m
 		(await access()).members.find((m) => m.id === selected.id)?.selected,
 	).toBe(true);
 	client.cookie = member;
-	expect((await all()).posts[0].id).toBe(root);
+	expect(itemAt((await all()).posts).id).toBe(root);
 	await reply();
 	client.cookie = owner;
 	await setAccess([]);
@@ -603,7 +775,7 @@ test("channel settings and grants are scoped to managers and current workspace m
 		deletePost({ data: { organizationId, postId: root } }),
 	).rejects.toMatchObject({ status: 404 });
 	client.cookie = owner;
-	expect((await all()).posts[0].reactions[0].count).toBe(1);
+	expect((await all()).posts[0]?.reactions[0]?.count).toBe(1);
 	await setAccess(null);
 	client.cookie = member;
 	expect((await all()).posts).toHaveLength(2);
@@ -616,6 +788,7 @@ test("only admins and owners can delete channels and deletion is scoped to one c
 	const workspace = await getWorkspaceSummary();
 	expect.assert(workspace?.inviteCode);
 	const [general, support] = workspace.channels;
+	expect.assert(general && support);
 	const remove = (channelId: string) =>
 		deleteChannel({ data: { organizationId, channelId } });
 	const post = (channelId: string) =>
@@ -672,15 +845,291 @@ test("only admins and owners can delete channels and deletion is scoped to one c
 	expect((await getWorkspaceSummary())?.channels).toHaveLength(1);
 });
 
+test("direct messages persist across both ends, are retry-safe and stay private even from owners", async () => {
+	const { searchKnowledge } = await import("#/lib/knowledge.ts");
+	const { enableRoom } = await import("./room-worker.ts");
+	const { upgrade } = await import("#/server/realtime.ts");
+	await enableRoom(mf, env);
+	const owner = await login("dm-owner");
+	const { organizationId } = await setup("Studio");
+	const team = await getWorkspaceSummary();
+	expect.assert(team?.inviteCode);
+	const join = { data: { inviteCode: team.inviteCode } };
+	const inbox = () => getDirectInbox({ data: { organizationId } });
+	const history = (peerId: string | null) =>
+		getDirectMessages({ data: { organizationId, peerId, before: null } });
+	const send = (
+		peerId: string | null,
+		body: string,
+		clientId: string = crypto.randomUUID(),
+	) => sendDirectMessage({ data: { organizationId, peerId, body, clientId } });
+	expect(await inbox()).toMatchObject([{ memberId: null, latest: null }]);
+	const a = await login("dm-a");
+	await expect(inbox()).rejects.toMatchObject({ status: 404 });
+	await expect(send(null, "outside")).rejects.toMatchObject({ status: 404 });
+	await acceptOrganizationInvite(join);
+	const b = await login("dm-b");
+	await acceptOrganizationInvite(join);
+	const aId = (await inbox()).find(
+		(person) => person.name === "dm-a",
+	)?.memberId;
+	expect.assert(aId);
+	client.cookie = a;
+	const bId = (await inbox()).find(
+		(person) => person.name === "dm-b",
+	)?.memberId;
+	expect.assert(bId);
+
+	const connect = async (cookie: string) => {
+		const origin = "http://localhost:3000";
+		const response = await upgrade(
+			new Request(`${origin}/api/realtime?workspace=${organizationId}`, {
+				headers: { cookie, origin, Upgrade: "websocket" },
+			}),
+			env,
+		);
+		const ws = (response as import("miniflare").Response).webSocket;
+		expect.assert(ws);
+		const events: unknown[] = [];
+		ws.addEventListener("message", (event) =>
+			events.push(JSON.parse(String(event.data))),
+		);
+		ws.accept();
+		return { ws, events };
+	};
+	const first = await connect(a);
+	const second = await connect(b);
+	const admin = await connect(owner);
+	const changed = { type: "dm.changed" };
+	const clientId = crypto.randomUUID();
+	const body = "Private [[project:Secret]]\nsecond line";
+	const id = await send(bId, `  ${body} `, clientId);
+	expect(await send(bId, body, clientId)).toBe(id);
+	await expect(send(null, body, clientId)).rejects.toMatchObject({
+		status: 409,
+	});
+	await expect(send(bId, "  ")).rejects.toThrow();
+	await expect(send(bId, "x".repeat(20_001))).rejects.toThrow();
+	await vi.waitFor(() => expect(second.events).toEqual([changed]));
+	expect(first.events).toEqual([changed]);
+	expect((await history(bId)).messages).toMatchObject([
+		{ id, body, mine: true },
+	]);
+	await send(null, "personal note");
+	expect((await history(null)).messages).toMatchObject([
+		{ body: "personal note", mine: true },
+	]);
+	client.cookie = b;
+	expect((await history(null)).messages).toEqual([]);
+	expect((await history(aId)).messages).toMatchObject([
+		{ id, body, mine: false },
+	]);
+	expect(
+		(await inbox()).find((person) => person.memberId === aId)?.latest,
+	).toMatchObject({
+		id,
+		preview: body,
+		mine: false,
+	});
+	await send(aId, "reply");
+	await vi.waitFor(() =>
+		expect(first.events).toEqual([changed, changed, changed]),
+	);
+	expect(second.events).toEqual([changed, changed]);
+	expect(admin.events).toEqual([]);
+	for (const { ws } of [first, second, admin]) ws.close();
+
+	client.cookie = owner;
+	expect((await history(aId)).messages).toEqual([]);
+	expect((await history(bId)).messages).toEqual([]);
+	expect((await inbox()).every((person) => !person.latest)).toBe(true);
+	client.cookie = a;
+	expect((await history(bId)).messages).toMatchObject([
+		{ id, body, mine: true },
+		{ body: "reply", mine: false },
+	]);
+	expect(
+		(await getFeed({ data: { organizationId, channelId: null, before: null } }))
+			.posts,
+	).toEqual([]);
+	expect((await searchKnowledge({ data: { organizationId } })).sources).toEqual(
+		[],
+	);
+
+	await env.CORE_DB.prepare("delete from organization_member where id = ?")
+		.bind(bId)
+		.run();
+	await expect(history(bId)).rejects.toMatchObject({ status: 404 });
+	await expect(send(bId, "gone")).rejects.toMatchObject({ status: 404 });
+	client.cookie = b;
+	await expect(history(aId)).rejects.toMatchObject({ status: 404 });
+	await acceptOrganizationInvite(join);
+	expect((await history(aId)).messages).toEqual([]);
+});
+
+test("Yourself is workspace scoped and pages backwards without gaps as new messages arrive", async () => {
+	const owner = await login("notes");
+	const { organizationId } = await setup("Home");
+	const send = (body: string) =>
+		sendDirectMessage({
+			data: {
+				organizationId,
+				peerId: null,
+				body,
+				clientId: crypto.randomUUID(),
+			},
+		});
+	const history = (before: number | null) =>
+		getDirectMessages({ data: { organizationId, peerId: null, before } });
+	const first = await send("first");
+	await env.WORKSPACE_DB_001.prepare(`
+		insert into direct_message (conversation,sender_id,client_id,body)
+		select conversation,sender_id,'seed-' || value,'note ' || value
+		from direct_message,json_each(?) where direct_message.id = ?
+	`)
+		.bind(JSON.stringify(Array.from({ length: 50 }, (_, i) => i)), first)
+		.run();
+	const page = await history(null);
+	expect(page.messages).toHaveLength(50);
+	expect(page.before).toBe(itemAt(page.messages).id);
+	expect.assert(page.before);
+	await send("newest");
+	const earlier = await history(page.before);
+	expect(earlier.messages).toMatchObject([
+		{ id: first, body: "first", mine: true },
+	]);
+	expect(earlier.before).toBeUndefined();
+	const loaded = {
+		before: earlier.before,
+		messages: [...earlier.messages, ...page.messages],
+	};
+	const refreshed = mergeHistory(loaded, await history(null));
+	expect(refreshed.messages.map((message) => message.body)).toEqual([
+		...loaded.messages.map((message) => message.body),
+		"newest",
+	]);
+	expect(refreshed.before).toBeUndefined();
+	// A reconnect without overlap must retain the new cursor for backfill.
+	expect(mergeHistory(earlier, page)).toEqual(page);
+	await login("other-owner");
+	const other = await setup("Other");
+	const second = await getWorkspaceSummary();
+	expect.assert(second?.inviteCode);
+	client.cookie = owner;
+	await acceptOrganizationInvite({ data: { inviteCode: second.inviteCode } });
+	const contacts = await getDirectInbox({ data: other });
+	expect(itemAt(contacts)).toMatchObject({ memberId: null, latest: null });
+	const member = itemAt(contacts, 1).memberId;
+	expect.assert(member);
+	await expect(
+		sendDirectMessage({
+			data: {
+				organizationId,
+				peerId: member,
+				body: "wrong workspace",
+				clientId: crypto.randomUUID(),
+			},
+		}),
+	).rejects.toMatchObject({ status: 404 });
+	await expect(
+		getDirectMessages({
+			data: { organizationId, peerId: member, before: null },
+		}),
+	).rejects.toMatchObject({ status: 404 });
+	client.cookie = "";
+	await expect(history(null)).rejects.toMatchObject({ status: 401 });
+});
+
+test("the DM directory and ontology keep memberships and visible sources scoped to the workspace", async () => {
+	const { searchKnowledge } = await import("#/lib/knowledge.ts");
+	const { entitiesFor, connectionsFor, entityFilter } = await import(
+		"#/lib/ontology-graph.ts"
+	);
+	const owner = await login("author");
+	const { organizationId } = await setup("Studio");
+	const directory = () => getWorkspacePeople({ data: { organizationId } });
+	expect(await directory()).toEqual([]);
+	const workspace = await getWorkspaceSummary();
+	expect.assert(workspace?.inviteCode);
+	const channelId = itemAt(workspace.channels).id;
+	const guest = await login("teammate");
+	await setup("Elsewhere");
+	await expect(directory()).rejects.toMatchObject({ status: 404 });
+	await acceptOrganizationInvite({
+		data: { inviteCode: workspace.inviteCode },
+	});
+	const [author] = await directory();
+	expect.assert(author);
+	expect(author).toEqual({
+		memberId: expect.any(String),
+		name: "author",
+		role: "owner",
+	});
+	const tagged = await publish({
+		data: {
+			organizationId,
+			target: { kind: "channel", channelId },
+			body: "@author joined [[team:Design]] for [[project:Design]].",
+			mentions: [author],
+		},
+	});
+	client.cookie = owner;
+	expect(await directory()).toEqual([
+		{ memberId: expect.any(String), name: "teammate", role: "member" },
+	]);
+	const reply = await publish({
+		data: {
+			organizationId,
+			target: { kind: "reply", parentId: tagged },
+			body: "[[project:design]] looks good.",
+		},
+	});
+	const byPerson = () =>
+		searchKnowledge({
+			data: {
+				organizationId,
+				...entityFilter({ kind: "person", key: author.memberId }),
+			},
+		});
+	client.cookie = guest;
+	const sources = (await byPerson()).sources;
+	expect(sources.map((item) => item.id)).toEqual([reply, tagged]);
+	const nodes = entitiesFor(sources);
+	const project = nodes.find((node) => node.id === "project:design");
+	const team = nodes.find((node) => node.id === "team:design");
+	const person = nodes.find((node) => node.ref.key === author.memberId);
+	expect.assert(project && team && person);
+	expect(person.sources.get(tagged)).toBe("tagged");
+	expect(person.sources.get(reply)).toBe("author");
+	expect(project.sources.size).toBe(2);
+	expect(connectionsFor([project, team])).toMatchObject([
+		{ relation: "mentioned with", posts: new Set([tagged]) },
+	]);
+	expect(connectionsFor([project, person])).toMatchObject([
+		{ posts: new Set([tagged, reply]) },
+	]);
+	client.cookie = owner;
+	await updateChannelAccess({
+		data: { organizationId, channelId, memberIds: [] },
+	});
+	client.cookie = guest;
+	expect(entitiesFor((await byPerson()).sources)).toEqual([]);
+	expect(await directory()).toEqual([author]);
+	client.cookie = "";
+	await expect(directory()).rejects.toMatchObject({ status: 401 });
+});
+
 test("knowledge follows its source across grants, soft deletes, and workspace boundaries", async () => {
 	const { searchKnowledge } = await import("#/lib/knowledge.ts");
 	const owner = await login("knowledge-owner");
 	const { organizationId } = await setup("Research");
 	const team = await getWorkspaceSummary();
 	expect.assert(team?.inviteCode);
-	const channelId = team.channels[0].id;
+	const channelId = itemAt(team.channels).id;
 	const concept = { kind: "project" as const, key: "ATLAS" };
 	const lookup = () => searchKnowledge({ data: { organizationId, concept } });
+	const decisions = () =>
+		searchKnowledge({ data: { organizationId, tagKind: "decision" } });
 	const write = (body: string) =>
 		publish({
 			data: { organizationId, target: { kind: "channel", channelId }, body },
@@ -709,7 +1158,8 @@ test("knowledge follows its source across grants, soft deletes, and workspace bo
 			inChannel: { id: channelId },
 		},
 	]);
-	const source = (await lookup()).sources[1];
+	const source = itemAt((await lookup()).sources, 1);
+	expect((await decisions()).sources.map((item) => item.id)).toEqual([reply]);
 	expect(source.mentions).toHaveLength(2);
 	expect(source.mentions).toContainEqual({
 		kind: "team",
@@ -732,6 +1182,7 @@ test("knowledge follows its source across grants, soft deletes, and workspace bo
 	});
 	client.cookie = guest;
 	expect((await lookup()).sources).toEqual([]);
+	expect((await decisions()).sources).toEqual([]);
 	await expect(write("[[topic:forbidden]]")).rejects.toMatchObject({
 		status: 404,
 	});
@@ -754,7 +1205,7 @@ test("knowledge follows its source across grants, soft deletes, and workspace bo
 	expect(await edges()).toBe(0);
 });
 
-test("live updates and huddle signals are limited to authorized channels", async () => {
+test("Town messages, live updates and video signals are limited to authorized channels", async () => {
 	const { enableRoom } = await import("./room-worker.ts");
 	const { upgrade } = await import("#/server/realtime.ts");
 	await enableRoom(mf, env);
@@ -764,6 +1215,7 @@ test("live updates and huddle signals are limited to authorized channels", async
 	const team = await getWorkspaceSummary();
 	expect.assert(team?.inviteCode);
 	const [general, other] = team.channels;
+	expect.assert(general && other);
 	const origin = "http://localhost:3000";
 	const open = (cookie: string, channel = general, site = origin) =>
 		upgrade(
@@ -789,7 +1241,7 @@ test("live updates and huddle signals are limited to authorized channels", async
 		const closed = vi.fn();
 		ws.addEventListener("close", (event) => closed(event.code));
 		ws.addEventListener("message", (event) =>
-			events.push(JSON.parse(String(event.data))),
+			events.push(roomEvent.parse(JSON.parse(String(event.data)))),
 		);
 		ws.accept();
 		const send = (payload: object) => ws.send(JSON.stringify(payload));
@@ -833,20 +1285,58 @@ test("live updates and huddle signals are limited to authorized channels", async
 		),
 	);
 	expect(outside.events.some((e) => e.type === "feed.changed")).toBe(false);
-	a.send({ type: "join", name: "spoof" });
+	const latestTown = (socket: typeof a) =>
+		socket.events.filter((event) => event.type === "town").at(-1);
+	const messages = async () =>
+		(
+			await getFeed({
+				data: { organizationId, channelId: general.id, before: null },
+			})
+		).posts.filter((post) => post.town !== undefined);
+	a.send({ type: "start", name: "spoof" });
 	await vi.waitFor(() =>
-		expect(b.events.at(-1)).toMatchObject({
-			type: "huddle",
+		expect(latestTown(b)).toMatchObject({
+			type: "town",
 			count: 1,
 			peers: [],
+			self: null,
 		}),
 	);
-	b.send({ type: "join" });
+	const postId = latestTown(b)?.postId;
+	expect.assert(postId);
+	expect(await messages()).toMatchObject([
+		{
+			id: postId,
+			authorName: "room-owner",
+			town: { status: "live", count: 1 },
+		},
+	]);
+	b.send({ type: "start" });
 	await vi.waitFor(() =>
-		expect(a.events.at(-1)).toMatchObject({ type: "huddle", count: 2 }),
+		expect(b.events).toContainEqual(
+			expect.objectContaining({
+				type: "denied",
+				reason: expect.stringContaining("already live"),
+			}),
+		),
 	);
-	const roster = a.events.at(-1);
-	expect.assert(roster?.type === "huddle");
+	expect(await messages()).toHaveLength(1);
+	b.send({ type: "join", postId: postId + 1 });
+	await vi.waitFor(() =>
+		expect(b.events).toContainEqual({
+			type: "denied",
+			reason: "This Town has ended.",
+		}),
+	);
+	b.send({ type: "join", postId });
+	await vi.waitFor(() =>
+		expect(latestTown(a)).toMatchObject({ type: "town", count: 2 }),
+	);
+	const roster = latestTown(a);
+	expect.assert(roster?.type === "town");
+	expect(await messages()).toMatchObject([
+		{ id: postId, town: { status: "live", count: 2 } },
+	]);
 	const peer = roster.peers.find((p) => p.name === "room-guest");
 	expect.assert(peer);
 	const signal = { type: "offer", sdp: "test offer" };
@@ -858,16 +1348,23 @@ test("live updates and huddle signals are limited to authorized channels", async
 			signal,
 		}),
 	);
+	b.send({ type: "video", source: "camera", enabled: true });
+	b.send({ type: "video", source: "screen", enabled: true });
 	b.send({ type: "mute", muted: true });
 	await vi.waitFor(() =>
-		expect(a.events.at(-1)).toMatchObject({
+		expect(latestTown(a)).toMatchObject({
 			peers: expect.arrayContaining([
-				expect.objectContaining({ id: peer.id, muted: true }),
+				expect.objectContaining({
+					id: peer.id,
+					muted: true,
+					camera: true,
+					screen: true,
+				}),
 			]),
 		}),
 	);
 	expect(outside.events).toEqual([
-		{ type: "huddle", count: 0, self: null, peers: [] },
+		{ type: "town", count: 0, postId: null, self: null, peers: [] },
 	]);
 	a.events.length = 0;
 	client.cookie = owner;
@@ -879,13 +1376,240 @@ test("live updates and huddle signals are limited to authorized channels", async
 	await vi.waitFor(() =>
 		expect(a.events).toContainEqual(
 			expect.objectContaining({
-				type: "huddle",
+				type: "town",
 				count: 1,
 				peers: [expect.objectContaining({ name: "room-owner" })],
 			}),
 		),
 	);
+	a.send({ type: "leave" });
+	await vi.waitFor(() => expect(latestTown(a)?.count).toBe(0));
+	expect(await messages()).toMatchObject([
+		{ id: postId, town: { status: "ended" } },
+	]);
+	a.send({ type: "join", postId });
+	await vi.waitFor(() =>
+		expect(a.events).toContainEqual({
+			type: "denied",
+			reason: "This Town has ended.",
+		}),
+	);
+	a.send({ type: "start" });
+	await vi.waitFor(() => expect(latestTown(a)?.count).toBe(1));
+	expect(latestTown(a)?.postId).not.toBe(postId);
+	expect(await messages()).toHaveLength(2);
 	a.send({ type: "feed.changed" });
 	await vi.waitFor(() => expect(a.closed).toHaveBeenCalledWith(1008));
 	outside.ws.close();
+});
+
+test("private files and mentions follow channel grants, including file-only messages", async () => {
+	const { serveAttachment } = await import("#/server/post-media.ts");
+	const { searchKnowledge } = await import("#/lib/knowledge.ts");
+	const owner = await login("owner");
+	const { organizationId } = await setup("Studio");
+	const team = await getWorkspaceSummary();
+	expect.assert(team?.inviteCode);
+	const channelId = itemAt(team.channels).id;
+	const member = await login("teammate");
+	await acceptOrganizationInvite({ data: { inviteCode: team.inviteCode } });
+	client.cookie = owner;
+	const scope = { organizationId, channelId };
+	const people = () => findPeople({ data: { ...scope, term: "team" } });
+	const person = itemAt(await people());
+	expect(person.name).toBe("teammate");
+	const form = new FormData();
+	form.set(
+		"message",
+		JSON.stringify({
+			organizationId,
+			target: { kind: "channel", channelId },
+			body: "",
+		}),
+	);
+	form.append(
+		"file",
+		new File(["<svg></svg>"], "diagram.svg", { type: "image/png" }),
+	);
+	form.append(
+		"file",
+		new File([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], "chart.png"),
+	);
+	const root = await publishWithFiles({ data: form });
+	const reply = {
+		organizationId,
+		target: { kind: "reply" as const, parentId: root },
+		body: "Review @teammate",
+		mentions: [person],
+	};
+	await expect(
+		publish({ data: { ...reply, body: "Review @teammate2" } }),
+	).rejects.toMatchObject({ status: 403 });
+	await publish({ data: reply });
+	const feed = () => getFeed({ data: { ...scope, before: null } });
+	const [message, answer] = (await feed()).posts;
+	expect.assert(message && answer);
+	expect(message.body).toBe("");
+	expect(answer.mentions).toEqual([person]);
+	expect(message.attachments.map((f) => f.preview)).toEqual([
+		null,
+		"image/png",
+	]);
+	const read = (i: number) =>
+		serveAttachment(
+			new Request(
+				`http://localhost:3000/api/attachments?workspace=${organizationId}&post=${root}&file=${itemAt(message.attachments, i).id}`,
+			),
+		);
+	expect(
+		(
+			await searchKnowledge({ data: { organizationId, filesOnly: true } })
+		).sources.map((source) => source.id),
+	).toEqual([root]);
+	client.cookie = member;
+	const svg = await read(0);
+	expect(svg.headers.get("content-disposition")).toContain("attachment;");
+	expect(await svg.text()).toBe("<svg></svg>");
+	const image = await read(1);
+	expect(image.headers.get("content-type")).toBe("image/png");
+	await image.arrayBuffer();
+	const files = () =>
+		searchKnowledge({
+			data: { organizationId, term: "diagram.svg", filesOnly: true },
+		});
+	expect((await files()).sources).toMatchObject([
+		{ id: root, body: "diagram.svg, chart.png" },
+	]);
+	client.cookie = owner;
+	await updateChannelAccess({ data: { ...scope, memberIds: [] } });
+	expect(await people()).toEqual([]);
+	await expect(publish({ data: reply })).rejects.toMatchObject({ status: 403 });
+	client.cookie = member;
+	expect((await read(0)).status).toBe(404);
+	expect((await files()).sources).toEqual([]);
+	await expect(publishWithFiles({ data: form })).rejects.toMatchObject({
+		status: 404,
+	});
+	client.cookie = owner;
+	expect((await env.ATTACHMENTS?.list())?.objects).toHaveLength(2);
+	await deletePost({ data: { organizationId, postId: root } });
+	expect((await env.ATTACHMENTS?.list())?.objects).toHaveLength(0);
+	expect((await read(1)).status).toBe(404);
+	expect((await feed()).posts[0]).toMatchObject({
+		body: null,
+		attachments: [],
+	});
+});
+
+test("server rejects empty, oversized and excessive drafts before uploading files", async () => {
+	await login("author");
+	const { organizationId } = await setup("Team");
+	const team = await getWorkspaceSummary();
+	expect.assert(team);
+	const target = {
+		kind: "channel" as const,
+		channelId: itemAt(team.channels).id,
+	};
+	const publishBody = (body: string) =>
+		publish({ data: { organizationId, target, body } });
+	await expect(publishBody(" ")).rejects.toThrow();
+	await expect(publishBody("a".repeat(20_001))).rejects.toThrow();
+	await publishBody("a".repeat(20_000));
+	const data = new FormData();
+	data.set("message", JSON.stringify({ organizationId, target, body: "" }));
+	data.append("file", new File([""], "empty.txt"));
+	await expect(publishWithFiles({ data })).rejects.toThrow(/empty/i);
+	for (let i = 0; i < 5; i++)
+		data.append("file", new File(["contents"], "note.txt"));
+	await expect(publishWithFiles({ data })).rejects.toThrow();
+	expect((await env.ATTACHMENTS?.list())?.objects).toHaveLength(0);
+});
+
+test("video previews verify their bytes and stream only authorized ranges", async () => {
+	const { serveAttachment } = await import("#/server/post-media.ts");
+	const owner = await login("producer");
+	const { organizationId } = await setup("Studio");
+	const team = await getWorkspaceSummary();
+	expect.assert(team?.inviteCode);
+	const channelId = itemAt(team.channels).id;
+	const data = new FormData();
+	data.set(
+		"message",
+		JSON.stringify({
+			organizationId,
+			target: { kind: "channel", channelId },
+			body: "",
+		}),
+	);
+	const mp4 = "\0\0\0\x10ftypisom\0\0\0\0abcdef";
+	data.append("file", new File([mp4], "clip.mp4"));
+	data.append(
+		"file",
+		new File(
+			[
+				new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x87, 0x42, 0x82, 0x84]),
+				"webm",
+			],
+			"clip.webm",
+		),
+	);
+	data.append("file", new File(["\0\0\0\x10ftypqt  \0\0\0\0"], "clip.mov"));
+	data.append("file", new File(["<html>"], "fake.mp4", { type: "video/mp4" }));
+	const id = await publishWithFiles({ data });
+	const [message] = (
+		await getFeed({ data: { organizationId, channelId, before: null } })
+	).posts;
+	expect.assert(message);
+	expect(message.attachments.map((file) => file.preview)).toEqual([
+		"video/mp4",
+		"video/webm",
+		"video/quicktime",
+		null,
+	]);
+	const read = (index: number, range?: string, download = false) =>
+		serveAttachment(
+			new Request(
+				`http://localhost:3000/api/attachments?workspace=${organizationId}&post=${id}&file=${itemAt(message.attachments, index).id}${download ? "&download=1" : ""}`,
+				{ headers: range ? { Range: range } : {} },
+			),
+		);
+	const fake = await read(3);
+	expect(fake.headers.get("Content-Type")).toBe("application/octet-stream");
+	expect(fake.headers.get("Content-Disposition")).toContain("attachment;");
+	await fake.arrayBuffer();
+	const viewer = await login("viewer");
+	await acceptOrganizationInvite({ data: { inviteCode: team.inviteCode } });
+	const middle = await read(0, "bytes=4-7");
+	expect(middle.status).toBe(206);
+	expect(middle.headers.get("Content-Range")).toBe("bytes 4-7/22");
+	expect(middle.headers.get("Content-Length")).toBe("4");
+	expect(middle.headers.get("Content-Type")).toBe("video/mp4");
+	expect(middle.headers.get("Accept-Ranges")).toBe("bytes");
+	expect(await middle.text()).toBe("ftyp");
+	expect(await (await read(0, "bytes=-3")).text()).toBe("def");
+	expect(await (await read(0, "bytes=16-")).text()).toBe("abcdef");
+	expect(await (await read(0, "bytes=20-100")).text()).toBe("ef");
+	const invalid = await read(0, "bytes=22-");
+	expect(invalid.status).toBe(416);
+	expect(invalid.headers.get("Content-Range")).toBe("bytes */22");
+	const full = await read(0, undefined, true);
+	expect(full.status).toBe(200);
+	expect(full.headers.get("Content-Disposition")).toContain("attachment;");
+	expect(await full.text()).toBe(mp4);
+	// Simulate a video uploaded before the preview field supported videos.
+	await env.WORKSPACE_DB_001.prepare(
+		"UPDATE post SET attachments=json_set(attachments, '$[0].preview', NULL) WHERE id=?",
+	)
+		.bind(id)
+		.run();
+	const old = await read(0, "bytes=16-");
+	expect(old.headers.get("Content-Type")).toBe("video/mp4");
+	expect(await old.text()).toBe("abcdef");
+	client.cookie = owner;
+	await updateChannelAccess({
+		data: { organizationId, channelId, memberIds: [] },
+	});
+	client.cookie = viewer;
+	expect((await read(0, "bytes=0-1")).status).toBe(404);
+	expect((await read(1, "bytes=9999-")).status).toBe(404);
 });

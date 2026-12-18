@@ -3,18 +3,25 @@ import { createServerFn } from "@tanstack/react-start";
 import { and, asc, eq, ne, notExists, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getWorkspaceDb } from "#/db/index.ts";
-import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
+import {
+	channelMember,
+	organizationChannel,
+	post,
+} from "#/db/schema/workspace.ts";
 import {
 	user as account,
 	organization,
 	organizationMember,
 } from "#/db/schema.ts";
+import { avatarFor } from "#/lib/avatar.ts";
 import {
 	channelId,
+	channelTarget,
 	newChannel,
 	newWorkspace,
 	workspaceId,
 } from "#/lib/model.ts";
+import { userKeys } from "#/lib/query-keys.ts";
 import {
 	assertCanManageWorkspace,
 	canManageWorkspace,
@@ -29,6 +36,8 @@ import {
 	selectWorkspace,
 } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
+import { workspacePeople } from "#/server/people.ts";
+import { removeFiles } from "#/server/post-media.ts";
 import { provisionWorkspace } from "#/server/provision-workspace.ts";
 import { notify } from "#/server/realtime.ts";
 
@@ -52,6 +61,36 @@ export const switchWorkspace = createServerFn({ method: "POST" })
 		});
 	});
 
+export const renameWorkspace = createServerFn({ method: "POST" })
+	.validator(newWorkspace.extend({ organizationId: workspaceId }))
+	.handler(async ({ data }) => {
+		const ctx = await createRequestContext();
+		const workspace = await requireWorkspace(ctx, data.organizationId);
+		assertCanManageWorkspace(workspace.memberRole);
+		await ctx.core
+			.update(organization)
+			.set({ name: data.name, updatedAt: new Date() })
+			.where(eq(organization.id, workspace.id));
+		await notify(workspace, { type: "workspace.changed" });
+	});
+
+export const updateWorkspaceLogo = createServerFn({ method: "POST" })
+	.validator(z.instanceof(FormData))
+	.handler(async ({ data }) => {
+		const { saveWorkspaceLogo } = await import("#/server/workspace-logo.ts");
+		await saveWorkspaceLogo(data);
+	});
+
+function logoFor({ id, logoId }: { id: string; logoId: string | null }): {
+	logo?: string;
+} {
+	return logoId
+		? {
+				logo: `/api/workspace-logo?workspace=${encodeURIComponent(id)}&v=${logoId}`,
+			}
+		: {};
+}
+
 export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(
 	async () => {
 		const ctx = await createRequestContext();
@@ -71,7 +110,11 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(
 				.where(visibleChannel(workspace))
 				.orderBy(asc(organizationChannel.name)),
 			ctx.core
-				.select({ id: organization.id, name: organization.name })
+				.select({
+					id: organization.id,
+					name: organization.name,
+					logoId: organization.logoId,
+				})
 				.from(organizationMember)
 				.innerJoin(
 					organization,
@@ -85,20 +128,29 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(
 				)
 				.orderBy(asc(organization.name)),
 		]);
+		const manager = canManageWorkspace(workspace.memberRole);
 		return {
-			id: workspaceId.parse(workspace.id),
+			id: workspace.id,
 			name: workspace.name,
+			...logoFor(workspace),
 			role: workspace.memberRole,
-			canManageChannels: canManageWorkspace(workspace.memberRole),
-			inviteCode: canManageWorkspace(workspace.memberRole)
-				? workspace.inviteCode
-				: null,
-			user: { id: user.id, name: user.name, email: user.email },
+			canManageWorkspace: manager,
+			inviteCode: manager ? workspace.inviteCode : null,
+			user: {
+				id: user.id,
+				name: user.name,
+				email: user.email,
+				...avatarFor(workspace.memberId, user.image),
+			},
 			channels: channels.map((channel) => ({
 				...channel,
 				id: channelId.parse(channel.id),
 			})),
-			choices,
+			choices: choices.map((item) => ({
+				id: workspaceId.parse(item.id),
+				name: item.name,
+				...logoFor(item),
+			})),
 		};
 	},
 );
@@ -107,14 +159,27 @@ export type Workspace = NonNullable<
 	Awaited<ReturnType<typeof getWorkspaceSummary>>
 >;
 export type Channel = Workspace["channels"][number];
+export type WorkspaceView = { workspace: Workspace; channel: Channel | null };
 
 export function workspaceOptions(userId: string) {
 	return queryOptions({
-		queryKey: ["workspace", userId],
+		queryKey: userKeys(userId).workspace,
 		queryFn: () => getWorkspaceSummary(),
 		staleTime: 15_000,
 	});
 }
+
+export const getWorkspacePeople = createServerFn({ method: "GET" })
+	.validator(z.object({ organizationId: workspaceId }))
+	.handler(async ({ data }) => {
+		const ctx = await createRequestContext();
+		const workspace = await requireWorkspace(ctx, data.organizationId);
+		return workspacePeople(ctx.core, workspace);
+	});
+
+export type WorkspacePerson = Awaited<
+	ReturnType<typeof getWorkspacePeople>
+>[number];
 
 export const createChannel = createServerFn({ method: "POST" })
 	.validator(newChannel)
@@ -139,8 +204,6 @@ export const createChannel = createServerFn({ method: "POST" })
 		await notify(workspace, { type: "workspace.changed" });
 		return channel;
 	});
-
-const channelTarget = z.object({ organizationId: workspaceId, channelId });
 
 export const renameChannel = createServerFn({ method: "POST" })
 	.validator(newChannel.and(channelTarget))
@@ -195,6 +258,7 @@ export const getChannelAccess = createServerFn({ method: "GET" })
 					id: organizationMember.id,
 					name: account.name,
 					email: account.email,
+					image: account.image,
 					role: organizationMember.role,
 				})
 				.from(organizationMember)
@@ -202,13 +266,14 @@ export const getChannelAccess = createServerFn({ method: "GET" })
 				.where(eq(organizationMember.organizationId, workspace.id))
 				.orderBy(asc(account.name), asc(account.email)),
 		]);
-		if (!grants.length)
+		if (!grants[0])
 			throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
 		const granted = new Set(grants.map((grant) => grant.memberId));
 		return {
 			restricted: grants[0].restricted,
-			members: members.map((member) => ({
+			members: members.map(({ image, ...member }) => ({
 				...member,
+				...avatarFor(member.id, image),
 				automatic: canManageWorkspace(member.role),
 				selected: granted.has(member.id),
 			})),
@@ -277,17 +342,32 @@ export const deleteChannel = createServerFn({ method: "POST" })
 		const { workspace, db } = await openWorkspace(data.organizationId);
 		assertCanManageWorkspace(workspace.memberRole);
 		// Channel foreign keys cascade through conversations and reactions.
-		const [deleted] = await db
-			.delete(organizationChannel)
-			.where(
-				and(
-					eq(organizationChannel.organizationId, workspace.id),
-					eq(organizationChannel.id, data.channelId),
+		const [media, [deleted]] = await db.batch([
+			db
+				.select({ files: post.attachments })
+				.from(post)
+				.where(
+					and(
+						eq(post.channelId, data.channelId),
+						sql`${post.attachments} <> '[]'`,
+					),
 				),
-			)
-			.returning({ id: organizationChannel.id });
+			db
+				.delete(organizationChannel)
+				.where(
+					and(
+						eq(organizationChannel.organizationId, workspace.id),
+						eq(organizationChannel.id, data.channelId),
+					),
+				)
+				.returning({ id: organizationChannel.id }),
+		]);
 		if (!deleted)
 			throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
+		await removeFiles(
+			workspace.id,
+			media.flatMap((item) => item.files),
+		);
 		await notify(workspace, {
 			type: "workspace.changed",
 			resetChannel: data.channelId,

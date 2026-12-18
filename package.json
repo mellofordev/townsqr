@@ -12,8 +12,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "format": "biome format",
-    "lint": "biome lint",
-    "check": "biome check",
+    "lint": "biome lint --error-on-warnings",
+    "check": "biome check --error-on-warnings",
+    "verify": "bun run check && bun run typecheck && bun run test && bun run build",
     "deploy": "tsx scripts/d1.ts deploy --remote",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts && drizzle-kit generate --config=drizzle.workspace.config.ts",
     "db:migrate": "tsx scripts/d1.ts migrate --local",
@@ -42,9 +43,11 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "shadcn": "^4.12.0",
+    "sonner": "^2.0.8",
     "tailwind-merge": "^3.0.2",
     "tailwindcss": "^4.1.18",
     "tw-animate-css": "^1.3.6",
+    "yet-another-react-lightbox": "^3.33.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {

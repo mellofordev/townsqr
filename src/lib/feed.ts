@@ -13,100 +13,38 @@ import {
 	sql,
 } from "drizzle-orm";
 import { z } from "zod";
-import {
-	organizationChannel,
-	post,
-	postConcept,
-	reaction,
-} from "#/db/schema/workspace.ts";
-import { user as account } from "#/db/schema.ts";
+import { post, postConcept, reaction } from "#/db/schema/workspace.ts";
+
+import { maxFiles } from "#/lib/attachments.ts";
 import {
 	channelId,
-	emoji,
+	channelTarget,
+	draft,
 	feedPage,
+	includesMention,
 	newPost,
 	type PostId,
 	postId,
 	reactionChange,
 	workspaceId,
 } from "#/lib/model.ts";
-import { references } from "#/lib/ontology.ts";
-import {
-	visibleChannel,
-	visiblePost,
-} from "#/server/authorization/workspace.ts";
+import { collectPosts, townStatusFor } from "#/lib/posts.ts";
+import { workspaceKeys } from "#/lib/query-keys.ts";
+import { visiblePost } from "#/server/authorization/workspace.ts";
 import { openWorkspace } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
-import { notify } from "#/server/realtime.ts";
+import { authorProfiles, channelPeople } from "#/server/people.ts";
+import { removeFiles, storeFiles } from "#/server/post-media.ts";
+import { findDestination, insertPost } from "#/server/post-write.ts";
+import { notify, townCounts } from "#/server/realtime.ts";
 
 const pageSize = 20;
-
-const row = z.object({
-	id: postId,
-	channelId,
-	parentId: postId.nullable(),
-	body: z.string().nullable(),
-	canDelete: z.boolean(),
-	authorName: z.string(),
-	createdAt: z.date(),
-	emoji: emoji.nullable(),
-	count: z.int().nonnegative(),
-	mine: z.boolean(),
-});
-
-type Row = z.infer<typeof row>;
-export type Post = Omit<Row, "emoji" | "mine" | "count"> & {
-	reactions: {
-		emoji: NonNullable<Row["emoji"]>;
-		count: number;
-		mine: boolean;
-	}[];
-};
-
-export type Conversation = Post & {
-	replies: Conversation[];
-	commentCount: number;
-};
-
-// The database assigns increasing IDs, so a parent always precedes its children.
-export function conversations(posts: Post[]) {
-	const entries = new Map<PostId, Conversation>();
-	const roots: Conversation[] = [];
-	for (const post of posts) {
-		const entry = { ...post, replies: [], commentCount: 0 };
-		entries.set(post.id, entry);
-		if (post.parentId === null) roots.push(entry);
-		else entries.get(post.parentId)?.replies.push(entry);
-	}
-	// Count replies from the leaves up, excluding deleted placeholders.
-	for (const child of Array.from(entries.values()).reverse()) {
-		if (child.parentId === null) continue;
-		const parent = entries.get(child.parentId);
-		if (parent)
-			parent.commentCount += child.commentCount + Number(child.body !== null);
-	}
-	return roots.reverse();
-}
-
-function collectPosts(rows: Row[]) {
-	const posts = new Map<PostId, Post>();
-	for (const { emoji, mine, count, ...message } of rows) {
-		let entry = posts.get(message.id);
-		if (!entry) {
-			entry = { ...message, reactions: [] };
-			posts.set(message.id, entry);
-		}
-		if (emoji) entry.reactions.push({ emoji, count, mine });
-	}
-	return Array.from(posts.values());
-}
 
 export const getFeed = createServerFn({ method: "GET" })
 	.validator(feedPage)
 	.handler(async ({ data }) => {
-		const { db, user, core, workspace } = await openWorkspace(
-			data.organizationId,
-		);
+		const scope = await openWorkspace(data.organizationId);
+		const { db, user, workspace } = scope;
 		const allowed = visiblePost(workspace);
 		const roots = await db
 			.select({ id: post.id })
@@ -130,7 +68,12 @@ export const getFeed = createServerFn({ method: "GET" })
 				id: post.id,
 				channelId: post.channelId,
 				parentId: post.parentId,
-				body: sql<string | null>`nullif(${post.body}, '')`,
+				body: sql<
+					string | null
+				>`case when ${post.authorId} <> '' then ${post.body} end`,
+				attachments: post.attachments,
+				mentions: post.mentions,
+				town: post.town,
 				authorId: post.authorId,
 				canDelete: sql`${post.authorId} = ${user.id}`.mapWith(Boolean),
 				authorName: post.authorName,
@@ -146,77 +89,101 @@ export const getFeed = createServerFn({ method: "GET" })
 			.where(and(allowed, or(inArray(post.id, ids), inArray(post.rootId, ids))))
 			.groupBy(post.id, reaction.emoji)
 			.orderBy(asc(post.id), asc(reaction.emoji));
-		// Resolve current display names in one lookup, keeping account IDs private.
-		const idsToResolve = [...new Set(rows.map((r) => r.authorId))].filter(
-			(id) => id && id !== user.id,
-		);
-		const authors = idsToResolve.length
-			? await core
-					.select({ id: account.id, name: account.name })
-					.from(account)
-					.where(
-						sql`${account.id} in (select value from json_each(${JSON.stringify(idsToResolve)}))`,
-					)
-			: [];
-		const names = new Map(authors.map(({ id, name }) => [id, name]));
-		names.set(user.id, user.name);
-		const messages = rows.map(({ authorId, ...message }) => ({
-			...message,
-			authorName: names.get(authorId) ?? message.authorName,
-		}));
+		const [profiles, counts] = await Promise.all([
+			authorProfiles(scope, rows),
+			rows.some((row) => row.town) ? townCounts(workspace.id) : null,
+		]);
+		const messages = rows.map(({ authorId, town, ...message }) => {
+			const profile = profiles.get(authorId);
+			return {
+				...message,
+				town: town ? townStatusFor(counts, message.id) : undefined,
+				authorName: profile?.name ?? message.authorName,
+				authorImage: profile?.image,
+			};
+		});
 		return {
-			posts: collectPosts(row.array().parse(messages)),
+			posts: collectPosts(messages),
 			before: before ?? null,
 		};
 	});
 
+export const findPeople = createServerFn({ method: "GET" })
+	.validator(channelTarget.extend({ term: z.string().max(128) }))
+	.handler(async ({ data }) =>
+		channelPeople(await openWorkspace(data.organizationId), data.channelId, {
+			term: data.term,
+		}),
+	);
+
 export const publish = createServerFn({ method: "POST" })
 	.validator(newPost)
-	.handler(async ({ data }) => {
-		const { db, user, workspace } = await openWorkspace(data.organizationId);
-		const { target, body } = data;
-		const concepts = references(body);
-		// Check permissions and inherit the parent's channel in the write itself.
-		const author = sql`${user.id}, ${user.name}, ${body}, ${post.createdAt.default}`;
-		const write = db
-			.insert(post)
-			.select(
-				target.kind === "channel"
-					? sql`
-			select null, id, null, null, ${author} from ${organizationChannel}
-			where id = ${target.channelId} and ${visibleChannel(workspace) ?? sql`1`}
-		`
-					: sql`
-			select null, channel_id, id, coalesce(root_id, id), ${author}
-			from ${post} where id = ${target.parentId} and body <> '' and ${visiblePost(workspace)}
-		`,
-			)
-			.returning({ id: post.id, channelId: post.channelId });
-		// Capture the source id once, before inserting any edges. A denied
-		// insert changes zero rows and must not link to a previous post.
-		const [created] = concepts.length
-			? (
-					await db.batch([
-						write,
-						db.insert(postConcept).select(sql`
-				with source as materialized (select last_insert_rowid() as id where changes() = 1)
-				select source.id, value ->> 'kind', value ->> 'key', value ->> 'label'
-				from source, json_each(${JSON.stringify(concepts)})
-			`),
-					])
-				)[0]
-			: await write;
+	.handler(({ data }) => savePost(data, []));
+
+export const publishWithFiles = createServerFn({ method: "POST" })
+	.validator(z.instanceof(FormData))
+	.handler(({ data }) => {
+		const message = draft.parse(JSON.parse(String(data.get("message"))));
+		const files = z
+			.array(z.instanceof(File))
+			.min(1)
+			.max(maxFiles)
+			.parse(data.getAll("file"));
+		return savePost(message, files);
+	});
+
+async function savePost(data: z.infer<typeof draft>, files: File[]) {
+	const scope = await openWorkspace(data.organizationId);
+	const { workspace } = scope;
+	const { target, body } = data;
+	const requested = data.mentions ?? [];
+	let mentions: typeof requested = [];
+	if (files.length || requested.length) {
+		const destination = await findDestination(scope, target);
+		if (!destination)
+			throw appError("CHANNEL_NOT_FOUND", 404, "Destination unavailable.");
+		if (requested.length) {
+			const people = await channelPeople(
+				scope,
+				channelId.parse(destination.id),
+				{
+					mentions: requested,
+				},
+			);
+			mentions = people.filter((person) => includesMention(body, person));
+			if (mentions.length !== requested.length)
+				throw appError(
+					"WORKSPACE_FORBIDDEN",
+					403,
+					"A tagged person is unavailable.",
+				);
+		}
+	}
+	const attachments = files.length ? await storeFiles(workspace.id, files) : [];
+	let created: Awaited<ReturnType<typeof insertPost>>;
+	try {
+		created = await insertPost(scope, {
+			kind: "message",
+			target,
+			body,
+			attachments,
+			mentions,
+		});
 		if (!created) {
 			if (target.kind === "channel")
 				throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
 			throw appError("POST_NOT_FOUND", 404, "Post not found.");
 		}
-		await notify(workspace, {
-			type: "feed.changed",
-			channelId: created.channelId,
-		});
-		return postId.parse(created.id);
+	} catch (error) {
+		await removeFiles(workspace.id, attachments);
+		throw error;
+	}
+	await notify(workspace, {
+		type: "feed.changed",
+		channelId: channelId.parse(created.channelId),
 	});
+	return postId.parse(created.id);
+}
 
 export const deletePost = createServerFn({ method: "POST" })
 	.validator(z.object({ organizationId: workspaceId, postId }))
@@ -227,10 +194,11 @@ export const deletePost = createServerFn({ method: "POST" })
 			eq(post.authorId, user.id),
 			visiblePost(workspace),
 		);
-		// Empty bodies are reserved for deleted parents (newPost rejects them).
+		// A cleared author marks deletion. File-only posts have an empty body.
 		// Keep only the links needed by surviving replies. Deleting a parent
 		// directly would cascade to other people's comments.
-		const [, , [removed]] = await db.batch([
+		const [[original], , , [removed]] = await db.batch([
+			db.select({ attachments: post.attachments }).from(post).where(owned),
 			db
 				.delete(postConcept)
 				.where(
@@ -249,30 +217,38 @@ export const deletePost = createServerFn({ method: "POST" })
 				),
 			db
 				.update(post)
-				.set({ body: "", authorId: "", authorName: "" })
+				.set({
+					body: "",
+					authorId: "",
+					authorName: "",
+					attachments: [],
+					mentions: [],
+				})
 				.where(owned)
 				.returning({ channelId: post.channelId }),
 			// Prune the leaf and walk up through deleted, now childless parents.
 			db.delete(post).where(sql`id in (
 				with recursive empty_branch(id, parent_id) as (
 					select id, parent_id from post
-					where id = ${data.postId} and body = ''
+					where id = ${data.postId} and author_id = ''
 						and ${visiblePost(workspace)}
 						and not exists (select 1 from post where parent_id = ${data.postId})
 					union all
 					select p.id, p.parent_id from post p
 					join empty_branch child on child.parent_id = p.id
-					where p.body = '' and not exists (
+					where p.author_id = '' and not exists (
 						select 1 from post where parent_id = p.id and id <> child.id
 					)
 				)
 				select id from empty_branch
 			)`),
 		]);
-		if (!removed) throw appError("POST_NOT_FOUND", 404, "Post unavailable.");
+		if (!original || !removed)
+			throw appError("POST_NOT_FOUND", 404, "Post unavailable.");
+		await removeFiles(workspace.id, original.attachments);
 		await notify(workspace, {
 			type: "feed.changed",
-			channelId: removed.channelId,
+			channelId: channelId.parse(removed.channelId),
 		});
 	});
 
@@ -282,12 +258,12 @@ export const setReaction = createServerFn({ method: "POST" })
 		const { db, user, workspace } = await openWorkspace(data.organizationId);
 		const { postId, emoji, active } = data;
 		const accessible = sql`select id from ${post}
-			where id = ${postId} and body <> '' and ${visiblePost(workspace)}`;
+			where id = ${postId} and author_id <> '' and ${visiblePost(workspace)}`;
 		const change = active
 			? sql`
 			insert into ${reaction} (post_id, user_id, emoji)
 			select id, ${user.id}, ${emoji} from ${post}
-			where id = ${postId} and body <> '' and ${visiblePost(workspace)}
+			where id = ${postId} and author_id <> '' and ${visiblePost(workspace)}
 			on conflict do update set emoji = excluded.emoji
 		`
 			: sql`
@@ -300,7 +276,7 @@ export const setReaction = createServerFn({ method: "POST" })
 		if (changed)
 			await notify(workspace, {
 				type: "feed.changed",
-				channelId: changed.channel_id,
+				channelId: channelId.parse(changed.channel_id),
 			});
 		else if (active) throw appError("POST_NOT_FOUND", 404, "Post not found.");
 	});
@@ -311,7 +287,11 @@ export function feedOptions(
 ) {
 	const { organizationId, channelId, userId, postId } = scope;
 	return infiniteQueryOptions({
-		queryKey: ["feed", userId, organizationId, channelId, postId],
+		queryKey: [
+			...workspaceKeys(userId, organizationId).feed,
+			channelId,
+			postId,
+		],
 		initialPageParam: firstPage,
 		queryFn: ({ pageParam }) =>
 			getFeed({

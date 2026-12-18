@@ -15,7 +15,9 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import { deletePost, type Post } from "#/lib/feed.ts";
+import { deletePost } from "#/lib/feed.ts";
+import type { Post } from "#/lib/posts.ts";
+import { invalidatePosts } from "#/lib/query-keys.ts";
 import { cn } from "#/lib/utils.ts";
 import {
 	type Channel,
@@ -52,9 +54,7 @@ export function DeleteAction({
 		onSuccess: async () => {
 			setConfirming(false);
 			await Promise.all([
-				client.invalidateQueries({
-					queryKey: ["feed", workspace.user.id, workspace.id],
-				}),
+				invalidatePosts(client, workspace.user.id, workspace.id),
 				target.kind === "channel" &&
 					client.invalidateQueries({
 						queryKey: workspaceOptions(workspace.user.id).queryKey,

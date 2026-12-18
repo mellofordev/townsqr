@@ -19,9 +19,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { AccountSettings } from "#/components/account-settings.tsx";
 import { ProfileMenu } from "#/components/profile-menu.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
+import { updateAvatar } from "#/lib/account.ts";
 import { authClient } from "#/lib/auth-client.ts";
+import { workspaceId } from "#/lib/model.ts";
 
-vi.mock("#/lib/workspace.ts", () => ({}));
+vi.mock("#/lib/workspace.ts", () => ({ switchWorkspace: vi.fn() }));
+vi.mock("#/lib/account.ts", () => ({ updateAvatar: vi.fn() }));
 vi.mock("#/lib/auth-client.ts", () => ({
 	authClient: {
 		updateUser: vi.fn(async () => ({ error: { message: "Offline" } })),
@@ -34,7 +37,18 @@ vi.mock("#/lib/auth-client.ts", () => ({
 const user = { id: "member", name: "Jo Lee", email: "jo@example.com" };
 function renderProfile(role: string, hasPassword = true) {
 	vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-	const workspace = { user, name: "Studio", role };
+	const workspace = {
+		user,
+		name: "Studio",
+		role,
+		id: workspaceId.parse("studio"),
+		choices: [
+			{ id: workspaceId.parse("studio"), name: "Studio" },
+			{ id: workspaceId.parse("alt"), name: "Other" },
+		],
+		canManageWorkspace: role !== "member",
+		inviteCode: role === "member" ? null : "BETA123",
+	};
 	const root = createRootRoute();
 	const index = createRoute({
 		getParentRoute: () => root,
@@ -44,8 +58,12 @@ function renderProfile(role: string, hasPassword = true) {
 	const account = createRoute({
 		getParentRoute: () => root,
 		path: "/settings/account",
+		validateSearch: (s: Record<string, unknown>) => ({
+			tab: s.tab === "security" ? ("security" as const) : undefined,
+		}),
 		component: () => (
 			<AccountSettings
+				tab={account.useSearch().tab}
 				workspace={workspace}
 				account={{
 					createdAt: new Date(),
@@ -77,12 +95,18 @@ afterEach(() => {
 
 test("profile details and sign out stay inside the menu, with a retry after a failed sign out", async () => {
 	renderProfile("member");
-	const trigger = await screen.findByRole("button", { name: "Profile menu" });
+	const trigger = await screen.findByRole("button", {
+		name: "Studio workspace and account",
+	});
 	expect(screen.queryByText(user.email)).toBeNull();
 	expect(screen.queryByText("Sign out")).toBeNull();
 	fireEvent.click(trigger);
 	expect(await screen.findByText(user.email)).toBeTruthy();
 	expect(within(screen.getByRole("menu")).getByText(user.name)).toBeTruthy();
+	expect(screen.queryByRole("menuitem", { name: "Invite people" })).toBeNull();
+	expect(
+		screen.queryByRole("menuitem", { name: "Workspace settings" }),
+	).toBeNull();
 	expect(authClient.signOut).not.toHaveBeenCalled();
 
 	const logout = screen.getByRole("menuitem", { name: "Sign out" });
@@ -97,9 +121,18 @@ test("profile details and sign out stay inside the menu, with a retry after a fa
 
 test("profile settings show the workspace role and preserve a failed display name edit", async () => {
 	renderProfile("admin");
-	fireEvent.click(await screen.findByRole("button", { name: "Profile menu" }));
-	expect(await screen.findByText("Studio")).toBeTruthy();
-	expect(screen.getByText("admin")).toBeTruthy();
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Studio workspace and account" }),
+	);
+	const menu = within(await screen.findByRole("menu"));
+	expect(menu.queryByText("Studio")).toBeNull();
+	expect(menu.queryByText("admin")).toBeNull();
+	expect(
+		menu
+			.getByRole("menuitem", { name: "Workspace settings" })
+			.getAttribute("href"),
+	).toBe("/settings/workspace");
+	expect(menu.getByRole("menuitem", { name: "Invite people" })).toBeTruthy();
 	const theme = screen.getByRole("menuitemcheckbox", { name: "Dark mode" });
 	fireEvent.click(theme);
 	expect(document.documentElement.classList.contains("dark")).toBe(true);
@@ -111,6 +144,8 @@ test("profile settings show the workspace role and preserve a failed display nam
 	const name = await screen.findByLabelText("Display name");
 	expect(screen.queryByRole("dialog")).toBeNull();
 	expect(screen.getByText(user.email)).toBeTruthy();
+	expect(screen.getByText("Studio")).toBeTruthy();
+	expect(screen.getByText("admin")).toBeTruthy();
 	const save = screen.getByRole("button", { name: "Save changes" });
 	expect(save.hasAttribute("disabled")).toBe(true);
 	fireEvent.change(name, { target: { value: "  " } });
@@ -127,9 +162,11 @@ test("profile settings show the workspace role and preserve a failed display nam
 
 test("account actions respect the sign-in method and can end other sessions", async () => {
 	renderProfile("owner", false);
-	fireEvent.click(await screen.findByRole("button", { name: "Profile menu" }));
 	fireEvent.click(
-		await screen.findByRole("menuitem", { name: "Account settings" }),
+		await screen.findByRole("button", { name: "Studio workspace and account" }),
+	);
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Sign-in and security" }),
 	);
 	expect(await screen.findByText("Google")).toBeTruthy();
 	expect(screen.queryByRole("button", { name: "Change password" })).toBeNull();
@@ -143,9 +180,11 @@ test("account actions respect the sign-in method and can end other sessions", as
 
 test("password changes check confirmation and clear the form on success", async () => {
 	renderProfile("member");
-	fireEvent.click(await screen.findByRole("button", { name: "Profile menu" }));
 	fireEvent.click(
-		await screen.findByRole("menuitem", { name: "Account settings" }),
+		await screen.findByRole("button", { name: "Studio workspace and account" }),
+	);
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Sign-in and security" }),
 	);
 	fireEvent.click(
 		await screen.findByRole("button", { name: "Change password" }),
@@ -167,4 +206,53 @@ test("password changes check confirmation and clear the form on success", async 
 		currentPassword: "previous",
 		newPassword: "different",
 	});
+});
+
+test("workspace menu offers switching and joining", async () => {
+	renderProfile("member");
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Studio workspace and account" }),
+	);
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Switch workspace" }),
+	);
+	const submenu = within(
+		await screen.findByRole("menu", { name: "Workspaces" }),
+	);
+	expect(submenu.getByRole("menuitem", { name: "Other" })).toBeTruthy();
+	expect(
+		submenu
+			.getByRole("menuitem", { name: "Join workspace" })
+			.getAttribute("href"),
+	).toBe("/join");
+});
+
+test("profile has a photo picker, rejects non-images and links to security", async () => {
+	renderProfile("member");
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Studio workspace and account" }),
+	);
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Account settings" }),
+	);
+	expect(
+		await screen.findByRole("button", { name: "Upload photo" }),
+	).toBeTruthy();
+	expect(
+		screen.queryByText(
+			/Joined TownSqr|shared across all|Applies to this browser/,
+		),
+	).toBeNull();
+	fireEvent.change(screen.getByLabelText("Profile picture"), {
+		target: {
+			files: [new File(["content"], "doc.txt", { type: "text/plain" })],
+		},
+	});
+	expect((await screen.findByRole("alert")).textContent).toContain("PNG");
+	expect(updateAvatar).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole("link", { name: "Sign-in and security" }));
+	expect(
+		await screen.findByRole("button", { name: "Change password" }),
+	).toBeTruthy();
+	expect(screen.queryByLabelText("Display name")).toBeNull();
 });

@@ -1,0 +1,1 @@
+ALTER TABLE `post` ADD `town` integer DEFAULT false NOT NULL;

@@ -9,6 +9,8 @@ import {
 	text,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import type { Attachment } from "../../lib/attachments.ts";
+import type { Mention } from "../../lib/model.ts";
 import { kinds } from "../../lib/ontology.ts";
 import { timestampNow } from "./timestamps.ts";
 
@@ -109,6 +111,24 @@ export const organizationInviteChannel = sqliteTable(
 	],
 );
 
+// A conversation is the ordered pair of workspace membership IDs. Messages
+// have no channel, post, or concept links, including when both IDs are equal.
+export const directMessage = sqliteTable(
+	"direct_message",
+	{
+		id: integer("id").primaryKey({ autoIncrement: true }),
+		conversation: text("conversation").notNull(),
+		senderId: text("sender_id").notNull(),
+		clientId: text("client_id").notNull(),
+		body: text("body").notNull(),
+		createdAt: timestampNow("created_at"),
+	},
+	(table) => [
+		index("direct_message_history_idx").on(table.conversation, table.id),
+		uniqueIndex("direct_message_retry_idx").on(table.senderId, table.clientId),
+	],
+);
+
 // Each reply is a post. The root lets us page conversations without splitting
 // their replies or making a separate query for each level.
 export const post = sqliteTable(
@@ -128,6 +148,15 @@ export const post = sqliteTable(
 		authorName: text("author_name").notNull(),
 		body: text("body").notNull(),
 		createdAt: timestampNow("created_at"),
+		attachments: text("attachments", { mode: "json" })
+			.$type<Attachment[]>()
+			.notNull()
+			.default([]),
+		mentions: text("mentions", { mode: "json" })
+			.$type<Mention[]>()
+			.notNull()
+			.default([]),
+		town: integer("town", { mode: "boolean" }).notNull().default(false),
 	},
 	(table) => [
 		check(

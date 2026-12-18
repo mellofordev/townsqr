@@ -16,8 +16,8 @@ export function conceptKey(value: string) {
 
 export function* conceptSpans(body: string) {
 	for (const match of body.matchAll(/\[\[([a-z]+):([^[\]\r\n]{1,80})\]\]/gi)) {
-		const kind = conceptKind.safeParse(match[1].toLowerCase());
-		const label = match[2].trim().replace(/\s+/gu, " ");
+		const kind = conceptKind.safeParse(match[1]?.toLowerCase());
+		const label = (match[2] ?? "").trim().replace(/\s+/gu, " ");
 		const key = conceptKey(label);
 		if (!kind.success || !key || key.length > 120) continue;
 		yield {

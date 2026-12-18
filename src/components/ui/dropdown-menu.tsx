@@ -56,6 +56,18 @@ function DropdownMenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
 	);
 }
 
+function DropdownMenuSubTrigger({
+	className,
+	...props
+}: MenuPrimitive.SubmenuTrigger.Props) {
+	return (
+		<MenuPrimitive.SubmenuTrigger
+			className={cn(itemStyles, "data-popup-open:bg-accent", className)}
+			{...props}
+		/>
+	);
+}
+
 function DropdownMenuCheckboxItem({
 	className,
 	...props
@@ -70,6 +82,7 @@ function DropdownMenuCheckboxItem({
 }
 
 export {
+	DropdownMenuSubTrigger,
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuCheckboxItem,

@@ -9,27 +9,44 @@ import type {
 import { eq } from "drizzle-orm";
 import { getWorkspaceDb } from "#/db/index.ts";
 import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
+import { type ChannelId, postId as postIdSchema } from "#/lib/model.ts";
 import {
+	type Command,
+	callLimit,
 	command,
-	huddleLimit,
-	type Participant,
+	decodeFrame,
 	type RoomEvent,
+	signalLimit,
+	type TownSnapshot,
 } from "#/lib/realtime.ts";
-import { canJoin } from "#/server/authorization/huddle.ts";
+import { townAccess } from "#/server/authorization/call.ts";
 import type { AppEnv } from "#/server/env.ts";
-import type { Change, Viewer } from "#/server/realtime.ts";
+import { insertPost } from "#/server/post-write.ts";
+import {
+	type Change,
+	type Connection,
+	connection,
+	notification,
+	type Viewer,
+	viewer as viewerSchema,
+} from "#/server/room-protocol.ts";
+
+import { townIceServers } from "#/server/turn.ts";
 
 declare const WebSocketPair: typeof Pair;
 declare const WebSocketRequestResponsePair: typeof AutoResponse;
 declare const Response: typeof WorkerResponse;
 
-type Connection = Viewer & {
-	peer?: Participant;
-	joining?: string;
-};
+function read(ws: Socket) {
+	return connection.parse(ws.deserializeAttachment());
+}
 
-function read(ws: Socket): Connection {
-	return ws.deserializeAttachment();
+function save(ws: Socket, state: Connection) {
+	ws.serializeAttachment(state);
+}
+
+function isParticipant(state: Connection) {
+	return "peer" in state;
 }
 
 function send(ws: Socket, event: RoomEvent) {
@@ -39,6 +56,9 @@ function send(ws: Socket, event: RoomEvent) {
 // One per workspace. Attachments, including the current call membership, survive
 // hibernation. Chat history and permissions always come from D1.
 export class WorkspaceRoom {
+	// A D1 write can yield to a competing start in this object.
+	private readonly starting = new Set<ChannelId>();
+
 	constructor(
 		private ctx: DurableObjectState,
 		private env: AppEnv,
@@ -50,12 +70,22 @@ export class WorkspaceRoom {
 
 	async fetch(request: WorkerRequest) {
 		const path = new URL(request.url).pathname;
+		// Private Worker binding. The feed only uses counts for posts it has
+		// already read through the viewer's D1 visibility filter.
+		if (path === "/towns" && request.method === "GET") {
+			const counts: TownSnapshot = {};
+			for (const ws of this.ctx.getWebSockets()) {
+				const state = read(ws);
+				if (!isParticipant(state) || ws.readyState !== 1) continue;
+				const id = state.town.postId;
+				counts[id] = (counts[id] ?? 0) + 1;
+			}
+			return Response.json(counts);
+		}
 		if (path === "/change" && request.method === "POST") {
-			const { change, databaseBinding } = await request.json<{
-				change: Change;
-				databaseBinding: string;
-			}>();
-			await this.broadcast(change, databaseBinding);
+			const parsed = decodeFrame(notification, await request.text());
+			if (!parsed) return new Response(null, { status: 400 });
+			await this.broadcast(parsed.change, parsed.databaseBinding);
 			return new Response(null, { status: 204 });
 		}
 		const header = request.headers.get("X-Viewer");
@@ -65,20 +95,42 @@ export class WorkspaceRoom {
 			request.headers.get("Upgrade") !== "websocket"
 		)
 			return new Response(null, { status: 400 });
-		const viewer: Viewer = JSON.parse(decodeURIComponent(header));
-		if (viewer.channelId && !(await canJoin(this.env, viewer)))
+		let decoded: string;
+		try {
+			decoded = decodeURIComponent(header);
+		} catch {
+			return new Response(null, { status: 400 });
+		}
+		const viewer = decodeFrame(viewerSchema, decoded);
+		if (!viewer) return new Response(null, { status: 400 });
+		if (viewer.channelId && !(await townAccess(this.env, viewer)))
 			return new Response(null, { status: 404 });
 
 		const { 0: client, 1: ws } = new WebSocketPair();
 		this.ctx.acceptWebSocket(ws, viewer.channelId ? [viewer.channelId] : []);
-		ws.serializeAttachment(viewer);
+		save(ws, viewer);
 		if (viewer.channelId) this.roster(viewer.channelId, ws);
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
 	private async broadcast(change: Change, databaseBinding: string) {
 		const sockets = this.ctx.getWebSockets();
-		if (!sockets.length) return;
+		if (!sockets[0]) return;
+		if (change.type === "dm.changed") {
+			// Only workspace observers for the two members need to refresh.
+			// No conversation identifier or message content leaves the room.
+			for (const ws of sockets) {
+				const viewer = read(ws);
+				if (viewer.channelId) continue;
+				if (viewer.expiresAt <= Date.now()) this.disconnect(ws, 4003);
+				else if (
+					viewer.memberId === change.senderId ||
+					viewer.memberId === change.recipientId
+				)
+					send(ws, { type: "dm.changed" });
+			}
+			return;
+		}
 		const id =
 			change.type === "feed.changed" ? change.channelId : change.resetChannel;
 		let allowed: Set<string> | undefined;
@@ -124,21 +176,42 @@ export class WorkspaceRoom {
 		}
 	}
 
-	private watchers(id: string) {
+	private watchers(id: ChannelId) {
 		return this.ctx.getWebSockets(id).filter((ws) => ws.readyState === 1);
 	}
 
-	private roster(id: string, only?: Socket) {
-		const sockets = this.watchers(id);
-		const peers = sockets.flatMap((ws) => read(ws).peer ?? []);
-		for (const ws of only ? [only] : sockets) {
-			const self = read(ws).peer?.id ?? null;
-			send(ws, {
-				type: "huddle",
-				self,
-				count: peers.length,
-				peers: self ? peers : [],
-			});
+	private roster(id: ChannelId, only?: Socket) {
+		const sockets = this.watchers(id).map((ws) => ({ ws, state: read(ws) }));
+		const active = sockets.map(({ state }) => state).filter(isParticipant);
+		const peers = active.map(({ peer }) => peer);
+		const postId = active[0]?.town.postId;
+		for (const { ws, state } of sockets) {
+			if (only && ws !== only) continue;
+			if (!postId) {
+				send(ws, {
+					type: "town",
+					postId: null,
+					count: 0,
+					self: null,
+					peers: [],
+				});
+			} else if (isParticipant(state)) {
+				send(ws, {
+					type: "town",
+					postId,
+					count: peers.length,
+					self: state.peer.id,
+					peers,
+				});
+			} else {
+				send(ws, {
+					type: "town",
+					postId,
+					count: peers.length,
+					self: null,
+					peers: [],
+				});
+			}
 		}
 	}
 
@@ -147,58 +220,31 @@ export class WorkspaceRoom {
 		const channel = viewer.channelId;
 		if (!channel || viewer.expiresAt <= Date.now())
 			return this.disconnect(ws, 4003);
-		if (typeof message !== "string" || message.length > 20_000)
+		if (typeof message !== "string" || message.length > signalLimit + 4096)
 			return this.disconnect(ws, 1009);
-		let input: unknown;
-		try {
-			input = JSON.parse(message);
-		} catch {
-			return this.disconnect(ws, 1008);
-		}
-		const result = command.safeParse(input);
-		if (!result.success) return this.disconnect(ws, 1008);
-		const data = result.data;
+		const data = decodeFrame(command, message);
+		if (!data) return this.disconnect(ws, 1008);
 		if (data.type === "leave") {
 			this.leave(ws);
 			return;
 		}
-		if (data.type === "join") {
-			if (viewer.peer || viewer.joining) return;
-			const id = crypto.randomUUID();
-			ws.serializeAttachment({ ...viewer, joining: id });
-			const authorized = await canJoin(this.env, viewer).catch(() => false);
-			if (ws.readyState !== 1 || read(ws).joining !== id) return;
-			ws.serializeAttachment(viewer);
-			if (!authorized) return this.disconnect(ws, 4003);
-			const active = this.watchers(channel)
-				.map(read)
-				.filter((v) => v.peer);
-			if (active.some((v) => v.memberId === viewer.memberId))
-				return send(ws, {
-					type: "denied",
-					reason: "You’re in this huddle in another tab.",
-				});
-			if (active.length >= huddleLimit)
-				return send(ws, { type: "denied", reason: "This huddle is full." });
-			ws.serializeAttachment({
-				...viewer,
-				peer: { id, name: viewer.name, muted: false },
-			});
-			this.roster(channel);
-			if ((await this.ctx.storage.getAlarm()) === null)
-				await this.ctx.storage.setAlarm(Date.now() + 60_000);
-			return;
+		if (data.type === "join" || data.type === "start") {
+			if (isParticipant(viewer) || "joining" in viewer) return;
+			return this.join(ws, { ...viewer, channelId: channel }, data);
 		}
-		if (!viewer.peer) return;
-		if (data.type === "mute") {
-			if (viewer.peer.muted === data.muted) return;
-			viewer.peer.muted = data.muted;
-			ws.serializeAttachment(viewer);
+		if (!isParticipant(viewer)) return;
+		if (data.type === "mute" || data.type === "video") {
+			const key = data.type === "mute" ? "muted" : data.source;
+			const value = data.type === "mute" ? data.muted : data.enabled;
+			if (viewer.peer[key] === value) return;
+			viewer.peer[key] = value;
+			save(ws, viewer);
 			this.roster(channel);
 		} else {
-			const recipient = this.watchers(channel).find(
-				(other) => read(other).peer?.id === data.to,
-			);
+			const recipient = this.watchers(channel).find((other) => {
+				const state = read(other);
+				return isParticipant(state) && state.peer.id === data.to;
+			});
 			if (recipient && recipient !== ws)
 				send(recipient, {
 					type: "signal",
@@ -208,20 +254,111 @@ export class WorkspaceRoom {
 		}
 	}
 
+	private async join(
+		ws: Socket,
+		viewer: Viewer & { channelId: ChannelId },
+		data: Extract<Command, { type: "start" | "join" }>,
+	) {
+		const channel = viewer.channelId;
+		const id = crypto.randomUUID();
+		save(ws, { ...viewer, joining: id });
+		const stillJoining = () => {
+			if (ws.readyState !== 1) return false;
+			const state = read(ws);
+			return "joining" in state && state.joining === id;
+		};
+		const access = await townAccess(this.env, viewer).catch(() => null);
+		if (!stillJoining()) return;
+		if (!access) return this.disconnect(ws, 4003);
+		const deny = (reason: string) => {
+			save(ws, viewer);
+			send(ws, { type: "denied", reason });
+		};
+		const servers = await townIceServers(this.env);
+		if (!stillJoining()) return;
+		const active = this.watchers(channel).map(read).filter(isParticipant);
+		if (active.some((v) => v.memberId === viewer.memberId))
+			return deny("You’re in this Town in another tab.");
+		if (active.length >= callLimit) return deny("This Town is full.");
+		let postId = active[0]?.town.postId;
+		const { db, membership } = access;
+		if (data.type === "join") {
+			if (!postId || postId !== data.postId)
+				return deny("This Town has ended.");
+		} else {
+			if (postId || this.starting.has(channel))
+				return deny("A Town is already live. Join from its message.");
+			this.starting.add(channel);
+			try {
+				// Only a successful, authorized start can create a Town message.
+				const created = await insertPost(
+					{
+						db,
+						workspace: membership,
+						user: { id: membership.userId, name: viewer.name },
+					},
+					{ kind: "town", channelId: channel },
+				);
+				if (!created) return this.disconnect(ws, 4003);
+				postId = postIdSchema.parse(created.id);
+			} catch {
+				return deny("Couldn’t post this Town. Try again.");
+			} finally {
+				this.starting.delete(channel);
+			}
+			if (!stillJoining()) {
+				this.changed(channel, membership.databaseBinding);
+				return;
+			}
+		}
+		save(ws, {
+			...viewer,
+			town: { postId, databaseBinding: membership.databaseBinding },
+			peer: {
+				id,
+				name: viewer.name,
+				image: viewer.image,
+				muted: false,
+				camera: false,
+				screen: false,
+			},
+		});
+		if (servers) send(ws, { type: "iceServers", servers });
+		this.roster(channel);
+		this.changed(channel, membership.databaseBinding);
+		if ((await this.ctx.storage.getAlarm()) === null)
+			await this.ctx.storage.setAlarm(Date.now() + 60_000);
+	}
+
 	async alarm() {
-		const active = this.ctx.getWebSockets().filter((ws) => read(ws).peer);
+		const active = this.ctx
+			.getWebSockets()
+			.filter((ws) => isParticipant(read(ws)));
 		if (!active.length) return;
 		await this.ctx.storage.setAlarm(Date.now() + 60_000);
 		for (const ws of active) {
-			if (!(await canJoin(this.env, read(ws)).catch(() => false)))
+			if (!(await townAccess(this.env, read(ws)).catch(() => null)))
 				this.disconnect(ws, 4003);
 		}
 	}
 
+	private changed(channelId: ChannelId, databaseBinding: string) {
+		this.ctx.waitUntil(
+			this.broadcast({ type: "feed.changed", channelId }, databaseBinding),
+		);
+	}
+
 	private leave(ws: Socket) {
-		const { peer, joining, ...viewer } = read(ws);
-		ws.serializeAttachment(viewer);
-		if (peer && viewer.channelId) this.roster(viewer.channelId);
+		const state = read(ws);
+		if (isParticipant(state)) {
+			const { peer, town, ...viewer } = state;
+			save(ws, viewer);
+			this.roster(viewer.channelId);
+			this.changed(viewer.channelId, town.databaseBinding);
+		} else if ("joining" in state) {
+			const { joining, ...viewer } = state;
+			save(ws, viewer);
+		}
 	}
 
 	private disconnect(ws: Socket, code: number) {

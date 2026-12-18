@@ -4,13 +4,14 @@ import {
 	organizationChannel,
 	post,
 } from "#/db/schema/workspace.ts";
+import type { WorkspaceContext } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
 
 export function canManageWorkspace(role: string) {
 	return role === "owner" || role === "admin";
 }
 
-type Membership = { memberId: string; memberRole: string };
+export type Membership = Pick<WorkspaceContext, "memberId" | "memberRole">;
 
 export function visibleChannel(workspace: Membership) {
 	if (canManageWorkspace(workspace.memberRole)) return undefined;
@@ -40,6 +41,6 @@ export function assertCanManageWorkspace(role: string) {
 	throw appError(
 		"WORKSPACE_FORBIDDEN",
 		403,
-		"You need admin access to manage channels.",
+		"You need admin access to manage this workspace.",
 	);
 }

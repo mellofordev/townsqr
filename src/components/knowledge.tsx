@@ -1,258 +1,126 @@
-import { BooksIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
-import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useState } from "react";
-import { Button } from "#/components/ui/button.tsx";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from "#/components/ui/dialog.tsx";
-import { Input } from "#/components/ui/input.tsx";
-import { searchKnowledge } from "#/lib/knowledge.ts";
-import type { PostId } from "#/lib/model.ts";
-import { type Concept, conceptSpans } from "#/lib/ontology.ts";
+import type { ReactNode } from "react";
+import { Avatar } from "#/components/avatar.tsx";
+import type { KnowledgeSource } from "#/lib/knowledge.ts";
+import { type Mention, matchesMention } from "#/lib/model.ts";
+import { conceptSpans } from "#/lib/ontology.ts";
 import type { Workspace } from "#/lib/workspace.ts";
+
+// Parse the small set of shortcuts offered by the toolbar as text nodes.
+// Only names resolved by the server can become highlighted mentions.
+function formattedText(text: string, mentions: Mention[]) {
+	const names = mentions
+		.map(({ name }) => name)
+		.sort((a, b) => b.length - a.length);
+	const parts: ReactNode[] = [];
+	let cursor = 0;
+	for (const match of text.matchAll(
+		/\*\*([^*\n]+)\*\*|(?<!\w)_([^_\n]+)_(?!\w)|`([^`\n]+)`|@/gu,
+	)) {
+		const i = match.index;
+		if (i < cursor) continue;
+		const [token, bold, italic, code] = match;
+		const person =
+			token === "@" && names.find((name) => matchesMention(text, i, name));
+		if (token === "@" && !person) continue;
+		parts.push(text.slice(cursor, i));
+		if (person)
+			parts.push(
+				<span key={i} className="rounded bg-foreground/[0.08] px-1 font-medium">
+					@{person}
+				</span>,
+			);
+		else if (bold) parts.push(<strong key={i}>{bold}</strong>);
+		else if (italic) parts.push(<em key={i}>{italic}</em>);
+		else
+			parts.push(
+				<code
+					key={i}
+					className="rounded bg-foreground/[0.07] px-1 font-mono text-[0.92em]"
+				>
+					{code}
+				</code>,
+			);
+		cursor = i + token.length + (person ? person.length : 0);
+	}
+	return cursor ? [...parts, text.slice(cursor)] : text;
+}
 
 export function PostText({
 	workspace,
 	body,
+	mentions = [],
 }: {
+	mentions?: Mention[];
 	workspace?: Workspace;
 	body: string;
 }) {
-	const [selected, setSelected] = useState<Concept>();
 	const parts: ReactNode[] = [];
 	let cursor = 0;
 	for (const { start, end, concept } of conceptSpans(body)) {
-		parts.push(body.slice(cursor, start));
+		parts.push(formattedText(body.slice(cursor, start), mentions));
 		parts.push(
 			workspace ? (
-				<button
+				<Link
 					key={start}
-					type="button"
+					to="/ontology"
+					search={{ focus: { kind: concept.kind, key: concept.key } }}
 					title={concept.kind}
 					className="ui-control relative z-10 inline rounded bg-foreground/[0.055] px-1 text-left font-medium hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
 					aria-label={`Explore ${concept.kind} ${concept.label}`}
-					onClick={() => setSelected(concept)}
 				>
 					{concept.label}
-				</button>
+				</Link>
 			) : (
 				concept.label
 			),
 		);
 		cursor = end;
 	}
-	if (!cursor) return body;
+	if (!cursor) return formattedText(body, mentions);
 	return (
 		<>
 			{parts}
-			{body.slice(cursor)}
-			{selected && workspace && (
-				<Knowledge
-					workspace={workspace}
-					initial={selected}
-					close={() => setSelected(undefined)}
-				/>
-			)}
+			{formattedText(body.slice(cursor), mentions)}
 		</>
 	);
 }
 
-export function Knowledge({
-	workspace,
-	className,
-	initial,
-	close,
-}: {
-	workspace: Workspace;
-	className?: string;
-	initial?: Concept;
-	close?: () => void;
-}) {
-	const [open, setOpen] = useState(!!initial);
+export function SourceLink({ source }: { source: KnowledgeSource }) {
+	const { authoredBy, inChannel, id, threadId, replyTo } = source;
 	return (
-		<Dialog
-			open={open}
-			onOpenChange={(value) => {
-				setOpen(value);
-				if (initial && !value) close?.();
-			}}
+		<Link
+			to="/channels/$channelId"
+			params={{ channelId: inChannel.slug }}
+			search={{ post: threadId }}
+			hash={replyTo ? `comment-${id}` : undefined}
+			className="block min-w-0 rounded-lg p-3 text-sm outline-none hover:bg-foreground/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
 		>
-			{!initial && (
-				<DialogTrigger className={className}>
-					<BooksIcon />
-					Knowledge
-				</DialogTrigger>
-			)}
-			<DialogContent className="gap-3 sm:max-w-xl">
-				<DialogHeader>
-					<DialogTitle>Workspace knowledge</DialogTitle>
-					<DialogDescription>
-						Search posts and replies across your channels. Link a project, team,
-						decision or topic in any post with{" "}
-						<code className="text-foreground">[[project:Atlas]]</code>.
-					</DialogDescription>
-				</DialogHeader>
-				<KnowledgeSearch
-					initial={initial}
-					workspace={workspace}
-					onSelect={() => {
-						setOpen(false);
-						close?.();
-					}}
+			<span className="flex min-w-0 items-center gap-2">
+				<Avatar
+					name={authoredBy.name}
+					image={authoredBy.memberId === null ? undefined : authoredBy.image}
+					small
 				/>
-			</DialogContent>
-		</Dialog>
-	);
-}
-
-function KnowledgeSearch({
-	initial,
-	workspace,
-	onSelect,
-}: {
-	workspace: Workspace;
-	initial?: Concept;
-	onSelect: () => void;
-}) {
-	const [text, setText] = useState("");
-	const [term, setTerm] = useState("");
-	const [concept, setConcept] = useState<Concept | undefined>(initial);
-	useEffect(() => {
-		const timer = window.setTimeout(() => setTerm(text.trim()), 200);
-		return () => window.clearTimeout(timer);
-	}, [text]);
-	const result = useInfiniteQuery({
-		queryKey: [
-			"knowledge",
-			workspace.user.id,
-			workspace.id,
-			term,
-			concept?.kind,
-			concept?.key,
-		],
-		queryFn: ({ pageParam }) =>
-			searchKnowledge({
-				data: {
-					organizationId: workspace.id,
-					term,
-					concept,
-					before: pageParam,
-				},
-			}),
-		initialPageParam: undefined as PostId | undefined,
-		getNextPageParam: (last) => last.before,
-		gcTime: 0,
-	});
-	const sources = result.data?.pages.flatMap((page) => page.sources) ?? [];
-	return (
-		<>
-			<div className="relative">
-				<MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
-				<Input
-					className="pl-9"
-					type="search"
-					aria-label="Search knowledge"
-					placeholder="Search posts, people or channels"
-					value={text}
-					maxLength={120}
-					onChange={(e) => setText(e.target.value)}
-				/>
-			</div>
-			{concept && (
-				<Button
-					size="xs"
-					className="max-w-full justify-self-start"
-					variant="secondary"
-					onClick={() => setConcept(undefined)}
+				<span className="min-w-0 flex-1 truncate font-semibold">
+					{authoredBy.name}
+				</span>
+				<time
+					className="shrink-0 text-xs text-muted-foreground"
+					dateTime={source.createdAt.toISOString()}
 				>
-					<span className="truncate">
-						{concept.kind} · {concept.label}
-					</span>
-					<XIcon />
-					<span className="sr-only">Clear filter</span>
-				</Button>
-			)}
-			<div
-				key={JSON.stringify([term, concept])}
-				className="-mx-2 h-[min(48dvh,26rem)] overflow-y-auto overscroll-contain"
-				aria-busy={result.isFetching}
-			>
-				{result.isPending ? (
-					<p className="p-3 text-muted-foreground">Searching…</p>
-				) : result.isError ? (
-					<Button variant="ghost" onClick={() => void result.refetch()}>
-						Search failed. Try again
-					</Button>
-				) : (
-					!sources.length && (
-						<p className="p-3 text-muted-foreground">
-							No matching posts or replies.
-						</p>
-					)
-				)}
-				{sources.map((item) => (
-					<article
-						key={item.id}
-						className="grid gap-1 rounded-lg px-2 py-2.5 hover:bg-foreground/[0.035]"
-					>
-						<Link
-							to="/channels/$channelId"
-							params={{ channelId: item.inChannel.slug }}
-							search={{ post: item.threadId }}
-							hash={item.replyTo ? `comment-${item.id}` : undefined}
-							onClick={onSelect}
-							className="grid gap-1 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
-						>
-							<div className="truncate text-xs text-muted-foreground">
-								<span className="font-semibold text-foreground">
-									{item.authoredBy.name}
-								</span>
-								{item.replyTo ? " replied in " : " in "}#{item.inChannel.name} ·{" "}
-								{item.createdAt.toLocaleDateString()}
-							</div>
-							<p className="line-clamp-3 whitespace-pre-wrap [overflow-wrap:anywhere]">
-								<PostText body={item.body} />
-							</p>
-						</Link>
-						{item.mentions.length > 0 && (
-							<div className="mt-1 flex flex-wrap gap-1">
-								{item.mentions.map((link) => (
-									<Button
-										key={`${link.kind}:${link.key}`}
-										variant="secondary"
-										size="xs"
-										className="max-w-full"
-										onClick={() => {
-											setConcept(link);
-											setText("");
-											setTerm("");
-										}}
-									>
-										<span className="truncate">
-											{link.kind} · {link.label}
-										</span>
-									</Button>
-								))}
-							</div>
-						)}
-					</article>
-				))}
-				{result.hasNextPage && (
-					<Button
-						variant="ghost"
-						disabled={result.isFetching}
-						onClick={() => void result.fetchNextPage()}
-					>
-						Show older results
-					</Button>
-				)}
-			</div>
-		</>
+					{source.createdAt.toLocaleDateString(undefined, {
+						month: "short",
+						day: "numeric",
+					})}
+				</time>
+			</span>
+			<p className="mt-1.5 line-clamp-3 whitespace-pre-wrap [overflow-wrap:anywhere]">
+				<PostText body={source.body} mentions={source.taggedPeople} />
+			</p>
+			<p className="mt-1 truncate text-xs text-muted-foreground">
+				{replyTo ? "Reply in " : ""}#{inChannel.name}
+			</p>
+		</Link>
 	);
 }

@@ -6,7 +6,7 @@ import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 export const Route = createFileRoute("/channels/$channelId")({
 	validateSearch: postSearch,
 	loader: async ({ context, params }) => {
-		const workspace = await requireWorkspaceRoute({ context });
+		const { workspace } = await requireWorkspaceRoute({ context });
 		const channel = workspace.channels.find(
 			(item) => item.slug === params.channelId,
 		);

@@ -1,4 +1,5 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "#/lib/utils.ts";
 
@@ -40,16 +41,44 @@ function Button({
 	className,
 	variant = "default",
 	size = "default",
+	loading,
+	disabled,
+	children,
 	...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & {
+	loading?: boolean;
+}) {
 	return (
 		<ButtonPrimitive
 			data-slot="button"
 			data-variant={variant}
 			data-size={size}
-			className={cn(buttonVariants({ variant, size, className }))}
+			disabled={loading || disabled}
+			aria-busy={loading || undefined}
+			className={cn(
+				buttonVariants({ variant, size }),
+				loading !== undefined && "relative aria-busy:disabled:opacity-100",
+				className,
+			)}
 			{...props}
-		/>
+		>
+			{loading === undefined ? (
+				children
+			) : (
+				<>
+					<span className="inline-flex items-center gap-[inherit] transition-opacity duration-0 group-aria-busy/button:opacity-0 group-aria-busy/button:delay-200">
+						{children}
+					</span>
+					{loading && (
+						<CircleNotchIcon
+							aria-hidden="true"
+							weight="bold"
+							className="absolute transition-opacity delay-200 duration-0 starting:opacity-0 motion-safe:animate-spin"
+						/>
+					)}
+				</>
+			)}
+		</ButtonPrimitive>
 	);
 }
 

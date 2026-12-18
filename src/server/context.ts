@@ -7,6 +7,7 @@ import {
 	organizationMember,
 } from "#/db/schema.ts";
 import type { auth } from "#/lib/auth.ts";
+import { type WorkspaceId, workspaceId } from "#/lib/model.ts";
 import { type AppEnv, getEnv } from "#/server/env.ts";
 import { appError } from "#/server/errors.ts";
 
@@ -55,7 +56,7 @@ export function selectWorkspace(
 // Without an explicit ID, resolve the workspace last selected on create/join.
 export async function getWorkspaceContext(
 	ctx: RequestContext,
-	organizationId?: string,
+	organizationId?: WorkspaceId,
 ) {
 	const { user } = requireSession(ctx);
 	const selectedId =
@@ -73,6 +74,7 @@ export async function getWorkspaceContext(
 			memberId: organizationMember.id,
 			memberRole: organizationMember.role,
 			name: organization.name,
+			logoId: organization.logoId,
 		})
 		.from(organizationMember)
 		.innerJoin(
@@ -87,12 +89,14 @@ export async function getWorkspaceContext(
 			),
 		);
 
-	return workspace ?? null;
+	return workspace
+		? { ...workspace, id: workspaceId.parse(workspace.id) }
+		: null;
 }
 
 export async function requireWorkspace(
 	ctx: RequestContext,
-	organizationId: string,
+	organizationId: WorkspaceId,
 ) {
 	const workspace = await getWorkspaceContext(ctx, organizationId);
 	if (!workspace) {
@@ -101,9 +105,12 @@ export async function requireWorkspace(
 	return workspace;
 }
 
-export async function openWorkspace(organizationId: string) {
+export async function openWorkspace(organizationId: WorkspaceId) {
 	const ctx = await createRequestContext();
 	const workspace = await requireWorkspace(ctx, organizationId);
 	const db = await getWorkspaceDb(ctx.env, workspace);
 	return { db, core: ctx.core, workspace, user: requireSession(ctx).user };
 }
+
+export type WorkspaceScope = Awaited<ReturnType<typeof openWorkspace>>;
+export type WorkspaceContext = WorkspaceScope["workspace"];

@@ -32,7 +32,14 @@ vi.mock("#/lib/feed.ts", () => ({
 		initialData: {
 			pages: [
 				{
-					posts: [{ id: 1, channelId: "removed", body: "Restricted content" }],
+					posts: [
+						{
+							id: 1,
+							channelId: "removed",
+							parentId: null,
+							body: "Restricted content",
+						},
+					],
 				},
 			],
 			pageParams: [null],
@@ -41,7 +48,6 @@ vi.mock("#/lib/feed.ts", () => ({
 		getNextPageParam: () => undefined,
 		staleTime: Infinity,
 	}),
-	conversations: (posts: unknown[]) => posts,
 }));
 vi.mock("#/lib/knowledge.ts", () => ({}));
 
@@ -55,7 +61,7 @@ const workspace: Workspace = {
 	id: workspaceId.parse("w1"),
 	name: "Studio",
 	role: "admin",
-	canManageChannels: true,
+	canManageWorkspace: true,
 	inviteCode: null,
 	user: { id: "a", name: "Alex", email: "a@example.com" },
 	channels: [channel],
@@ -184,7 +190,7 @@ test("restricted access preserves admins, supports selecting members and keeps e
 	fireEvent.click(member);
 	fireEvent.click(save);
 	expect(await screen.findByRole("alert")).toBeTruthy();
-	expect(onSave.mock.calls[0][0]).toEqual(["b"]);
+	expect(onSave.mock.calls[0]?.[0]).toEqual(["b"]);
 	expect(member).toHaveProperty("checked", true);
 	fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 	expect(screen.getByRole("radio", { name: /Everyone/ })).toHaveProperty(

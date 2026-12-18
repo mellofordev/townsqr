@@ -273,7 +273,8 @@
     transition: opacity 200ms ease;
   }
 
-  [data-scrolled] > .ui-header > .ui-progressive-blur {
+  [data-scrolled] > .ui-header > .ui-progressive-blur,
+  .ui-comment-bar > .ui-progressive-blur {
     opacity: 1;
   }
 
@@ -338,10 +339,25 @@
 
   .feed-column {
     width: 100%;
-    max-width: 46rem;
-    padding-inline: 0.5rem 1rem;
+    max-width: 64rem;
+    margin-inline: auto;
+    padding-inline: clamp(0.25rem, 1.5vw, 1rem);
   }
 
+  .ui-post-view {
+    padding-bottom: var(--reply-height, 7rem);
+    scroll-padding-bottom: calc(var(--reply-height, 7rem) + 1.5rem);
+  }
+
+  .ui-comment-bar {
+    background: linear-gradient(transparent 0, var(--feed) 1.5rem);
+  }
+
+  @media (pointer: coarse) and (width < 40rem) {
+    .ui-message-tools button[data-size="icon"] {
+      max-width: 2.25rem;
+    }
+  }
 
   @media (prefers-reduced-motion: no-preference) {
     @starting-style {

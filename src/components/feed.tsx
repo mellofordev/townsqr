@@ -8,26 +8,32 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
 	Fragment,
+	type ReactElement,
 	type ReactNode,
 	type RefObject,
 	useEffect,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
+import { Attachments } from "#/components/attachments.tsx";
 import { Avatar } from "#/components/avatar.tsx";
 import { CommentComposer } from "#/components/composer.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
 import { PostText } from "#/components/knowledge.tsx";
+import { TownMessage } from "#/components/live-room.tsx";
 import { ReactionPicker, Reactions } from "#/components/reactions.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { ProgressiveBlur } from "#/components/ui/progressive-blur.tsx";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { type Conversation, conversations, feedOptions } from "#/lib/feed.ts";
+import { feedOptions } from "#/lib/feed.ts";
 import type { PostId } from "#/lib/model.ts";
-import type { Channel, Workspace } from "#/lib/workspace.ts";
+import { type Conversation, conversations, type Post } from "#/lib/posts.ts";
+import type { Channel, Workspace, WorkspaceView } from "#/lib/workspace.ts";
 
 declare module "@tanstack/react-router" {
 	interface HistoryState {
@@ -40,15 +46,14 @@ export type FeedDisplay = {
 	groupByDay: boolean;
 };
 
-type Scope = { workspace: Workspace; channel: Channel | null };
-type FeedProps = Scope & {
+type FeedProps = WorkspaceView & {
 	viewport: RefObject<HTMLElement | null>;
 	postId?: PostId;
 	display: FeedDisplay;
 	onNewPost: () => void;
 };
 
-function options({ workspace, channel }: Scope, postId?: PostId) {
+function options({ workspace, channel }: WorkspaceView, postId?: PostId) {
 	return feedOptions({
 		organizationId: workspace.id,
 		userId: workspace.user.id,
@@ -120,7 +125,7 @@ export function Feed({
 							<p className="text-sm text-muted-foreground">
 								{workspace.channels.length
 									? "Be the first to share something with the team."
-									: workspace.canManageChannels
+									: workspace.canManageWorkspace
 										? "Use the + beside Channels to create one."
 										: "A workspace admin can create a channel."}
 							</p>
@@ -187,7 +192,7 @@ function PostView({
 	channel,
 	postId,
 	preview,
-}: Scope & { postId: PostId; preview?: Conversation }) {
+}: WorkspaceView & { postId: PostId; preview?: Conversation }) {
 	const result = useInfiniteQuery(options({ workspace, channel }, postId));
 	const posts = result.data?.pages[0]?.posts;
 	const root = posts ? conversations(posts)[0] : preview;
@@ -203,6 +208,23 @@ function PostView({
 	const scroller = useRef<HTMLElement>(null);
 	const [sentId, setSentId] = useState<PostId>();
 	const ready = !!root && !!source;
+	const footer = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const bar = footer.current;
+		const view = scroller.current;
+		if (!ready || !bar || !view) return;
+		const resize = () => {
+			const atEnd =
+				view.scrollTop > 0 &&
+				view.scrollHeight - view.clientHeight - view.scrollTop < 2;
+			view.style.setProperty("--reply-height", `${bar.offsetHeight}px`);
+			if (atEnd) view.scrollTop = view.scrollHeight;
+		};
+		resize();
+		const observer = new ResizeObserver(resize);
+		observer.observe(bar);
+		return () => observer.disconnect();
+	}, [ready]);
 	const hash = useLocation({ select: (location) => location.hash });
 	useEffect(() => {
 		if (ready && /^comment-\d+$/.test(hash))
@@ -214,14 +236,39 @@ function PostView({
 			field.current?.focus({ preventScroll: true });
 	}, [ready, initialTarget, postId]);
 	useEffect(() => {
-		if (target) inlineField.current?.focus();
-	}, [target]);
+		if (!target?.id || !inlineField.current) return;
+		const input = inlineField.current;
+		input.focus({ preventScroll: true });
+		const form = input.form;
+		if (!form) return;
+		const observer = new ResizeObserver(() => {
+			if (form.contains(document.activeElement))
+				form.scrollIntoView({ block: "nearest" });
+		});
+		observer.observe(form);
+		return () => observer.disconnect();
+	}, [target?.id]);
+	const renderedId = sentId && posts?.find((p) => p.id === sentId)?.id;
 	useEffect(() => {
-		if (sentId)
-			scroller.current
-				?.querySelector(`[data-comment="${sentId}"]`)
-				?.scrollIntoView({ block: "nearest" });
-	}, [sentId]);
+		const view = scroller.current;
+		if (!renderedId || !view) return;
+		const sent = view.querySelector(`[data-comment="${renderedId}"]`);
+		if (!sent) return;
+		sent.scrollIntoView({ block: "nearest" });
+		// A single preview takes its natural size once the browser decodes it.
+		// Keep the new reply visible unless the reader has scrolled away.
+		const media = sent.querySelector("img, video");
+		if (!media) return;
+		const event = media instanceof HTMLVideoElement ? "loadedmetadata" : "load";
+		const reveal = () => {
+			const top = sent.getBoundingClientRect().top;
+			const viewport = view.getBoundingClientRect();
+			if (top >= viewport.top && top < viewport.bottom)
+				sent.scrollIntoView({ block: "nearest" });
+		};
+		media.addEventListener(event, reveal, { once: true });
+		return () => media.removeEventListener(event, reveal);
+	}, [renderedId]);
 	if (!ready)
 		return (
 			<div className="m-auto grid justify-items-center gap-4 text-sm text-muted-foreground">
@@ -249,7 +296,7 @@ function PostView({
 				);
 		},
 		composer: (entry) =>
-			entry.id === replyId && (
+			entry.id === replyId ? (
 				<CommentComposer
 					inline
 					workspace={workspace}
@@ -262,7 +309,7 @@ function PostView({
 						setSentId(id);
 					}}
 				/>
-			),
+			) : null,
 	};
 	return (
 		<>
@@ -275,22 +322,28 @@ function PostView({
 					<PostDetail entry={root} source={source} thread={thread} />
 				</div>
 			</section>
-			<div className="feed-column shrink-0 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-				<div className="px-3">
-					{root.body === null ? (
-						<p className="text-sm text-muted-foreground">
-							This post was deleted. You can still reply to a comment.
-						</p>
-					) : (
-						<CommentComposer
-							workspace={workspace}
-							root={root}
-							parent={root}
-							field={field}
-							cancel={() => field.current?.blur()}
-							onSent={setSentId}
-						/>
-					)}
+			<div
+				ref={footer}
+				className="ui-comment-bar absolute inset-x-0 bottom-0 z-20 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+			>
+				<ProgressiveBlur className="absolute inset-x-0 -top-14 -z-10 h-20 -scale-y-100" />
+				<div className="feed-column">
+					<div className="px-3">
+						{root.body === null ? (
+							<p className="text-sm text-muted-foreground">
+								This post was deleted. You can still reply to a comment.
+							</p>
+						) : (
+							<CommentComposer
+								workspace={workspace}
+								root={root}
+								parent={root}
+								field={field}
+								cancel={() => field.current?.blur()}
+								onSent={setSentId}
+							/>
+						)}
+					</div>
 				</div>
 			</div>
 		</>
@@ -416,6 +469,36 @@ function ActionBar({ workspace, entry, onReply }: EntryProps) {
 	);
 }
 
+function MessageBody({
+	workspace,
+	entry,
+	className,
+}: {
+	workspace: Workspace;
+	entry: Post;
+	className: string;
+}) {
+	if (entry.body === null) return null;
+	if (entry.town)
+		return (
+			<TownMessage
+				workspace={workspace}
+				channelId={entry.channelId}
+				postId={entry.id}
+				town={entry.town}
+			/>
+		);
+	return (
+		<p className={className}>
+			<PostText
+				workspace={workspace}
+				body={entry.body}
+				mentions={entry.mentions}
+			/>
+		</p>
+	);
+}
+
 function FeedPost({
 	workspace,
 	entry,
@@ -436,7 +519,11 @@ function FeedPost({
 			{deleted ? (
 				<span className="size-10 shrink-0 rounded-full bg-foreground/[0.04]" />
 			) : (
-				<Avatar name={entry.authorName} className="size-10 text-xs" />
+				<Avatar
+					name={entry.authorName}
+					image={entry.authorImage}
+					className="size-10 text-xs"
+				/>
 			)}
 			<div className="min-w-0 flex-1">
 				{deleted ? (
@@ -487,9 +574,12 @@ function FeedPost({
 								aria-label={`Open post by ${entry.authorName}`}
 								className="absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
 							/>
-							<p className="mt-0.5 whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]">
-								<PostText workspace={workspace} body={body} />
-							</p>
+							<MessageBody
+								entry={entry}
+								workspace={workspace}
+								className="mt-0.5 whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]"
+							/>
+							<Attachments workspaceId={workspace.id} entry={entry} />
 						</div>
 						<div className="relative z-10 mt-1.5 w-fit">
 							<ActionBar
@@ -508,7 +598,7 @@ function FeedPost({
 type Thread = {
 	workspace: Workspace;
 	onReply: (message: Conversation) => void;
-	composer: (entry: Conversation) => ReactNode;
+	composer: (entry: Conversation) => ReactElement | null;
 };
 
 function PostDetail({
@@ -528,7 +618,11 @@ function PostDetail({
 			) : (
 				<div className="ui-reveal-host px-3 pt-5">
 					<header className="flex items-center gap-3">
-						<Avatar name={entry.authorName} className="size-10 text-xs" />
+						<Avatar
+							name={entry.authorName}
+							image={entry.authorImage}
+							className="size-10 text-xs"
+						/>
 						<div className="min-w-0 flex-1">
 							<h3 className="truncate text-md font-semibold tracking-[-0.01em]">
 								{entry.authorName}
@@ -548,9 +642,12 @@ function PostDetail({
 							</span>
 						)}
 					</header>
-					<p className="mt-3 whitespace-pre-wrap text-[17px] leading-[1.55] [overflow-wrap:anywhere]">
-						<PostText workspace={thread.workspace} body={entry.body} />
-					</p>
+					<MessageBody
+						entry={entry}
+						workspace={thread.workspace}
+						className="mt-3 whitespace-pre-wrap text-[17px] leading-[1.55] [overflow-wrap:anywhere]"
+					/>
+					<Attachments workspaceId={thread.workspace.id} entry={entry} />
 					<p className="mt-3 mb-2 text-sm text-muted-foreground tabular-nums">
 						<time
 							dateTime={entry.createdAt.toISOString()}
@@ -569,7 +666,7 @@ function PostDetail({
 			)}
 			<section
 				aria-label="Comments"
-				className="mt-6 px-3 [--indent:2.5rem] [--trunk:16px] sm:[--indent:2.75rem]"
+				className="mt-6 px-3 [--indent:1.5rem] [--trunk:16px] sm:[--indent:2.75rem]"
 			>
 				{count > 0 && (
 					<h2 className="mb-4 text-xs font-medium text-muted-foreground">
@@ -669,7 +766,11 @@ function Comment({
 					{deleted ? (
 						<span className="size-8 rounded-full bg-foreground/[0.04]" />
 					) : (
-						<Avatar name={entry.authorName} className="size-8 text-[11px]" />
+						<Avatar
+							name={entry.authorName}
+							image={entry.authorImage}
+							className="size-8 text-[11px]"
+						/>
 					)}
 					{branches > 0 && (
 						<span
@@ -710,8 +811,13 @@ function Comment({
 								)}
 							</header>
 							<p className="-mt-1 whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]">
-								<PostText workspace={thread.workspace} body={body} />
+								<PostText
+									workspace={thread.workspace}
+									body={body}
+									mentions={entry.mentions}
+								/>
 							</p>
+							<Attachments workspaceId={thread.workspace.id} entry={entry} />
 							<div className="mt-1">
 								<ActionBar
 									workspace={thread.workspace}

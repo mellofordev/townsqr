@@ -1,5 +1,6 @@
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
+import { providersKey, sessionKey } from "#/lib/query-keys.ts";
 
 import { createRequestContext } from "#/server/context.ts";
 
@@ -12,7 +13,7 @@ export const getAuthProviders = createServerFn({ method: "GET" }).handler(
 
 export function useAuthProviders() {
 	return useSuspenseQuery({
-		queryKey: ["auth", "providers"],
+		queryKey: providersKey,
 		queryFn: () => getAuthProviders(),
 		staleTime: 60_000,
 	});
@@ -30,7 +31,7 @@ export const getCurrentSession = createServerFn({ method: "GET" }).handler(
 
 export function authSessionQueryOptions() {
 	return queryOptions({
-		queryKey: ["auth", "session"],
+		queryKey: sessionKey,
 		queryFn: () => getCurrentSession(),
 		retry: false,
 		staleTime: 30 * 1000,

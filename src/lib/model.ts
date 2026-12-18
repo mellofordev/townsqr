@@ -8,7 +8,14 @@ export const workspaceId = z
 	.brand<"WorkspaceId">();
 export const channelId = z.string().trim().min(1).max(128).brand<"ChannelId">();
 export const postId = z.int().positive().brand<"PostId">();
+export type WorkspaceId = z.infer<typeof workspaceId>;
+export type ChannelId = z.infer<typeof channelId>;
 export type PostId = z.infer<typeof postId>;
+
+export const channelTarget = z.object({
+	organizationId: workspaceId,
+	channelId,
+});
 
 export const reactions = ["👍", "❤️", "😂", "🎉", "👏", "👀"] as const;
 export const emoji = z.enum(reactions);
@@ -54,15 +61,41 @@ export const feedPage = z.object({
 	channelId: channelId.nullable(),
 	before: postId.nullable(),
 });
-export const maxBodyLength = 5000;
-export const newPost = z.object({
+export const maxBodyLength = 20_000;
+export const mention = z.object({
+	memberId: z.string().min(1).max(128),
+	name: z.string().min(1).max(128),
+});
+export type Mention = z.infer<typeof mention>;
+export const maxMentions = 50;
+
+// A partial name or an email address must not tag a member.
+export function matchesMention(text: string, at: number, name: string) {
+	return (
+		!/[\p{L}\p{N}_]/u.test(text[at - 1] ?? "") &&
+		text.startsWith(name, at + 1) &&
+		!/[\p{L}\p{N}_]/u.test(text[at + 1 + name.length] ?? "")
+	);
+}
+export function includesMention(body: string, person: Mention) {
+	let at = body.indexOf("@");
+	while (at !== -1) {
+		if (matchesMention(body, at, person.name)) return true;
+		at = body.indexOf("@", at + 1);
+	}
+	return false;
+}
+
+export const draft = z.object({
+	mentions: z.array(mention).max(maxMentions).optional(),
 	organizationId: workspaceId,
-	body: z.string().trim().min(1).max(maxBodyLength),
+	body: z.string().trim().max(maxBodyLength),
 	target: z.discriminatedUnion("kind", [
 		z.object({ kind: z.literal("channel"), channelId }),
 		z.object({ kind: z.literal("reply"), parentId: postId }),
 	]),
 });
+export const newPost = draft.extend({ body: draft.shape.body.min(1) });
 export type PostTarget = z.infer<typeof newPost>["target"];
 export const reactionChange = z.object({
 	organizationId: workspaceId,

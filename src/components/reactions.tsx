@@ -8,8 +8,10 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { type Post, setReaction } from "#/lib/feed.ts";
+import { setReaction } from "#/lib/feed.ts";
 import { type Emoji, reactions } from "#/lib/model.ts";
+import type { Post } from "#/lib/posts.ts";
+import { workspaceKeys } from "#/lib/query-keys.ts";
 import { cn } from "#/lib/utils.ts";
 import type { Workspace } from "#/lib/workspace.ts";
 
@@ -29,7 +31,7 @@ function useReaction({ entry, workspace }: ReactionProps) {
 			}),
 		onSuccess: () =>
 			client.invalidateQueries({
-				queryKey: ["feed", workspace.user.id, workspace.id],
+				queryKey: workspaceKeys(workspace.user.id, workspace.id).feed,
 			}),
 	});
 }

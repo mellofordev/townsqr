@@ -14,7 +14,7 @@ function FeedPage() {
 	return (
 		<WorkspacePage
 			postId={Route.useSearch().post}
-			workspace={Route.useLoaderData()}
+			workspace={Route.useLoaderData().workspace}
 			channel={null}
 		/>
 	);

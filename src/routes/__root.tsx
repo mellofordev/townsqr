@@ -6,7 +6,9 @@ import {
 	Outlet,
 	Scripts,
 } from "@tanstack/react-router";
+import { Toaster } from "#/components/ui/toast.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
+import { CallContext, useCall } from "#/hooks/use-call.ts";
 import { useKeyboardInput } from "#/hooks/use-keyboard-input.ts";
 import appCss from "../styles.css?url";
 
@@ -43,10 +45,14 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 
 function RootLayout() {
 	useKeyboardInput();
+	const call = useCall();
 	return (
 		<IconContext value={{ "aria-hidden": true, size: "1em" }}>
 			<TooltipProvider>
-				<Outlet />
+				<CallContext value={call}>
+					<Outlet />
+				</CallContext>
+				<Toaster />
 			</TooltipProvider>
 		</IconContext>
 	);

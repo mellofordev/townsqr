@@ -3,14 +3,13 @@ import {
 	ArrowLeftIcon,
 	CaretRightIcon,
 	CheckIcon,
-	CopyIcon,
 	DotsThreeIcon,
 	GearSixIcon,
+	GraphIcon,
 	NewspaperIcon,
 	NotePencilIcon,
 	PlusIcon,
 	SlidersHorizontalIcon,
-	UserPlusIcon,
 	UsersIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,8 +24,8 @@ import { useRef, useState } from "react";
 import { ChannelIcon } from "#/components/channel-icon.tsx";
 import { NewPostDialog } from "#/components/composer.tsx";
 import { Feed, type FeedDisplay } from "#/components/feed.tsx";
-import { Knowledge } from "#/components/knowledge.tsx";
-import { LiveRoom } from "#/components/live-room.tsx";
+import { Invite } from "#/components/invite.tsx";
+import { TownButton } from "#/components/live-room.tsx";
 import { WorkspaceShell } from "#/components/shell.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -51,22 +50,22 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { useRoom } from "#/hooks/use-room.ts";
 import type { PostId } from "#/lib/model.ts";
 import { cn } from "#/lib/utils.ts";
 import {
 	type Channel,
 	createChannel,
 	type Workspace,
+	type WorkspaceView,
 	workspaceOptions,
 } from "#/lib/workspace.ts";
-
-type View = { workspace: Workspace; channel: Channel | null };
 
 export function WorkspacePage({
 	workspace: initial,
 	channel: initialChannel,
 	postId,
-}: View & { postId?: PostId }) {
+}: WorkspaceView & { postId?: PostId }) {
 	const { data } = useQuery({
 		...workspaceOptions(initial.user.id),
 		initialData: initial,
@@ -92,6 +91,7 @@ export function WorkspacePage({
 	const workspace = data?.id === initial.id ? data : initial;
 	const channel =
 		workspace.channels.find((item) => item.id === initialChannel?.id) ?? null;
+	const town = useRoom(workspace, channel);
 	if (initialChannel && !channel) return <Navigate to="/" replace />;
 	if (channel && channel.slug !== initialChannel?.slug) {
 		return (
@@ -109,12 +109,7 @@ export function WorkspacePage({
 			workspace={workspace}
 			section="home"
 			sidebar={(close) => (
-				<Navigation
-					workspace={workspace}
-					channel={channel}
-					close={close}
-					onNewPost={canPost ? newPost : undefined}
-				/>
+				<Navigation workspace={workspace} channel={channel} close={close} />
 			)}
 			leading={
 				postId && (
@@ -147,18 +142,16 @@ export function WorkspacePage({
 					<h1 className="truncate px-1 text-md font-medium">
 						{channel?.name ?? "Feed"}
 					</h1>
-					{channel && workspace.canManageChannels && (
+					{channel && workspace.canManageWorkspace && (
 						<ChannelMenu channel={channel} />
 					)}
 				</>
 			}
 			actions={
 				<>
-					<LiveRoom
-						key={JSON.stringify([workspace.id, workspace.user.id, channel?.id])}
-						workspace={workspace}
-						channel={channel}
-					/>
+					{town && channel && (
+						<TownButton channel={channel} town={town} mode="header" />
+					)}
 					{!postId && <DisplayMenu display={display} onChange={setDisplay} />}
 					{canPost && (
 						<Button
@@ -186,6 +179,7 @@ export function WorkspacePage({
 			/>
 			{canPost && (
 				<NewPostDialog
+					town={town}
 					key={channel?.id ?? workspace.id}
 					workspace={workspace}
 					channel={channel}
@@ -286,12 +280,14 @@ function DisplayMenu({
 	);
 }
 
-function Navigation({
+export function Navigation({
 	workspace,
 	channel,
 	close,
-	onNewPost,
-}: View & { close?: () => void; onNewPost?: () => void }) {
+}: WorkspaceView & { close?: () => void }) {
+	const ontology = useLocation({
+		select: (location) => location.pathname === "/ontology",
+	});
 	const link = (active: boolean) =>
 		cn(
 			"ui-row flex h-[34px] min-w-0 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 pointer-coarse:h-11 [&_svg]:size-4 [&_svg]:shrink-0",
@@ -304,41 +300,24 @@ function Navigation({
 			aria-label="Channels"
 			className="workspace-nav flex h-full min-h-0 flex-col px-2 pb-2"
 		>
-			<div className="mb-2 flex h-14 shrink-0 items-center justify-between gap-1 pr-0.5 pl-2">
+			<div className="mb-2 flex h-14 shrink-0 items-center px-2">
 				<h2 className="truncate text-[15px] font-semibold tracking-[-0.01em]">
 					{workspace.name}
 				</h2>
-				{onNewPost && (
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<Button
-									aria-label="Compose post"
-									size="icon-sm"
-									variant="outline"
-									onClick={() => {
-										close?.();
-										onNewPost();
-									}}
-								/>
-							}
-						>
-							<NotePencilIcon className="size-4" />
-						</TooltipTrigger>
-						<TooltipContent side="bottom">New post</TooltipContent>
-					</Tooltip>
-				)}
 			</div>
 			<Link
 				to="/"
-				className={link(!channel)}
+				className={link(!channel && !ontology)}
 				activeOptions={{ exact: true }}
 				onClick={close}
 			>
 				<NewspaperIcon className="size-4" />
 				Feed
 			</Link>
-			<Knowledge workspace={workspace} className={link(false)} close={close} />
+			<Link to="/ontology" className={link(ontology)} onClick={close}>
+				<GraphIcon />
+				Ontology
+			</Link>
 			<Collapsible.Root
 				defaultOpen
 				className="mt-5 flex min-h-0 flex-1 flex-col"
@@ -348,7 +327,7 @@ function Navigation({
 						Channels
 						<CaretRightIcon className="ui-disclosure size-3" />
 					</Collapsible.Trigger>
-					{workspace.canManageChannels && (
+					{workspace.canManageWorkspace && (
 						<CreateChannel workspace={workspace} close={close} />
 					)}
 				</div>
@@ -466,67 +445,6 @@ function CreateChannel({
 						Create channel
 					</Button>
 				</form>
-			</DialogContent>
-		</Dialog>
-	);
-}
-
-function Invite({ code }: { code: string }) {
-	const copy = useMutation({
-		mutationFn: () =>
-			navigator.clipboard.writeText(
-				`${window.location.origin}/join?inviteCode=${encodeURIComponent(code)}`,
-			),
-	});
-	return (
-		<Dialog onOpenChange={() => copy.reset()}>
-			<DialogTrigger
-				render={
-					<Button
-						variant="ghost"
-						className="ui-row h-[34px] w-full justify-start gap-2 rounded-lg px-2 text-foreground/70 hover:bg-(--workspace-hover) [&_svg]:text-foreground/50"
-					/>
-				}
-			>
-				<UserPlusIcon />
-				Invite people
-			</DialogTrigger>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>Invite people</DialogTitle>
-					<DialogDescription>
-						Anyone with the link or code can join this workspace. Restricted
-						channels require separate access.
-					</DialogDescription>
-				</DialogHeader>
-				<div className="grid gap-2">
-					<Label htmlFor="invite-code">Invite code</Label>
-					<Input
-						id="invite-code"
-						readOnly
-						value={code}
-						className="font-mono"
-						onFocus={(event) => event.target.select()}
-					/>
-				</div>
-				<Button onClick={() => copy.mutate()} disabled={copy.isPending}>
-					<span
-						aria-hidden="true"
-						className="ui-copy-icon grid"
-						data-copied={copy.isSuccess}
-					>
-						<CopyIcon />
-						<CheckIcon />
-					</span>
-					<span aria-live="polite">
-						{copy.isSuccess ? "Link copied" : "Copy invite link"}
-					</span>
-				</Button>
-				{copy.isError && (
-					<p role="alert" className="text-xs">
-						Select the code above to copy it manually.
-					</p>
-				)}
 			</DialogContent>
 		</Dialog>
 	);

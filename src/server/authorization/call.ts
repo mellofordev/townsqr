@@ -4,15 +4,16 @@ import { organizationChannel } from "#/db/schema/workspace.ts";
 import { organization, organizationMember, session } from "#/db/schema.ts";
 import { visibleChannel } from "#/server/authorization/workspace.ts";
 import type { AppEnv } from "#/server/env.ts";
-import type { Viewer } from "#/server/realtime.ts";
+import type { Viewer } from "#/server/room-protocol.ts";
 
 // A long-lived socket must not become a permanent grant to join a call.
-export async function canJoin(env: AppEnv, viewer: Viewer) {
+export async function townAccess(env: AppEnv, viewer: Viewer) {
 	const membership = await getCoreDb(env)
 		.select({
 			id: organization.id,
 			databaseBinding: organization.databaseBinding,
 			memberId: organizationMember.id,
+			userId: organizationMember.userId,
 			memberRole: organizationMember.role,
 		})
 		.from(organizationMember)
@@ -31,9 +32,9 @@ export async function canJoin(env: AppEnv, viewer: Viewer) {
 			),
 		)
 		.get();
-	if (!membership || !viewer.channelId) return false;
+	if (!membership || !viewer.channelId) return null;
 	const db = await getWorkspaceDb(env, membership);
-	return !!(await db
+	const channel = await db
 		.select({ id: organizationChannel.id })
 		.from(organizationChannel)
 		.where(
@@ -42,5 +43,6 @@ export async function canJoin(env: AppEnv, viewer: Viewer) {
 				visibleChannel(membership),
 			),
 		)
-		.get());
+		.get();
+	return channel ? { db, membership } : null;
 }
