@@ -4,16 +4,8 @@ import {
 	LockSimpleIcon,
 	UsersIcon,
 } from "@phosphor-icons/react";
-import {
-	useMutation,
-	useMutationState,
-	useQueryClient,
-} from "@tanstack/react-query";
 import { useState } from "react";
-import {
-	ChannelMembers,
-	type Grant,
-} from "#/components/settings/channel-members.tsx";
+import { ChannelMembers } from "#/components/settings/channel-members.tsx";
 import { SettingsGroup } from "#/components/settings/layout.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -25,16 +17,8 @@ import {
 } from "#/components/ui/dropdown-menu.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { ChannelIcon } from "#/components/workspace/channel-icon.tsx";
-import {
-	setChannelMemberAccess,
-	updateChannelAccess,
-} from "#/functions/channel-access.ts";
-import { mutationToast } from "#/lib/mutation-toast.ts";
-import { userKeys, workspaceKeys } from "#/store/query-keys.ts";
-import type {
-	WorkspaceAccessData as Access,
-	WorkspaceMember as Member,
-} from "#/types/access.ts";
+import { useChannelAccessRow } from "#/store/access.ts";
+import type { WorkspaceMember as Member } from "#/types/access.ts";
 import type { Channel, Workspace } from "#/types/workspace.ts";
 
 type Props = { workspace: Workspace; members: Member[] };
@@ -84,72 +68,8 @@ function ChannelAccessRow({
 	channel,
 	members,
 }: Props & { channel: Channel }) {
-	const client = useQueryClient();
-	const target = { organizationId: workspace.id, channelId: channel.id };
-	const workspaceKey = userKeys(workspace.user.id).workspace;
-	const keys = workspaceKeys(workspace.user.id, workspace.id);
-	const key = [...keys.access, channel.id];
-	const refresh = () => client.invalidateQueries({ queryKey: workspaceKey });
-	const visibility = useMutation({
-		mutationFn: (restricted: boolean) =>
-			updateChannelAccess({ data: { ...target, restricted } }),
-		...mutationToast<boolean>({
-			loading: `Updating access to #${channel.name}…`,
-			success: (restricted) =>
-				restricted
-					? `#${channel.name} is now restricted.`
-					: `Everyone can now access #${channel.name}.`,
-			error: `Could not change access to #${channel.name}. Try again.`,
-		}),
-		onSuccess: refresh,
-		onError: () => void refresh(),
-	});
-	const restricted = visibility.isPending
-		? visibility.variables
-		: channel.restricted;
-	const pending = useMutationState({
-		filters: { mutationKey: key, status: "pending" },
-		select: (mutation) => mutation.state.variables as Grant,
-	});
-	const memberName = (id: string) =>
-		members.find((member) => member.id === id)?.name ?? "Member";
-	const grant = useMutation({
-		mutationKey: key,
-		mutationFn: (change: Grant) =>
-			setChannelMemberAccess({ data: { ...target, ...change } }),
-		...mutationToast<Grant>({
-			getId: ({ memberId }) => `channel-access-${channel.id}-${memberId}`,
-			loading: `Updating members of #${channel.name}…`,
-			success: ({ granted, memberId }) =>
-				granted
-					? `${memberName(memberId)} added to #${channel.name}.`
-					: `${memberName(memberId)} removed from #${channel.name}.`,
-			error: (_, { memberId }) =>
-				`Could not update access for ${memberName(memberId)} in #${channel.name}. Try again.`,
-		}),
-		onSuccess: async (_, { memberId, granted }) => {
-			// Patch only the saved grant. Other checkboxes can save independently.
-			const queryKey = keys.workspaceAccess;
-			const refreshing = client.isFetching({ queryKey });
-			if (refreshing) await client.cancelQueries({ queryKey });
-			client.setQueryData<Access>(
-				queryKey,
-				(current) =>
-					current && {
-						...current,
-						members: current.members.map((m) => {
-							if (m.id !== memberId) return m;
-							const ids = new Set(m.channelIds);
-							if (granted) ids.add(channel.id);
-							else ids.delete(channel.id);
-							return { ...m, channelIds: [...ids] };
-						}),
-					},
-			);
-			if (refreshing) void client.invalidateQueries({ queryKey });
-		},
-		onError: () => void refresh(),
-	});
+	const { restricted, visibility, pending, selected, setGrant } =
+		useChannelAccessRow(workspace, channel, members);
 	const label = restricted ? "Restricted" : "Everyone";
 	return (
 		<div>
@@ -169,7 +89,7 @@ function ChannelAccessRow({
 								size="sm"
 								className="-mr-2 text-muted-foreground"
 								focusableWhenDisabled
-								disabled={visibility.isPending || pending.length > 0}
+								disabled={visibility.isPending || pending.size > 0}
 								aria-label={`Manage access for #${channel.name}, currently ${label}`}
 							/>
 						}
@@ -217,8 +137,9 @@ function ChannelAccessRow({
 					channel={channel}
 					members={members}
 					pending={pending}
+					selected={selected}
 					saving={visibility.isPending}
-					onChange={grant.mutate}
+					onChange={setGrant}
 				/>
 			)}
 		</div>

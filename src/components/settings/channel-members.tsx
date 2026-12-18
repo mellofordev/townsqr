@@ -4,13 +4,8 @@ import { Avatar } from "#/components/avatar.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import type {
-	ChannelGrant,
-	WorkspaceMember as Member,
-} from "#/types/access.ts";
+import type { GrantChange, WorkspaceMember as Member } from "#/types/access.ts";
 import type { Channel } from "#/types/workspace.ts";
-
-export type Grant = Pick<ChannelGrant, "memberId" | "granted">;
 
 // Keep newly revealed controls reachable when editing the last row of the card.
 function revealControls(node: HTMLElement | null) {
@@ -21,25 +16,21 @@ export function ChannelMembers({
 	channel,
 	members,
 	pending,
+	selected,
 	saving,
 	onChange,
 }: {
 	channel: Channel;
 	members: Member[];
-	pending: Grant[];
+	pending: ReadonlyMap<string, boolean>;
+	selected: Member[];
 	saving: boolean;
-	onChange: (change: Grant) => void;
+	onChange: (change: GrantChange) => void;
 }) {
 	const [open, setOpen] = useState(false);
 	const [filter, setFilter] = useState("");
 	const id = useId();
 	const button = useRef<HTMLButtonElement>(null);
-	const pendingByMember = new Map(
-		pending.map((change) => [change.memberId, change.granted]),
-	);
-	const selected = members.filter(
-		(m) => pendingByMember.get(m.id) ?? m.channelIds.includes(channel.id),
-	);
 	const ids = new Set(selected.map((m) => m.id));
 	const term = filter.trim().toLowerCase();
 	const matches = term
@@ -128,9 +119,9 @@ export function ChannelMembers({
 								<Checkbox
 									checked={ids.has(m.id)}
 									disabled={saving}
-									aria-disabled={pendingByMember.has(m.id)}
+									aria-disabled={pending.has(m.id)}
 									onChange={(e) => {
-										if (!pendingByMember.has(m.id))
+										if (!pending.has(m.id))
 											onChange({ memberId: m.id, granted: e.target.checked });
 									}}
 								/>
@@ -159,7 +150,7 @@ export function ChannelMembers({
 								<Button
 									variant="ghost"
 									size="icon-xs"
-									disabled={pendingByMember.has(m.id)}
+									disabled={pending.has(m.id)}
 									aria-label={`Remove ${m.email} from #${channel.name}`}
 									onClick={() => onChange({ memberId: m.id, granted: false })}
 								>

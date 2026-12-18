@@ -6,11 +6,15 @@ import {
 	assertCanManageWorkspace,
 	canManageWorkspace,
 } from "#/server/authorization/workspace.ts";
-import { openWorkspace } from "#/server/context.ts";
+import { openWorkspace, type WorkspaceScope } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
 import { workspaceRoster } from "#/server/people.ts";
 import { notify } from "#/server/realtime.ts";
-import { channelAccessInput, channelGrant } from "#/types/access.ts";
+import {
+	type ChannelAccessInput,
+	channelAccessInput,
+	channelGrant,
+} from "#/types/access.ts";
 import { channelTarget } from "#/types/model.ts";
 
 export const getChannelAccess = createServerFn({ method: "GET" })
@@ -45,28 +49,42 @@ export const getChannelAccess = createServerFn({ method: "GET" })
 		};
 	});
 
+async function assertEditableMembers(
+	{ core, workspace }: WorkspaceScope,
+	ids: string[],
+) {
+	const unique = [...new Set(ids)];
+	if (!unique.length) return;
+	const members = await core
+		.select({ role: organizationMember.role })
+		.from(organizationMember)
+		.where(
+			and(
+				eq(organizationMember.organizationId, workspace.id),
+				sql`${organizationMember.id} in (select value from json_each(${JSON.stringify(unique)}))`,
+			),
+		);
+	if (
+		members.length !== unique.length ||
+		members.some(({ role }) => canManageWorkspace(role))
+	) {
+		throw appError(
+			"WORKSPACE_FORBIDDEN",
+			403,
+			"Select current workspace members.",
+		);
+	}
+}
+
 // An individual toggle must never replace another member's grant, even when
 // two managers are editing the same channel at the same time.
 export const setChannelMemberAccess = createServerFn({ method: "POST" })
 	.validator(channelGrant)
 	.handler(async ({ data }) => {
-		const { workspace, db, core } = await openWorkspace(data.organizationId);
+		const scope = await openWorkspace(data.organizationId);
+		const { workspace, db } = scope;
 		assertCanManageWorkspace(workspace.memberRole);
-		const [member] = await core
-			.select({ role: organizationMember.role })
-			.from(organizationMember)
-			.where(
-				and(
-					eq(organizationMember.organizationId, workspace.id),
-					eq(organizationMember.id, data.memberId),
-				),
-			);
-		if (!member || canManageWorkspace(member.role))
-			throw appError(
-				"WORKSPACE_FORBIDDEN",
-				403,
-				"Select a current workspace member.",
-			);
+		await assertEditableMembers(scope, [data.memberId]);
 
 		const restricted = and(
 			eq(organizationChannel.id, data.channelId),
@@ -108,59 +126,81 @@ export const setChannelMemberAccess = createServerFn({ method: "POST" })
 		});
 	});
 
+async function saveChannelAccess(
+	db: WorkspaceScope["db"],
+	data: ChannelAccessInput,
+) {
+	const channel = eq(organizationChannel.id, data.channelId);
+	const target =
+		"wasRestricted" in data
+			? and(channel, eq(organizationChannel.restricted, data.wasRestricted))
+			: channel;
+	const update = db
+		.update(organizationChannel)
+		.set({
+			restricted: "restricted" in data ? data.restricted : true,
+			updatedAt: new Date(),
+		})
+		.where(target)
+		.returning({ id: organizationChannel.id });
+
+	if ("restricted" in data) {
+		// Only an explicit switch to Everyone clears all grants.
+		if (data.restricted) return await update;
+		const clear = db
+			.delete(channelMember)
+			.where(eq(channelMember.channelId, data.channelId));
+		return (await db.batch([clear, update]))[1];
+	}
+
+	// All statements in the D1 batch check visibility before the final
+	// update changes it. A stale draft therefore writes nothing.
+	const matchingChannel = db
+		.select({ id: organizationChannel.id })
+		.from(organizationChannel)
+		.where(target);
+	const remove = db
+		.delete(channelMember)
+		.where(
+			and(
+				eq(channelMember.channelId, matchingChannel),
+				sql`${channelMember.memberId} in (select value from json_each(${JSON.stringify(data.revoke)}))`,
+			),
+		);
+	const add = db
+		.insert(channelMember)
+		.select(sql`
+		select ${organizationChannel.id}, value from ${organizationChannel}, json_each(${JSON.stringify(data.grant)})
+		where ${target}
+	`)
+		.onConflictDoNothing();
+	const [, , updated] = await db.batch([remove, add, update]);
+	return updated;
+}
+
 export const updateChannelAccess = createServerFn({ method: "POST" })
 	.validator(channelAccessInput)
 	.handler(async ({ data }) => {
-		const { workspace, db, core } = await openWorkspace(data.organizationId);
-		assertCanManageWorkspace(workspace.memberRole);
-		const restricted =
-			"restricted" in data ? data.restricted : data.memberIds !== null;
-		const ids = [...new Set("memberIds" in data ? data.memberIds : [])];
-		const json = JSON.stringify(ids);
-		if (ids.length) {
-			const members = await core
-				.select({ role: organizationMember.role })
-				.from(organizationMember)
-				.where(
-					and(
-						eq(organizationMember.organizationId, workspace.id),
-						sql`${organizationMember.id} in (select value from json_each(${json}))`,
-					),
-				);
-			if (
-				members.length !== ids.length ||
-				members.some(({ role }) => canManageWorkspace(role))
-			) {
-				throw appError(
-					"WORKSPACE_FORBIDDEN",
-					403,
-					"Select current workspace members.",
-				);
-			}
+		const scope = await openWorkspace(data.organizationId);
+		assertCanManageWorkspace(scope.workspace.memberRole);
+		if ("grant" in data)
+			await assertEditableMembers(scope, [...data.grant, ...data.revoke]);
+		const [updated] = await saveChannelAccess(scope.db, data);
+		if (!updated) {
+			const existing = await scope.db
+				.select({ id: organizationChannel.id })
+				.from(organizationChannel)
+				.where(eq(organizationChannel.id, data.channelId))
+				.get();
+			if (!existing)
+				throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
+			// Start serializes only the message of a thrown Error. The editor
+			// needs to distinguish a visibility conflict from a failed request.
+			return { status: "conflict" as const };
 		}
-		const update = db
-			.update(organizationChannel)
-			.set({ restricted, updatedAt: new Date() })
-			.where(eq(organizationChannel.id, data.channelId))
-			.returning({ id: organizationChannel.id });
-		// Restricting from the dropdown must preserve grants another manager
-		// may have just added. Opening the channel or submitting the full
-		// editor replaces all grants atomically.
-		const clearGrants = db
-			.delete(channelMember)
-			.where(eq(channelMember.channelId, data.channelId));
-		const insertGrants = db.insert(channelMember).select(sql`
-			select ${organizationChannel.id}, value from ${organizationChannel}, json_each(${json})
-			where ${organizationChannel.id} = ${data.channelId}
-		`);
-		const [updated] =
-			"restricted" in data && restricted
-				? await update
-				: (await db.batch([update, clearGrants, insertGrants]))[0];
-		if (!updated)
-			throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
-		await notify(workspace, {
+		await notify(scope.workspace, {
 			type: "workspace.changed",
 			resetChannel: data.channelId,
 		});
+		return { status: "updated" as const };
 	});

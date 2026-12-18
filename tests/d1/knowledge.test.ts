@@ -79,7 +79,7 @@ test("the DM directory and ontology keep memberships and visible sources scoped 
 	]);
 	client.cookie = owner;
 	await updateChannelAccess({
-		data: { organizationId, channelId, memberIds: [] },
+		data: { organizationId, channelId, restricted: true },
 	});
 	client.cookie = guest;
 	expect(entitiesFor((await byPerson()).sources)).toEqual([]);
@@ -147,7 +147,7 @@ test("knowledge follows its source across grants, soft deletes, and workspace bo
 	expect((await lookup()).sources).toHaveLength(2);
 	client.cookie = owner;
 	await updateChannelAccess({
-		data: { organizationId, channelId, memberIds: [] },
+		data: { organizationId, channelId, restricted: true },
 	});
 	client.cookie = guest;
 	expect((await lookup()).sources).toEqual([]);

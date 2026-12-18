@@ -89,7 +89,7 @@ test("private files and mentions follow channel grants, including file-only mess
 		{ id: root, body: "diagram.svg, chart.png" },
 	]);
 	client.cookie = owner;
-	await updateChannelAccess({ data: { ...scope, memberIds: [] } });
+	await updateChannelAccess({ data: { ...scope, restricted: true } });
 	expect(await people()).toEqual([]);
 	await expect(publish({ data: reply })).rejects.toMatchObject({ status: 403 });
 	client.cookie = member;
@@ -215,7 +215,7 @@ test("video previews verify their bytes and stream only authorized ranges", asyn
 	expect(await old.text()).toBe("abcdef");
 	client.cookie = owner;
 	await updateChannelAccess({
-		data: { organizationId, channelId, memberIds: [] },
+		data: { organizationId, channelId, restricted: true },
 	});
 	client.cookie = viewer;
 	expect((await read(0, "bytes=0-1")).status).toBe(404);

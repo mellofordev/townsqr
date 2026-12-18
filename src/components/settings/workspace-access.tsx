@@ -1,4 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
 	NewInvitation,
@@ -17,18 +16,17 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { CopyInviteLink } from "#/components/workspace/invite.tsx";
 import { revokeWorkspaceInvitation } from "#/functions/workspace-admin.ts";
-import { mutationToast } from "#/lib/mutation-toast.ts";
-import { workspaceAccessOptions } from "#/store/access.ts";
-import { userKeys } from "#/store/query-keys.ts";
+import {
+	useWorkspaceAccess,
+	type WorkspaceAccessAction,
+} from "#/store/access.ts";
 import type { Workspace } from "#/types/workspace.ts";
 
-type Confirmation = {
+type Confirmation = WorkspaceAccessAction & {
 	title: string;
 	description: string;
 	label: string;
-	success: string;
 	destructive?: boolean;
-	run: () => Promise<void>;
 };
 
 export type AccessActions = {
@@ -37,31 +35,16 @@ export type AccessActions = {
 };
 
 export function WorkspaceAccess({ workspace }: { workspace: Workspace }) {
-	const client = useQueryClient();
 	const organizationId = workspace.id;
-	const workspaceKey = userKeys(workspace.user.id).workspace;
-	const access = useQuery(workspaceAccessOptions(workspace));
 	const [action, setAction] = useState<Confirmation>();
 	const [open, setOpen] = useState(false);
 	function confirm(action: Confirmation) {
 		setAction(action);
 		setOpen(true);
 	}
-	const change = useMutation({
-		mutationFn: (action: Confirmation) => action.run(),
-		...mutationToast<Confirmation>({
-			loading: "Updating workspace access…",
-			success: (action) => action.success,
-			error:
-				"Could not update workspace access. Check your permissions and try again.",
-		}),
-		onSuccess: async () => {
-			await client.invalidateQueries({ queryKey: workspaceKey });
-			setOpen(false);
-		},
-		// A different manager may have already changed this setting.
-		onError: () => void client.invalidateQueries({ queryKey: workspaceKey }),
-	});
+	const { access, change } = useWorkspaceAccess(workspace, () =>
+		setOpen(false),
+	);
 	if (access.isPending)
 		return (
 			<output className="mt-8 block px-4 text-muted-foreground">

@@ -13,12 +13,25 @@ export const channelGrant = channelTarget.extend({
 	memberId,
 	granted: z.boolean(),
 });
-export const channelAccessInput = z.union([
-	channelTarget.extend({ restricted: z.boolean() }),
-	// Opening a channel clears grants. An empty list means admin-only.
-	channelTarget.extend({ memberIds: z.array(memberId).nullable() }),
+const channelAccessChange = z.union([
+	z.object({ restricted: z.boolean() }),
+	// A settings draft changes only the selected members. Its visibility
+	// must still match the channel when the server applies the edits.
+	z
+		.object({
+			wasRestricted: z.boolean(),
+			grant: z.array(memberId),
+			revoke: z.array(memberId),
+		})
+		.refine(({ grant, revoke }) => {
+			const removed = new Set(revoke);
+			return !grant.some((id) => removed.has(id));
+		}, "A member cannot be granted and revoked at the same time."),
 ]);
+export const channelAccessInput = channelTarget.and(channelAccessChange);
 export type ChannelGrant = z.input<typeof channelGrant>;
+export type GrantChange = Pick<ChannelGrant, "memberId" | "granted">;
+export type ChannelAccessChange = z.input<typeof channelAccessChange>;
 export type ChannelAccessInput = z.input<typeof channelAccessInput>;
 
 export const joinWorkspace = z.object({

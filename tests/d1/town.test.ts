@@ -176,7 +176,7 @@ test("Town messages, live updates and video signals are limited to authorized ch
 	a.events.length = 0;
 	client.cookie = owner;
 	await updateChannelAccess({
-		data: { organizationId, channelId: general.id, memberIds: [] },
+		data: { organizationId, channelId: general.id, restricted: true },
 	});
 	await vi.waitFor(() => expect(b.closed).toHaveBeenCalledWith(4003));
 	expect((await open(guest)).status).toBe(404);

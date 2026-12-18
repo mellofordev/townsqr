@@ -1,5 +1,4 @@
 import { LockSimpleIcon, UsersIcon } from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { SettingsGroup } from "#/components/settings/layout.tsx";
@@ -7,10 +6,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { RadioGroupItem } from "#/components/ui/radio-group.tsx";
-import { updateChannelAccess } from "#/functions/channel-access.ts";
-import { mutationToast } from "#/lib/mutation-toast.ts";
-import { channelAccessOptions } from "#/store/access.ts";
-import { invalidateWorkspace } from "#/store/workspace.ts";
+import { useChannelAccess } from "#/store/access.ts";
 import type { ChannelAccessData as Access } from "#/types/access.ts";
 import type { Channel, Workspace } from "#/types/workspace.ts";
 
@@ -36,10 +32,7 @@ export function ChannelAccess({
 	workspace: Workspace;
 	channel: Channel;
 }) {
-	const client = useQueryClient();
-	const target = { organizationId: workspace.id, channelId: channel.id };
-	const options = channelAccessOptions(workspace, channel);
-	const access = useQuery(options);
+	const { access, save } = useChannelAccess(workspace, channel);
 	if (access.isPending)
 		return (
 			<output className="block px-2 py-2 text-sm text-muted-foreground">
@@ -56,56 +49,62 @@ export function ChannelAccess({
 			</div>
 		);
 	}
-	async function onSave(memberIds: string[] | null) {
-		await updateChannelAccess({ data: { ...target, memberIds } });
-		await Promise.all([
-			client.invalidateQueries({ queryKey: options.queryKey }),
-			invalidateWorkspace(client, workspace),
-		]);
-	}
-	return <AccessForm access={access.data} onSave={onSave} />;
+	return (
+		<AccessForm
+			key={`${channel.id}-${access.data.restricted}`}
+			access={access.data}
+			save={save}
+		/>
+	);
 }
 
 type EditorProps = {
 	access: Access;
-	onSave: (memberIds: string[] | null) => Promise<void>;
+	save: ReturnType<typeof useChannelAccess>["save"];
 };
 
-function useAccessDraft({ access, onSave }: EditorProps) {
-	const [draft, setDraft] = useState<{
-		restricted: boolean;
-		ids: Set<string>;
-	}>();
+function useAccessDraft({ access, save }: EditorProps) {
+	const [restricted, setRestricted] = useState(access.restricted);
+	const [edits, setEdits] = useState(new Map<string, boolean>());
 	const [filter, setFilter] = useState("");
-	const save = useMutation({
-		mutationFn: onSave,
-		onSuccess: () => setDraft(undefined),
-		...mutationToast({
-			loading: "Saving channel access…",
-			success: "Channel access updated.",
-			error: "Could not save access. Try again.",
-		}),
-	});
-	const { members } = access;
-	const selected = members.filter((m) => m.selected && !m.automatic);
-	const restricted = draft?.restricted ?? access.restricted;
-	const ids = draft?.ids ?? new Set(selected.map((m) => m.id));
+	function reset() {
+		setRestricted(access.restricted);
+		setEdits(new Map());
+	}
+	// Overlay only deliberate changes on the latest roster from the server.
+	const ids = new Set<string>();
+	const grant: string[] = [];
+	const revoke: string[] = [];
+	for (const member of access.members) {
+		if (member.automatic) continue;
+		const selected = edits.get(member.id) ?? member.selected;
+		if (selected) ids.add(member.id);
+		if (selected !== member.selected)
+			(selected ? grant : revoke).push(member.id);
+	}
 	const changed =
 		restricted !== access.restricted ||
-		(restricted &&
-			(selected.length !== ids.size || selected.some((m) => !ids.has(m.id))));
-	const count = members.filter((m) => m.automatic || ids.has(m.id)).length;
-	const matches = members.filter((m) =>
+		(restricted && grant.length + revoke.length > 0);
+	const count = access.members.filter(
+		(m) => m.automatic || ids.has(m.id),
+	).length;
+	const matches = access.members.filter((m) =>
 		`${m.name} ${m.email}`.toLowerCase().includes(filter.trim().toLowerCase()),
 	);
-	function selectMember(id: string, checked: boolean) {
-		const next = new Set(ids);
-		if (checked) next.add(id);
-		else next.delete(id);
-		setDraft({ restricted, ids: next });
+	function selectMember(member: Access["members"][number], checked: boolean) {
+		const next = new Map(edits);
+		if (checked === member.selected) next.delete(member.id);
+		else next.set(member.id, checked);
+		setEdits(next);
 	}
 	function submit() {
-		if (changed && !save.isPending) save.mutate(restricted ? [...ids] : null);
+		if (!changed || save.isPending) return;
+		save.mutate(
+			restricted
+				? { wasRestricted: access.restricted, grant, revoke }
+				: { restricted: false },
+			{ onSuccess: reset },
+		);
 	}
 	return {
 		restricted,
@@ -119,14 +118,14 @@ function useAccessDraft({ access, onSave }: EditorProps) {
 		submit,
 		setRestricted: (restricted: boolean) => {
 			setFilter("");
-			setDraft({ restricted, ids });
+			setRestricted(restricted);
 		},
-		reset: () => setDraft(undefined),
+		reset,
 		saving: save.isPending,
 	};
 }
 
-export function AccessForm({ access, onSave }: EditorProps) {
+function AccessForm({ access, save }: EditorProps) {
 	const { members } = access;
 	const {
 		restricted,
@@ -141,7 +140,7 @@ export function AccessForm({ access, onSave }: EditorProps) {
 		setRestricted,
 		reset,
 		saving,
-	} = useAccessDraft({ access, onSave });
+	} = useAccessDraft({ access, save });
 	return (
 		<form
 			onSubmit={(event) => {
@@ -218,7 +217,7 @@ export function AccessForm({ access, onSave }: EditorProps) {
 									<Checkbox
 										checked={m.automatic || ids.has(m.id)}
 										disabled={m.automatic}
-										onChange={(e) => selectMember(m.id, e.target.checked)}
+										onChange={(e) => selectMember(m, e.target.checked)}
 									/>
 								</label>
 							))}

@@ -21,15 +21,17 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 import { DeleteAction } from "#/components/delete-menu.tsx";
 import { Feed } from "#/components/feed/feed.tsx";
-import { AccessForm } from "#/components/settings/channel-access.tsx";
+import { ChannelAccess } from "#/components/settings/channel-access.tsx";
 import { WorkspaceChannelAccess } from "#/components/settings/workspace-channel-access.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { ChannelMenu } from "#/components/workspace/channel-menu.tsx";
 import {
+	getChannelAccess,
 	setChannelMemberAccess,
 	updateChannelAccess,
 } from "#/functions/channel-access.ts";
 import { deleteChannel } from "#/functions/channels.ts";
+import { channelAccessOptions } from "#/store/access.ts";
 import { userKeys, workspaceKeys } from "#/store/query-keys.ts";
 import { channelId, postId, workspaceId } from "#/types/model.ts";
 import type { Workspace } from "#/types/workspace.ts";
@@ -38,6 +40,7 @@ vi.mock("#/functions/workspace.ts", () => ({}));
 vi.mock("#/functions/workspace-admin.ts", () => ({}));
 vi.mock("#/functions/channels.ts", () => ({ deleteChannel: vi.fn() }));
 vi.mock("#/functions/channel-access.ts", () => ({
+	getChannelAccess: vi.fn(),
 	setChannelMemberAccess: vi.fn(),
 	updateChannelAccess: vi.fn(),
 }));
@@ -192,14 +195,15 @@ test("restricted access preserves admins, supports selecting members and keeps e
 			},
 		],
 	};
-	const onSave = vi.fn().mockRejectedValueOnce(new Error("Offline"));
+	vi.mocked(getChannelAccess).mockResolvedValueOnce(access);
+	vi.mocked(updateChannelAccess).mockRejectedValueOnce(new Error("Offline"));
 	render(
 		<QueryClientProvider client={new QueryClient()}>
-			<AccessForm access={access} onSave={onSave} />
+			<ChannelAccess workspace={workspace} channel={channel} />
 			<Toaster theme="light" />
 		</QueryClientProvider>,
 	);
-	const save = screen.getByRole("button", { name: "Save changes" });
+	const save = await screen.findByRole("button", { name: "Save changes" });
 	expect(save).toHaveProperty("disabled", true);
 	fireEvent.click(screen.getByRole("radio", { name: /Restricted/ }));
 	const admin = screen.getByRole("checkbox", { name: /Alex/ });
@@ -213,7 +217,13 @@ test("restricted access preserves admins, supports selecting members and keeps e
 			'[data-type="error"]',
 		),
 	).toBeTruthy();
-	expect(onSave.mock.calls[0]?.[0]).toEqual(["b"]);
+	expect(vi.mocked(updateChannelAccess).mock.calls[0]?.[0].data).toEqual({
+		organizationId: workspace.id,
+		channelId: channel.id,
+		wasRestricted: false,
+		grant: ["b"],
+		revoke: [],
+	});
 	expect(member).toHaveProperty("checked", true);
 	fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 	expect(screen.getByRole("radio", { name: /Everyone/ })).toHaveProperty(
@@ -253,6 +263,7 @@ function renderCard(restricted = false) {
 					: c,
 			),
 		};
+		return { status: "updated" };
 	});
 	vi.mocked(setChannelMemberAccess).mockResolvedValue(undefined);
 	function Card() {
@@ -400,4 +411,99 @@ test("a failed member or visibility save restores the current access", async () 
 			name: /Manage access for #Design, currently Restricted/,
 		}),
 	).toBeTruthy();
+});
+
+function renderRestrictedEditor() {
+	const client = new QueryClient();
+	const members = ["Bea", "Jay"].map((name) => ({
+		id: name,
+		selected: name === "Bea",
+		name,
+		email: `${name}@example.com`,
+		role: "member",
+		automatic: false,
+	}));
+	vi.mocked(getChannelAccess).mockResolvedValueOnce({
+		restricted: true,
+		members,
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<ChannelAccess workspace={workspace} channel={channel} />
+			<Toaster theme="light" />
+		</QueryClientProvider>,
+	);
+	return { client, members };
+}
+
+test("a full settings draft does not silently restore a member removed by another manager", async () => {
+	const { client, members } = renderRestrictedEditor();
+	fireEvent.click(await screen.findByRole("checkbox", { name: /Jay/ }));
+	const current = {
+		restricted: true,
+		members: members.map((m) => ({ ...m, selected: false })),
+	};
+	vi.mocked(getChannelAccess)
+		.mockResolvedValueOnce(current)
+		.mockResolvedValueOnce({
+			...current,
+			members: current.members.map((m) => ({
+				...m,
+				selected: m.name === "Jay",
+			})),
+		});
+	vi.mocked(updateChannelAccess).mockResolvedValueOnce({ status: "updated" });
+	await client.invalidateQueries({
+		queryKey: channelAccessOptions(workspace, channel).queryKey,
+	});
+	await waitFor(() =>
+		expect(screen.getByRole("checkbox", { name: /Bea/ })).toHaveProperty(
+			"checked",
+			false,
+		),
+	);
+	expect(screen.getByRole("checkbox", { name: /Jay/ })).toHaveProperty(
+		"checked",
+		true,
+	);
+	const save = screen.getByRole("button", { name: "Save changes" });
+	fireEvent.click(save);
+	await waitFor(() =>
+		expect(updateChannelAccess).toHaveBeenCalledWith({
+			data: {
+				organizationId: workspace.id,
+				channelId: channel.id,
+				wasRestricted: true,
+				grant: ["Jay"],
+				revoke: [],
+			},
+		}),
+	);
+	await waitFor(() => expect(save).toHaveProperty("disabled", true));
+	expect(getChannelAccess).toHaveBeenCalledTimes(3);
+});
+
+test("a rejected visibility change refreshes the editor before another save", async () => {
+	const { members } = renderRestrictedEditor();
+	vi.mocked(updateChannelAccess).mockResolvedValueOnce({ status: "conflict" });
+	vi.mocked(getChannelAccess).mockResolvedValueOnce({
+		restricted: false,
+		members: members.map((m) => ({ ...m, selected: false })),
+	});
+	fireEvent.click(await screen.findByRole("checkbox", { name: /Jay/ }));
+	fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+	await screen.findByText(
+		"Channel visibility changed. Review access and try again.",
+	);
+	await waitFor(() =>
+		expect(screen.getByRole("radio", { name: /Everyone/ })).toHaveProperty(
+			"checked",
+			true,
+		),
+	);
+	expect(screen.getByRole("button", { name: "Save changes" })).toHaveProperty(
+		"disabled",
+		true,
+	);
+	expect(screen.queryByRole("checkbox", { name: /Jay/ })).toBeNull();
 });

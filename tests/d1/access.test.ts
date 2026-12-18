@@ -105,7 +105,7 @@ test("only owners can grant and remove admin access within their own workspace",
 	const workspace = await getWorkspaceSummary();
 	expect.assert(workspace?.inviteCode);
 	const channel = { ...data, channelId: itemAt(workspace.channels).id };
-	await updateChannelAccess({ data: { ...channel, memberIds: [] } });
+	await updateChannelAccess({ data: { ...channel, restricted: true } });
 	const bob = await login("bob");
 	const other = await setup("Other");
 	const foreign = itemAt((await getWorkspaceAccess({ data: other })).members);
@@ -162,7 +162,9 @@ test("removal protects the owner, preserves other workspaces and clears restrict
 		data: {
 			...data,
 			channelId: itemAt(workspace.channels).id,
-			memberIds: [member.id],
+			wasRestricted: false,
+			grant: [member.id],
+			revoke: [],
 		},
 	});
 	await changeMemberRole({
