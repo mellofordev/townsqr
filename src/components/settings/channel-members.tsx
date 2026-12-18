@@ -2,6 +2,7 @@ import { UserPlusIcon, XIcon } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import type { WorkspaceMember as Member } from "#/types/access.ts";
 import type { ChannelGrant } from "#/types/model.ts";
@@ -122,9 +123,7 @@ export function ChannelMembers({
 										{m.email}
 									</span>
 								</span>
-								<input
-									type="checkbox"
-									className="size-4 shrink-0 accent-foreground"
+								<Checkbox
 									checked={ids.has(m.id)}
 									disabled={saving}
 									aria-disabled={pendingByMember.has(m.id)}

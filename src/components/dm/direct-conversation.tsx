@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
 import { MessageRows } from "#/components/dm/message-rows.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Textarea } from "#/components/ui/textarea.tsx";
 import { getDirectMessages } from "#/functions/direct-messages.ts";
 import { useDirectDraft } from "#/hooks/use-direct-draft.ts";
 import { directMessageOptions } from "#/store/direct-messages.ts";
@@ -191,14 +192,14 @@ function Chat({
 						draft.submit();
 					}}
 				>
-					<textarea
+					<Textarea
 						aria-label={placeholder}
 						placeholder={placeholder}
 						rows={1}
 						maxLength={maxBodyLength}
 						value={draft.body}
 						readOnly={draft.pending}
-						className="field-sizing-content max-h-[min(30dvh,12rem)] min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-5 outline-none placeholder:text-muted-foreground sm:text-body sm:leading-5 pointer-coarse:py-2.5"
+						className="field-sizing-content max-h-[min(30dvh,12rem)] flex-1 py-1.5 leading-5 sm:text-body sm:leading-5 pointer-coarse:py-2.5"
 						onChange={(event) => draft.edit(event.target.value)}
 						onKeyDown={(event) => {
 							if (

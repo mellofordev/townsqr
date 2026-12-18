@@ -1,7 +1,11 @@
-import { Popover } from "@base-ui/react/popover";
 import { type ReactNode, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "#/components/ui/popover.tsx";
 import {
 	Tooltip,
 	TooltipContent,
@@ -53,11 +57,11 @@ export function Picker({
 }) {
 	const [open, setOpen] = useState(false);
 	return (
-		<Popover.Root open={open} onOpenChange={setOpen}>
+		<Popover open={open} onOpenChange={setOpen}>
 			<Tooltip>
 				<TooltipTrigger
 					render={
-						<Popover.Trigger
+						<PopoverTrigger
 							render={
 								<Button
 									type="button"
@@ -73,23 +77,16 @@ export function Picker({
 				</TooltipTrigger>
 				<TooltipContent>{label}</TooltipContent>
 			</Tooltip>
-			<Popover.Portal>
-				<Popover.Positioner
-					side="top"
-					align="start"
-					sideOffset={6}
-					className="z-[60]"
-				>
-					<Popover.Popup
-						finalFocus={false}
-						aria-label={label}
-						className="ui-popup max-w-[90vw] origin-(--transform-origin) rounded-xl bg-popover p-2 text-foreground shadow-(--float)"
-					>
-						{children(() => setOpen(false))}
-					</Popover.Popup>
-				</Popover.Positioner>
-			</Popover.Portal>
-		</Popover.Root>
+			<PopoverContent
+				side="top"
+				align="start"
+				finalFocus={false}
+				aria-label={label}
+				className="ui-popup"
+			>
+				{children(() => setOpen(false))}
+			</PopoverContent>
+		</Popover>
 	);
 }
 

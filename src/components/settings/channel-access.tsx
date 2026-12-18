@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { SettingsGroup } from "#/components/settings/layout.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { RadioGroupItem } from "#/components/ui/radio-group.tsx";
 import { updateChannelAccess } from "#/functions/channel-access.ts";
 import { mutationToast } from "#/lib/mutation-toast.ts";
 import { channelAccessOptions } from "#/store/access.ts";
@@ -166,9 +168,7 @@ export function AccessForm({ access, onSave }: EditorProps) {
 									{description}
 								</span>
 							</span>
-							<input
-								className="size-4 accent-foreground"
-								type="radio"
+							<RadioGroupItem
 								name="access"
 								checked={restricted === value}
 								onChange={() => setRestricted(value)}
@@ -215,9 +215,7 @@ export function AccessForm({ access, onSave }: EditorProps) {
 											{m.role}
 										</span>
 									)}
-									<input
-										type="checkbox"
-										className="size-4 shrink-0 accent-foreground"
+									<Checkbox
 										checked={m.automatic || ids.has(m.id)}
 										disabled={m.automatic}
 										onChange={(e) => selectMember(m.id, e.target.checked)}

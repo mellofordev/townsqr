@@ -13,6 +13,7 @@ import {
 	PasswordSettings,
 	SessionSettings,
 } from "#/components/settings/security.tsx";
+import { Switch } from "#/components/ui/switch.tsx";
 import { getAccountInfo, updateAvatar } from "#/functions/account.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { invalidateProfile } from "#/store/query-keys.ts";
@@ -105,16 +106,11 @@ function AccountPage() {
 							</div>
 						</SettingsRow>
 						<SettingsRow title="Dark mode">
-							<button
-								type="button"
-								role="switch"
+							<Switch
 								aria-label="Dark mode"
-								aria-checked={dark}
-								className="ui-control flex h-5 w-9 items-center rounded-full bg-foreground/20 p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-foreground"
-								onClick={() => setDark(!dark)}
-							>
-								<span className="ui-switch-thumb size-4 rounded-full bg-background shadow-sm dark:translate-x-4" />
-							</button>
+								checked={dark}
+								onCheckedChange={setDark}
+							/>
 						</SettingsRow>
 					</SettingsGroup>
 				</section>

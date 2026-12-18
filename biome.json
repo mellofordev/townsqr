@@ -1,10 +1,6 @@
 {
 	"$schema": "https://biomejs.dev/schemas/2.4.5/schema.json",
-	"vcs": {
-		"enabled": false,
-		"clientKind": "git",
-		"useIgnoreFile": false
-	},
+	"vcs": { "enabled": false, "clientKind": "git", "useIgnoreFile": false },
 	"files": {
 		"ignoreUnknown": false,
 		"includes": [
@@ -19,10 +15,7 @@
 			"!**/src/styles.css"
 		]
 	},
-	"formatter": {
-		"enabled": true,
-		"indentStyle": "tab"
-	},
+	"formatter": { "enabled": true, "indentStyle": "tab" },
 	"assist": { "actions": { "source": { "organizeImports": "on" } } },
 	"linter": {
 		"enabled": true,
@@ -33,12 +26,24 @@
 				"noMisusedPromises": "error"
 			},
 			"style": { "noNonNullAssertion": "error", "useImportType": "error" },
-			"suspicious": { "noExplicitAny": "error", "noTsIgnore": "error" }
+			"suspicious": { "noExplicitAny": "error", "noTsIgnore": "error" },
+			"a11y": {
+				"noLabelWithoutControl": {
+					"level": "error",
+					"options": {
+						"inputComponents": [
+							"Checkbox",
+							"Input",
+							"NativeSelect",
+							"RadioGroupItem",
+							"Switch",
+							"Textarea"
+						],
+						"labelComponents": ["Label"]
+					}
+				}
+			}
 		}
 	},
-	"javascript": {
-		"formatter": {
-			"quoteStyle": "double"
-		}
-	}
+	"javascript": { "formatter": { "quoteStyle": "double" } }
 }

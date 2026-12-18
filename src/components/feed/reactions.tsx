@@ -1,9 +1,13 @@
-import { Popover } from "@base-ui/react/popover";
 import { SmileyIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "#/components/ui/popover.tsx";
 import {
 	Tooltip,
 	TooltipContent,
@@ -89,44 +93,41 @@ export function ReactionPicker({
 		</>
 	);
 	return (
-		<Popover.Root open={open} onOpenChange={setOpen}>
+		<Popover open={open} onOpenChange={setOpen}>
 			{compact ? (
 				<Tooltip>
-					<TooltipTrigger render={<Popover.Trigger render={button} />}>
+					<TooltipTrigger render={<PopoverTrigger render={button} />}>
 						{content}
 					</TooltipTrigger>
 					<TooltipContent>Add reaction</TooltipContent>
 				</Tooltip>
 			) : (
-				<Popover.Trigger render={button}>{content}</Popover.Trigger>
+				<PopoverTrigger render={button}>{content}</PopoverTrigger>
 			)}
-			<Popover.Portal>
-				<Popover.Positioner side="top" sideOffset={6} className="z-50">
-					<Popover.Popup
-						aria-label="Reactions"
-						className="ui-popup flex origin-(--transform-origin) gap-0.5 rounded-full bg-popover/90 p-1 backdrop-blur-xl backdrop-saturate-150 shadow-(--float)"
+			<PopoverContent
+				side="top"
+				aria-label="Reactions"
+				className="ui-popup flex gap-0.5 rounded-full bg-popover/90 p-1 backdrop-blur-xl backdrop-saturate-150"
+			>
+				{reactions.map((emoji) => (
+					<Button
+						key={emoji}
+						variant="ghost"
+						size="icon"
+						className="text-lg aria-pressed:bg-foreground/[0.07]"
+						aria-pressed={props.entry.reactions.some(
+							(r) => r.emoji === emoji && r.mine,
+						)}
+						disabled={change.isPending}
+						onClick={() => {
+							setOpen(false);
+							change.mutate(emoji);
+						}}
 					>
-						{reactions.map((emoji) => (
-							<Button
-								key={emoji}
-								variant="ghost"
-								size="icon"
-								className="text-lg aria-pressed:bg-foreground/[0.07]"
-								aria-pressed={props.entry.reactions.some(
-									(r) => r.emoji === emoji && r.mine,
-								)}
-								disabled={change.isPending}
-								onClick={() => {
-									setOpen(false);
-									change.mutate(emoji);
-								}}
-							>
-								{emoji}
-							</Button>
-						))}
-					</Popover.Popup>
-				</Popover.Positioner>
-			</Popover.Portal>
-		</Popover.Root>
+						{emoji}
+					</Button>
+				))}
+			</PopoverContent>
+		</Popover>
 	);
 }

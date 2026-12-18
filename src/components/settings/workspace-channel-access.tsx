@@ -1,4 +1,3 @@
-import { Menu } from "@base-ui/react/menu";
 import {
 	CaretDownIcon,
 	CheckIcon,
@@ -20,6 +19,7 @@ import { Button } from "#/components/ui/button.tsx";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
+	DropdownMenuRadioGroup,
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
@@ -182,7 +182,7 @@ function ChannelAccessRow({
 						aria-label={`Access to #${channel.name}`}
 						className="w-56 max-w-[calc(100vw-1.5rem)]"
 					>
-						<Menu.RadioGroup
+						<DropdownMenuRadioGroup
 							value={restricted}
 							onValueChange={(next: boolean) => {
 								if (next !== restricted) visibility.mutate(next);
@@ -208,7 +208,7 @@ function ChannelAccessRow({
 								</span>
 								{restricted && <CheckIcon weight="bold" />}
 							</DropdownMenuRadioItem>
-						</Menu.RadioGroup>
+						</DropdownMenuRadioGroup>
 					</DropdownMenuContent>
 				</DropdownMenu>
 			</div>

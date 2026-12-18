@@ -1,4 +1,3 @@
-import { Menu } from "@base-ui/react/menu";
 import {
 	BuildingsIcon,
 	CaretRightIcon,
@@ -22,6 +21,8 @@ import {
 	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuSub,
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
@@ -48,10 +49,6 @@ type Profile = Pick<
 >;
 
 type MenuProps = { workspace: Profile; close?: () => void };
-
-function Divider() {
-	return <Menu.Separator className="-mx-1 my-1 h-px bg-border" />;
-}
 
 export function ProfileMenu({ workspace, close }: MenuProps) {
 	const { user } = workspace;
@@ -103,7 +100,7 @@ export function ProfileMenu({ workspace, close }: MenuProps) {
 							</p>
 						</div>
 					</div>
-					<Divider />
+					<DropdownMenuSeparator />
 					<DropdownMenuItem
 						render={
 							<Link
@@ -129,7 +126,7 @@ export function ProfileMenu({ workspace, close }: MenuProps) {
 						Sign-in and security
 					</DropdownMenuItem>
 					<ThemeSwitch />
-					<Divider />
+					<DropdownMenuSeparator />
 					{workspace.canManageWorkspace && (
 						<DropdownMenuItem
 							render={<Link to="/settings/workspace" onClick={close} />}
@@ -145,7 +142,7 @@ export function ProfileMenu({ workspace, close }: MenuProps) {
 						</DropdownMenuItem>
 					)}
 					<WorkspaceSwitcher workspace={workspace} close={close} />
-					<Divider />
+					<DropdownMenuSeparator />
 					<DropdownMenuItem
 						closeOnClick={false}
 						disabled={logout.isPending}
@@ -180,7 +177,7 @@ function WorkspaceSwitcher({ workspace, close }: MenuProps) {
 		},
 	});
 	return (
-		<Menu.SubmenuRoot>
+		<DropdownMenuSub>
 			<DropdownMenuSubTrigger>
 				<SquaresFourIcon className="text-muted-foreground" />
 				Switch workspace
@@ -206,13 +203,13 @@ function WorkspaceSwitcher({ workspace, close }: MenuProps) {
 						{item.id === workspace.id && <CheckIcon className="ml-auto" />}
 					</DropdownMenuItem>
 				))}
-				<Divider />
+				<DropdownMenuSeparator />
 				<DropdownMenuItem render={<Link to="/join" onClick={close} />}>
 					<PlusIcon />
 					Join workspace
 				</DropdownMenuItem>
 			</DropdownMenuContent>
-		</Menu.SubmenuRoot>
+		</DropdownMenuSub>
 	);
 }
 

@@ -1,4 +1,3 @@
-import { Collapsible } from "@base-ui/react/collapsible";
 import {
 	CaretRightIcon,
 	GraphIcon,
@@ -9,6 +8,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "#/components/ui/collapsible.tsx";
 import {
 	Dialog,
 	DialogContent,
@@ -70,20 +74,17 @@ export function Navigation({
 				<GraphIcon />
 				Ontology
 			</Link>
-			<Collapsible.Root
-				defaultOpen
-				className="mt-5 flex min-h-0 flex-1 flex-col"
-			>
+			<Collapsible defaultOpen className="mt-5 flex min-h-0 flex-1 flex-col">
 				<div className="mb-0.5 flex shrink-0 items-center justify-between pr-1">
-					<Collapsible.Trigger className="ui-row flex h-7 min-w-0 flex-1 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-10">
+					<CollapsibleTrigger className="ui-row flex h-7 min-w-0 flex-1 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-10">
 						Channels
 						<CaretRightIcon className="ui-disclosure size-3" />
-					</Collapsible.Trigger>
+					</CollapsibleTrigger>
 					{workspace.canManageWorkspace && (
 						<CreateChannel workspace={workspace} close={close} />
 					)}
 				</div>
-				<Collapsible.Panel className="ui-channel-list min-h-0 overflow-y-auto overscroll-y-contain">
+				<CollapsibleContent className="ui-channel-list min-h-0 overflow-y-auto overscroll-y-contain">
 					{workspace.channels.map((item) => (
 						<Link
 							key={item.id}
@@ -96,8 +97,8 @@ export function Navigation({
 							<span className="truncate">{item.name}</span>
 						</Link>
 					))}
-				</Collapsible.Panel>
-			</Collapsible.Root>
+				</CollapsibleContent>
+			</Collapsible>
 			{workspace.inviteCode && (
 				<div className="mt-2 flex h-10 shrink-0 items-center">
 					<Invite code={workspace.inviteCode} />

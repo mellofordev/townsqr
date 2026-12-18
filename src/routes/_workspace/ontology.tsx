@@ -12,6 +12,7 @@ import {
 } from "#/components/ontology/ontology-graph.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { NativeSelect } from "#/components/ui/native-select.tsx";
 import { Navigation } from "#/components/workspace/navigation.tsx";
 import { WorkspaceShell } from "#/components/workspace/shell.tsx";
 import {
@@ -236,22 +237,23 @@ function Explorer({
 			>
 				<div className="flex shrink-0 items-center gap-3 border-b px-3 sm:gap-4 sm:px-4">
 					{(["Sources", "Entities"] as const).map((tab) => (
-						<button
+						<Button
+							variant="ghost"
 							key={tab}
 							type="button"
 							aria-pressed={tab === view}
-							className="flex h-11 items-center gap-1.5 border-b-2 border-transparent text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground aria-pressed:text-foreground"
+							className="h-11 rounded-none border-0 border-b-2 px-0 text-muted-foreground hover:bg-transparent aria-pressed:border-foreground aria-pressed:text-foreground pointer-coarse:h-11"
 							onClick={() => setView(tab)}
 						>
 							{tab}
 							<span className="text-xs text-muted-foreground tabular-nums">
 								{tab === "Sources" ? shown.length : entities.length}
 							</span>
-						</button>
+						</Button>
 					))}
-					<select
+					<NativeSelect
 						aria-label="Filter posts by tag type"
-						className="ml-auto h-8 min-w-0 max-w-28 rounded-md bg-(--field) px-1.5 text-xs font-medium"
+						className="ml-auto max-w-28"
 						value={tagKind ?? ""}
 						onChange={(event) => {
 							const kind = conceptKind.safeParse(event.target.value).data;
@@ -263,7 +265,7 @@ function Explorer({
 						<option value="team">Teams</option>
 						<option value="decision">Decisions</option>
 						<option value="topic">Topics</option>
-					</select>
+					</NativeSelect>
 				</div>
 				<div
 					key={JSON.stringify([view, pair])}
@@ -273,15 +275,16 @@ function Explorer({
 						"Sources" ? (
 						<>
 							{selected && (
-								<button
+								<Button
+									variant="ghost"
 									type="button"
-									className="mb-1 flex w-full items-center justify-between gap-2 rounded-lg bg-muted p-2.5 text-left text-xs font-medium [overflow-wrap:anywhere]"
+									className="mb-1 h-auto w-full justify-between gap-2 rounded-lg bg-muted p-2.5 text-left text-xs whitespace-normal [overflow-wrap:anywhere] pointer-coarse:h-auto"
 									onClick={() => setPair(undefined)}
 								>
 									{connectionLabel(selected)}{" "}
 									<XIcon className="size-4 shrink-0" />
 									<span className="sr-only">Clear connection</span>
-								</button>
+								</Button>
 							)}
 							{shown.map((source) => (
 								<article
@@ -310,7 +313,7 @@ function Explorer({
 						</>
 					) : (
 						<>
-							<select
+							<NativeSelect
 								value={kind}
 								onChange={(event) => setKind(event.target.value)}
 								aria-label="Filter entities by type"
@@ -322,7 +325,7 @@ function Explorer({
 										{item.charAt(0).toUpperCase() + item.slice(1)}
 									</option>
 								))}
-							</select>
+							</NativeSelect>
 							{entities
 								.filter((node) => !kind || node.ref.kind === kind)
 								.map((node) => (

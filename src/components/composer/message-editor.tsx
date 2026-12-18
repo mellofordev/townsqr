@@ -1,4 +1,3 @@
-import { Popover } from "@base-ui/react/popover";
 import {
 	AtIcon,
 	CodeIcon,
@@ -16,6 +15,8 @@ import { Avatar } from "#/components/avatar.tsx";
 import { Picker, TagForm, Tool } from "#/components/composer/editor-tools.tsx";
 import { PendingFiles } from "#/components/media/attachments.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Popover, PopoverContent } from "#/components/ui/popover.tsx";
+import { Textarea } from "#/components/ui/textarea.tsx";
 import type { useComposer } from "#/hooks/use-composer.ts";
 import { cn } from "#/lib/utils.ts";
 import { mentionOptions } from "#/store/feed.ts";
@@ -137,7 +138,7 @@ export function MessageEditor({
 					</Tool>
 				</div>
 			)}
-			<textarea
+			<Textarea
 				ref={field}
 				data-corner="top-left"
 				aria-label={label}
@@ -152,7 +153,7 @@ export function MessageEditor({
 				value={body}
 				maxLength={maxBodyLength}
 				className={cn(
-					"block w-full min-w-0 resize-none overscroll-y-contain bg-transparent text-base outline-none placeholder:text-muted-foreground/70",
+					"block w-full overscroll-y-contain placeholder:text-muted-foreground/70",
 					isPost
 						? "h-(--composer-height) min-h-16 px-1 leading-relaxed sm:text-body"
 						: "min-h-9 max-h-[min(12rem,25dvh)] px-2 py-1.5 leading-[1.5] [field-sizing:content] md:text-body",
@@ -233,60 +234,49 @@ export function MessageEditor({
 				}}
 			/>
 			{suggestion && (
-				<Popover.Root open>
-					<Popover.Portal>
-						<Popover.Positioner
-							anchor={field}
-							side={isPost ? "bottom" : "top"}
-							align="start"
-							sideOffset={6}
-							className="z-[60]"
-						>
-							<Popover.Popup
-								initialFocus={false}
-								finalFocus={false}
-								className="max-h-[min(var(--available-height),15rem)] w-64 max-w-[90vw] overflow-auto rounded-xl bg-popover p-1 text-sm shadow-(--float)"
-							>
-								<div
-									role="listbox"
-									id={listId}
-									aria-label="People in this channel"
+				<Popover open>
+					<PopoverContent
+						anchor={field}
+						side={isPost ? "bottom" : "top"}
+						align="start"
+						initialFocus={false}
+						finalFocus={false}
+						className="max-h-[min(var(--available-height),15rem)] w-64 overflow-auto p-1 text-sm"
+					>
+						<div role="listbox" id={listId} aria-label="People in this channel">
+							{options.map((person, i) => (
+								<button
+									key={person.memberId}
+									type="button"
+									role="option"
+									tabIndex={-1}
+									aria-selected={i === index}
+									id={`${listId}-${i}`}
+									className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left aria-selected:bg-foreground/[0.07]"
+									onPointerMove={() => setIndex(i)}
+									onMouseDown={(e) => e.preventDefault()}
+									onClick={() => choose(person)}
 								>
-									{options.map((person, i) => (
-										<button
-											key={person.memberId}
-											type="button"
-											role="option"
-											tabIndex={-1}
-											aria-selected={i === index}
-											id={`${listId}-${i}`}
-											className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left aria-selected:bg-foreground/[0.07]"
-											onPointerMove={() => setIndex(i)}
-											onMouseDown={(e) => e.preventDefault()}
-											onClick={() => choose(person)}
-										>
-											<Avatar
-												name={person.name}
-												image={person.image}
-												className="size-6 text-xs"
-											/>
-											<span className="truncate">{person.name}</span>
-										</button>
-									))}
-								</div>
-								{!options.length && (
-									<output className="px-2 py-1.5 text-muted-foreground">
-										{people.isPending
-											? "Looking up people…"
-											: people.isError
-												? "Couldn’t load people."
-												: "No matching people"}
-									</output>
-								)}
-							</Popover.Popup>
-						</Popover.Positioner>
-					</Popover.Portal>
-				</Popover.Root>
+									<Avatar
+										name={person.name}
+										image={person.image}
+										className="size-6 text-xs"
+									/>
+									<span className="truncate">{person.name}</span>
+								</button>
+							))}
+						</div>
+						{!options.length && (
+							<output className="px-2 py-1.5 text-muted-foreground">
+								{people.isPending
+									? "Looking up people…"
+									: people.isError
+										? "Couldn’t load people."
+										: "No matching people"}
+							</output>
+						)}
+					</PopoverContent>
+				</Popover>
 			)}
 			{draft.files.length > 0 && (
 				<PendingFiles
