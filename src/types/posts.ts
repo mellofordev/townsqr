@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { findPeople } from "#/functions/feed.ts";
 import { attachment } from "#/types/attachments.ts";
 import {
 	channelId,
@@ -28,6 +29,7 @@ export const mention = z.object({
 	memberId,
 	name: z.string().min(1).max(128),
 });
+export type MentionCandidate = Awaited<ReturnType<typeof findPeople>>[number];
 export type Mention = z.infer<typeof mention>;
 export const maxMentions = 50;
 

@@ -11,11 +11,10 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Avatar } from "#/components/avatar.tsx";
 import { Picker, TagForm, Tool } from "#/components/composer/editor-tools.tsx";
-import { PendingFiles } from "#/components/media/attachments.tsx";
+import { MentionList } from "#/components/composer/mention-list.tsx";
+import { PendingFiles } from "#/components/media/pending-files.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Popover, PopoverContent } from "#/components/ui/popover.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
 import type { useComposer } from "#/hooks/use-composer.ts";
 import { cn } from "#/lib/utils.ts";
@@ -28,12 +27,6 @@ import {
 	reactions,
 } from "#/types/posts.ts";
 import type { Channel } from "#/types/workspace.ts";
-
-const mentionStatus = {
-	pending: "Looking up people…",
-	error: "Couldn’t load people.",
-	success: "No matching people",
-};
 
 type Suggestion = { start: number; end: number; term: string };
 
@@ -240,45 +233,16 @@ export function MessageEditor({
 				}}
 			/>
 			{suggestion && (
-				<Popover open>
-					<PopoverContent
-						anchor={field}
-						side={isPost ? "bottom" : "top"}
-						align="start"
-						initialFocus={false}
-						finalFocus={false}
-						className="max-h-[min(var(--available-height),15rem)] w-64 overflow-auto p-1 text-sm"
-					>
-						<div role="listbox" id={listId} aria-label="People in this channel">
-							{options.map((person, i) => (
-								<button
-									key={person.memberId}
-									type="button"
-									role="option"
-									tabIndex={-1}
-									aria-selected={i === index}
-									id={`${listId}-${i}`}
-									className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left aria-selected:bg-foreground/[0.07]"
-									onPointerMove={() => setIndex(i)}
-									onMouseDown={(e) => e.preventDefault()}
-									onClick={() => choose(person)}
-								>
-									<Avatar
-										name={person.name}
-										image={person.image}
-										className="size-6 text-xs"
-									/>
-									<span className="truncate">{person.name}</span>
-								</button>
-							))}
-						</div>
-						{!options.length && (
-							<output className="px-2 py-1.5 text-muted-foreground">
-								{mentionStatus[people.status]}
-							</output>
-						)}
-					</PopoverContent>
-				</Popover>
+				<MentionList
+					field={field}
+					isPost={isPost}
+					listId={listId}
+					options={options}
+					index={index}
+					setIndex={setIndex}
+					choose={choose}
+					status={people.status}
+				/>
 			)}
 			{draft.files.length > 0 && (
 				<PendingFiles

@@ -8,10 +8,7 @@ import {
 	FileTextIcon,
 } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import {
-	MediaPreview,
-	useMediaViewer,
-} from "#/components/media/attachments.tsx";
+import { MediaPreview, useMediaViewer } from "#/components/media/preview.tsx";
 import { attachmentSource, fileSize } from "#/lib/attachments.ts";
 import type { Attachment } from "#/types/attachments.ts";
 import type { KnowledgeSource } from "#/types/knowledge.ts";

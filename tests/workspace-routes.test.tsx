@@ -14,15 +14,16 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { NameForm } from "#/components/settings/layout.tsx";
+import { NameForm } from "#/components/settings/name-form.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { getAccountInfo, updateAvatar } from "#/functions/account.ts";
 import { getCurrentSession } from "#/functions/auth-session.ts";
+import { searchKnowledge } from "#/functions/knowledge.ts";
 import { getWorkspaceSummary } from "#/functions/workspace.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { openRoomSocket } from "#/lib/room-socket.ts";
 import { routeTree } from "#/routeTree.gen";
-import { channelId, workspaceId } from "#/types/model.ts";
+import { channelId, postId, workspaceId } from "#/types/model.ts";
 
 vi.mock("#/functions/workspace.ts", () => ({
 	getWorkspaceSummary: vi.fn(),
@@ -108,6 +109,7 @@ function renderWorkspace(
 afterEach(() => {
 	cleanup();
 	document.documentElement.classList.remove("dark");
+	localStorage.removeItem("townsqr-theme");
 	vi.clearAllMocks();
 	vi.restoreAllMocks();
 });
@@ -154,6 +156,98 @@ test("a live channel rename preserves the open thread and comment anchor", async
 	);
 	expect(await screen.findByText("#News", { selector: "span" })).toBeTruthy();
 	expect(openRoomSocket).toHaveBeenCalledTimes(1);
+});
+
+test("channel access loss takes the reader back to the workspace feed", async () => {
+	const { workspace, router } = renderWorkspace("member", {
+		url: "/channels/general",
+	});
+	await screen.findByRole("heading", { name: "General" });
+	vi.mocked(getWorkspaceSummary).mockResolvedValue({
+		...workspace,
+		channels: [],
+	});
+	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({
+		type: "workspace.changed",
+	});
+	await screen.findByRole("heading", { name: "Feed" });
+	expect(router.state.location.pathname).toBe("/");
+	expect(
+		vi.mocked(openRoomSocket).mock.calls.at(-1)?.[0].channelId,
+	).toBeUndefined();
+});
+
+test("Files hides a revoked channel even if its previous page is still cached", async () => {
+	const id = postId.parse(15);
+	const response = {
+		organizationId: workspaceId.parse("studio"),
+		before: undefined,
+		sources: [
+			{
+				id,
+				threadId: id,
+				replyTo: null,
+				body: "Plan",
+				href: "/channels/general?post=15",
+				authoredBy: { name: user.name, memberId: user.id },
+				createdAt: new Date(),
+				attachments: [
+					{ id: "document", name: "plan.pdf", preview: null, size: 24 },
+				],
+				inChannel: general,
+				mentions: [],
+				taggedPeople: [],
+			},
+		],
+	};
+	vi.mocked(searchKnowledge)
+		.mockResolvedValueOnce(response)
+		.mockResolvedValueOnce(response);
+	const { workspace } = renderWorkspace("member");
+	await screen.findByTitle("plan.pdf");
+	vi.mocked(getWorkspaceSummary).mockResolvedValue({
+		...workspace,
+		channels: [],
+	});
+	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({
+		type: "workspace.changed",
+	});
+	await screen.findByText("No files yet");
+	expect(screen.queryByTitle("plan.pdf")).toBeNull();
+	expect(searchKnowledge).toHaveBeenCalledTimes(2);
+});
+
+test("sidebar state survives page navigation without another workspace read or socket", async () => {
+	renderWorkspace("member", { url: "/" });
+	fireEvent.click(await screen.findByRole("button", { name: "Hide sidebar" }));
+	fireEvent.click(screen.getByRole("link", { name: "Ontology" }));
+	await screen.findByRole("heading", { name: "Ontology" });
+	expect(
+		screen
+			.getByRole("button", { name: "Show sidebar" })
+			.getAttribute("aria-expanded"),
+	).toBe("false");
+	expect(getWorkspaceSummary).toHaveBeenCalledOnce();
+	expect(openRoomSocket).toHaveBeenCalledOnce();
+});
+
+test("account tabs share a query and the theme switch follows changes from other tabs", async () => {
+	renderWorkspace("member", { url: "/settings/account" });
+	const toggle = await screen.findByRole("switch", { name: "Dark mode" });
+	fireEvent.click(toggle);
+	expect(document.documentElement.classList.contains("dark")).toBe(true);
+	expect(localStorage.getItem("townsqr-theme")).toBe("dark");
+	fireEvent(
+		window,
+		new StorageEvent("storage", { key: "townsqr-theme", newValue: "light" }),
+	);
+	await waitFor(() =>
+		expect(toggle.getAttribute("aria-checked")).toBe("false"),
+	);
+	expect(document.documentElement.classList.contains("dark")).toBe(false);
+	fireEvent.click(screen.getByRole("link", { name: "Sign-in and security" }));
+	await screen.findByRole("button", { name: "Change password" });
+	expect(getAccountInfo).toHaveBeenCalledOnce();
 });
 
 test("profile details and sign out stay inside the menu, with a retry after a failed sign out", async () => {

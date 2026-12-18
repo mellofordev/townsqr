@@ -8,8 +8,9 @@ import {
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Attachments, PendingFiles } from "#/components/media/attachments.tsx";
+import { Attachments } from "#/components/media/attachments.tsx";
 import { FileGallery } from "#/components/media/file-gallery.tsx";
+import { PendingFiles } from "#/components/media/pending-files.tsx";
 import type { MediaItem } from "#/types/attachments.ts";
 import { channelId, postId, workspaceId } from "#/types/model.ts";
 

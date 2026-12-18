@@ -1,6 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
 import { expect, test } from "vitest";
-import { invalidatePosts, workspaceKeys } from "#/store/query-keys.ts";
+import {
+	invalidatePosts,
+	invalidateProfile,
+	userKeys,
+	workspaceKeys,
+} from "#/store/query-keys.ts";
 import { channelId, workspaceId } from "#/types/model.ts";
 
 test("a post mutation refreshes the feed, search and files for just one account and workspace", async () => {
@@ -24,5 +29,23 @@ test("a post mutation refreshes the feed, search and files for just one account 
 		expect(client.getQueryState(key)?.isInvalidated).toBe(true);
 	for (const key of unrelated)
 		expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+	client.clear();
+});
+
+test("profile updates refresh the active account across workspaces and leave other accounts alone", async () => {
+	const client = new QueryClient();
+	const studio = workspaceId.parse("studio");
+	const alex = [
+		userKeys("alex").account,
+		workspaceKeys("alex", studio).feed,
+		workspaceKeys("alex", workspaceId.parse("other")).dms,
+	];
+	const sam = [userKeys("sam").account, workspaceKeys("sam", studio).feed];
+	for (const queryKey of [...alex, ...sam]) client.setQueryData(queryKey, []);
+	await invalidateProfile(client, "alex");
+	for (const queryKey of alex)
+		expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+	for (const queryKey of sam)
+		expect(client.getQueryState(queryKey)?.isInvalidated).toBe(false);
 	client.clear();
 });

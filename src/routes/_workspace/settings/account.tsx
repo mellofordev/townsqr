@@ -2,12 +2,12 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import {
-	NameForm,
 	SettingsGroup,
 	SettingsLayout,
 	SettingsRow,
 	settingsTabClass,
 } from "#/components/settings/layout.tsx";
+import { NameForm } from "#/components/settings/name-form.tsx";
 import { PictureEditor } from "#/components/settings/picture-editor.tsx";
 import {
 	PasswordSettings,

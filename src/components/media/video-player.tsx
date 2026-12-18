@@ -10,7 +10,8 @@ import {
 	SpeakerLowIcon,
 	SpeakerSlashIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useState } from "react";
+import { clamp, rates, useVideoPlayback } from "#/hooks/use-video-playback.ts";
 
 const playbackIcons = {
 	Replay: ArrowCounterClockwiseIcon,
@@ -27,9 +28,6 @@ function volumeIcon(volume: number) {
 	if (volume === 0) return SpeakerSlashIcon;
 	return volume < 0.5 ? SpeakerLowIcon : SpeakerHighIcon;
 }
-
-const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
 
 function time(seconds: number) {
 	const whole = Math.floor(seconds);
@@ -110,197 +108,9 @@ function Timeline({
 }
 
 export function VideoPlayer({ src, name, rect, active }: PlayerProps) {
-	const player = useRef<HTMLElement>(null);
-	const video = useRef<
-		HTMLVideoElement & { webkitEnterFullscreen?: () => void }
-	>(null);
-	const hide = useRef<number>(undefined);
-	const frame = useRef(1 / 30);
-	const [idle, setIdle] = useState(false);
-	const [playing, setPlaying] = useState(false);
-	const [waiting, setWaiting] = useState(false);
-	const [ended, setEnded] = useState(false);
-	const [error, setError] = useState(false);
-	const [ratio, setRatio] = useState(0);
-	const [duration, setDuration] = useState(0);
-	const [position, setPosition] = useState(0);
-	const [buffered, setBuffered] = useState(0);
-	const [volume, setVolume] = useState(1);
-	const [rate, setRate] = useState(1);
-	const [pip, setPip] = useState(false);
-	const [full, setFull] = useState(false);
-	const [notice, setNotice] = useState("");
-	const pipAvailable = !!document.pictureInPictureEnabled;
-	const canExpand =
-		document.fullscreenEnabled ||
-		"webkitEnterFullscreen" in HTMLVideoElement.prototype;
-
-	function show() {
-		window.clearTimeout(hide.current);
-		setIdle(false);
-		hide.current = window.setTimeout(() => setIdle(true), 2200);
-	}
-	function toggle() {
-		const media = video.current;
-		if (!media) return;
-		if (media.paused)
-			void media.play().catch(() => setNotice("Playback couldn’t start."));
-		else media.pause();
-	}
-	function seek(seconds: number) {
-		const media = video.current;
-		if (!media || !duration) return;
-		media.currentTime = clamp(seconds, duration);
-		setPosition(media.currentTime);
-	}
-	function adjustVolume(value: number) {
-		const media = video.current;
-		if (!media) return;
-		media.volume = clamp(value, 1);
-		media.muted = media.volume === 0;
-	}
-	function mute() {
-		const media = video.current;
-		if (!media) return;
-		if (media.volume === 0) adjustVolume(1);
-		else media.muted = !media.muted;
-	}
-	async function fullscreen() {
-		try {
-			if (document.fullscreenElement === player.current)
-				await document.exitFullscreen();
-			else if (document.fullscreenEnabled)
-				await player.current?.requestFullscreen();
-			else video.current?.webkitEnterFullscreen?.();
-		} catch {
-			setNotice("Fullscreen is unavailable here.");
-		}
-	}
-	async function picture() {
-		try {
-			if (document.pictureInPictureElement === video.current)
-				await document.exitPictureInPicture();
-			else await video.current?.requestPictureInPicture();
-		} catch {
-			setNotice("Picture-in-picture is unavailable here.");
-		}
-	}
-
-	useEffect(() => {
-		const media = video.current;
-		if (!media || !active) return;
-		function updateScreen() {
-			setFull(document.fullscreenElement === player.current);
-		}
-		function updatePip() {
-			setPip(document.pictureInPictureElement === media);
-		}
-		document.addEventListener("fullscreenchange", updateScreen);
-		media.addEventListener("enterpictureinpicture", updatePip);
-		media.addEventListener("leavepictureinpicture", updatePip);
-		// Sample the first frames for comma/period stepping, including 24/60 fps clips.
-		let request: number | undefined;
-		if (media.requestVideoFrameCallback) {
-			request = media.requestVideoFrameCallback((_, first) => {
-				request = media.requestVideoFrameCallback((_, second) => {
-					const seconds =
-						(second.mediaTime - first.mediaTime) /
-						(second.presentedFrames - first.presentedFrames);
-					if (seconds > 0 && seconds < 0.25) frame.current = seconds;
-				});
-			});
-		}
-		// Some browsers require a second, explicit press for playback with audio.
-		void media.play().catch(() => {});
-		return () => {
-			window.clearTimeout(hide.current);
-			if (request !== undefined) media.cancelVideoFrameCallback(request);
-			document.removeEventListener("fullscreenchange", updateScreen);
-			media.removeEventListener("enterpictureinpicture", updatePip);
-			media.removeEventListener("leavepictureinpicture", updatePip);
-			if (document.pictureInPictureElement === media)
-				void document.exitPictureInPicture().catch(() => {});
-			media.pause();
-		};
-	}, [active]);
-	const shortcut = useEffectEvent((event: KeyboardEvent) => {
-		const media = video.current;
-		const target = event.target;
-		if (
-			!media ||
-			event.metaKey ||
-			event.altKey ||
-			event.ctrlKey ||
-			event.defaultPrevented ||
-			(target instanceof HTMLSelectElement &&
-				(event.key.startsWith("Arrow") ||
-					event.key === " " ||
-					/^\d$/.test(event.key)))
-		)
-			return;
-		const key = event.key.toLowerCase();
-		if (key === " " && target instanceof HTMLButtonElement) return;
-		if (target instanceof HTMLInputElement && key.startsWith("arrow")) return;
-		if (event.shiftKey && key.startsWith("arrow")) {
-			if (full) event.stopPropagation();
-			return;
-		}
-		switch (key) {
-			case " ":
-			case "k":
-				toggle();
-				break;
-			case "arrowleft":
-			case "arrowright":
-				seek(media.currentTime + (key === "arrowleft" ? -5 : 5));
-				break;
-			case "j":
-			case "l":
-				seek(media.currentTime + (key === "j" ? -10 : 10));
-				break;
-			case "arrowup":
-			case "arrowdown":
-				adjustVolume(volume + (key === "arrowup" ? 0.05 : -0.05));
-				break;
-			case "m":
-				mute();
-				break;
-			case "f":
-				void fullscreen();
-				break;
-			case "p":
-				if (pipAvailable) void picture();
-				break;
-			case "<":
-			case ">":
-				media.playbackRate =
-					rates[
-						clamp(
-							rates.indexOf(media.playbackRate) + (key === ">" ? 1 : -1),
-							rates.length - 1,
-						)
-					] ?? media.playbackRate;
-				break;
-			case ",":
-			case ".":
-				media.pause();
-				seek(media.currentTime + frame.current * (key === "." ? 1 : -1));
-				break;
-			default:
-				if (!/^\d$/.test(key)) return;
-				seek((duration * Number(key)) / 10);
-		}
-		event.preventDefault();
-		event.stopPropagation();
-		show();
-	});
-	useEffect(() => {
-		if (!active) return;
-		const handle = (event: KeyboardEvent) => shortcut(event);
-		window.addEventListener("keydown", handle, true);
-		return () => window.removeEventListener("keydown", handle, true);
-	}, [active]);
-	if (error)
+	const playback = useVideoPlayback(active);
+	const { ratio, volume, full, playing, position, duration } = playback;
+	if (playback.error)
 		return (
 			<p role="alert" className="max-w-xs text-center text-sm text-white/80">
 				This video can’t play here. Use Download to open it on your device.
@@ -317,82 +127,44 @@ export function VideoPlayer({ src, name, rect, active }: PlayerProps) {
 	const level = volume === 0 ? "Unmute" : "Mute";
 	const Expand = full ? ArrowsInSimpleIcon : ArrowsOutSimpleIcon;
 	const Sound = volumeIcon(volume);
-	const replay = playbackLabel(ended, playing);
+	const replay = playbackLabel(playback.ended, playing);
 	const Playback = playbackIcons[replay];
 	return (
 		<>
 			{active && !ratio && <Loading />}
 			<section
-				ref={player}
+				ref={playback.player}
 				aria-label="Video player"
 				data-loading={!ratio ? "" : undefined}
 				data-portrait={portrait ? "" : undefined}
 				className="ui-player yarl__slide_wrapper"
-				data-idle={playing && idle ? "" : undefined}
+				data-idle={playing && playback.idle ? "" : undefined}
 				style={full ? undefined : { width, height }}
-				onPointerMove={show}
-				onPointerDown={show}
-				onFocus={show}
+				onPointerMove={playback.show}
+				onPointerDown={playback.show}
+				onFocus={playback.show}
 			>
-				{/* biome-ignore lint/a11y/useMediaCaption: Uploaded clips may contain embedded tracks but the composer has no separate caption files. */}
 				<video
-					ref={video}
+					ref={playback.video}
 					src={src}
 					playsInline
 					preload={active ? "metadata" : "none"}
 					aria-label={name}
-					onLoadedMetadata={(e) => {
-						const media = e.currentTarget;
-						setRatio(
-							media.videoHeight ? media.videoWidth / media.videoHeight : 16 / 9,
-						);
-						if (Number.isFinite(media.duration)) setDuration(media.duration);
-					}}
-					onDurationChange={(e) => {
-						if (Number.isFinite(e.currentTarget.duration))
-							setDuration(e.currentTarget.duration);
-					}}
-					onPlay={() => {
-						setNotice("");
-						setPlaying(true);
-						setEnded(false);
-						show();
-					}}
-					onWaiting={() => setWaiting(true)}
-					onPlaying={() => setWaiting(false)}
-					onPause={() => {
-						setPlaying(false);
-						setWaiting(false);
-					}}
-					onEnded={() => setEnded(true)}
-					onTimeUpdate={(e) => {
-						const media = e.currentTarget;
-						setPosition(media.currentTime);
-						if (!media.ended) setEnded(false);
-					}}
-					onVolumeChange={(e) =>
-						setVolume(e.currentTarget.muted ? 0 : e.currentTarget.volume)
-					}
-					onRateChange={(e) => setRate(e.currentTarget.playbackRate)}
-					onProgress={(e) => {
-						const ranges = e.currentTarget.buffered;
-						if (ranges.length) setBuffered(ranges.end(ranges.length - 1));
-					}}
-					onError={() => setError(true)}
+					{...playback.events}
 				/>
 				<button
 					type="button"
 					className="ui-player-surface"
 					aria-label={`${replay} video`}
-					onClick={toggle}
+					onClick={playback.toggle}
 				/>
-				{active && playing && waiting && ratio > 0 && <Loading />}
-				{notice && (
+				{active && playing && playback.waiting && ratio > 0 && <Loading />}
+				{playback.notice && (
 					<p
 						role="alert"
 						className="absolute top-3 rounded-lg bg-black/70 px-3 py-2 text-sm text-white"
 					>
-						{notice}
+						{playback.notice}
 					</p>
 				)}
 				<fieldset
@@ -408,7 +180,7 @@ export function VideoPlayer({ src, name, rect, active }: PlayerProps) {
 						type="button"
 						aria-label={replay}
 						title={`${replay} (K)`}
-						onClick={toggle}
+						onClick={playback.toggle}
 					>
 						<Playback weight="fill" />
 					</button>
@@ -417,7 +189,7 @@ export function VideoPlayer({ src, name, rect, active }: PlayerProps) {
 							type="button"
 							aria-label={level}
 							title={`${level} (M)`}
-							onClick={mute}
+							onClick={playback.mute}
 						>
 							<Sound weight="fill" />
 						</button>
@@ -437,7 +209,7 @@ export function VideoPlayer({ src, name, rect, active }: PlayerProps) {
 								step={0.01}
 								value={volume}
 								onChange={(event) =>
-									adjustVolume(event.currentTarget.valueAsNumber)
+									playback.adjustVolume(event.currentTarget.valueAsNumber)
 								}
 							/>
 						</label>
@@ -446,20 +218,22 @@ export function VideoPlayer({ src, name, rect, active }: PlayerProps) {
 					<Timeline
 						position={position}
 						duration={duration}
-						buffered={buffered}
-						seek={seek}
+						buffered={playback.buffered}
+						seek={playback.seek}
 					/>
 					<span className="ui-player-time ui-player-remaining">
 						−{time(Math.ceil(Math.max(0, duration - position)))}
 					</span>
 					<label className="ui-player-speed">
-						<span aria-hidden="true">{rate}×</span>
+						<span aria-hidden="true">{playback.rate}×</span>
 						<select
 							aria-label="Playback speed"
-							value={rate}
+							value={playback.rate}
 							onChange={(e) => {
-								if (video.current)
-									video.current.playbackRate = Number(e.currentTarget.value);
+								if (playback.video.current)
+									playback.video.current.playbackRate = Number(
+										e.currentTarget.value,
+									);
 							}}
 						>
 							{rates.map((value) => (
@@ -469,26 +243,26 @@ export function VideoPlayer({ src, name, rect, active }: PlayerProps) {
 							))}
 						</select>
 					</label>
-					{pipAvailable && (
+					{playback.pipAvailable && (
 						<button
 							className="ui-player-pip"
 							type="button"
 							aria-label={
-								pip ? "Exit picture-in-picture" : "Picture-in-picture"
+								playback.pip ? "Exit picture-in-picture" : "Picture-in-picture"
 							}
 							title="Picture-in-picture (P)"
-							aria-pressed={pip}
-							onClick={() => void picture()}
+							aria-pressed={playback.pip}
+							onClick={() => void playback.picture()}
 						>
 							<PictureInPictureIcon weight="bold" />
 						</button>
 					)}
-					{canExpand && (
+					{playback.canExpand && (
 						<button
 							type="button"
 							aria-label={full ? "Exit video fullscreen" : "Video fullscreen"}
 							title="Fullscreen (F)"
-							onClick={() => void fullscreen()}
+							onClick={() => void playback.fullscreen()}
 						>
 							<Expand weight="bold" />
 						</button>
