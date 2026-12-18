@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { conceptSpans } from "#/lib/ontology.ts";
 import type { KnowledgeSource } from "#/types/knowledge.ts";
-import { type Mention, matchesMention } from "#/types/model.ts";
+import { type Mention, matchesMention } from "#/types/posts.ts";
 
 // Parse the small set of shortcuts offered by the toolbar as text nodes.
 // Only names resolved by the server can become highlighted mentions.

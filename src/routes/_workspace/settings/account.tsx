@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import {
@@ -14,8 +14,9 @@ import {
 	SessionSettings,
 } from "#/components/settings/security.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
-import { getAccountInfo, updateAvatar } from "#/functions/account.ts";
+import { updateAvatar } from "#/functions/account.ts";
 import { authClient } from "#/lib/auth-client.ts";
+import { accountOptions } from "#/store/auth.ts";
 import { invalidateProfile } from "#/store/query-keys.ts";
 import { useDarkMode } from "#/store/ui.tsx";
 import { useWorkspace } from "#/store/workspace.ts";
@@ -24,17 +25,20 @@ export const Route = createFileRoute("/_workspace/settings/account")({
 	validateSearch: z.object({
 		tab: z.literal("security").optional().catch(undefined),
 	}),
-	loader: () => getAccountInfo(),
+	loader: ({ context }) =>
+		context.queryClient.ensureQueryData(
+			accountOptions(context.workspace.user.id),
+		),
 	component: AccountPage,
 	head: () => ({ meta: [{ title: "Account settings | TownSqr" }] }),
 });
 
 function AccountPage() {
-	const account = Route.useLoaderData();
 	const { tab } = Route.useSearch();
 	const workspace = useWorkspace();
 
 	const { user } = workspace;
+	const { data: account } = useSuspenseQuery(accountOptions(user.id));
 	const client = useQueryClient();
 	const { dark, setDark } = useDarkMode();
 	const refreshProfile = () => invalidateProfile(client, user.id);

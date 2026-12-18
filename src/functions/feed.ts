@@ -22,17 +22,16 @@ import { removeFiles, storeFiles } from "#/server/post-media.ts";
 import { findDestination, insertPost } from "#/server/post-write.ts";
 import { notify, townCounts } from "#/server/realtime.ts";
 import { maxFiles } from "#/types/attachments.ts";
+import { channelId, postId } from "#/types/model.ts";
 import {
-	channelId,
-	channelTarget,
 	draft,
 	feedPage,
 	includesMention,
+	mentionSearch,
 	newPost,
-	postId,
+	postTarget,
 	reactionChange,
-	workspaceId,
-} from "#/types/model.ts";
+} from "#/types/posts.ts";
 
 const pageSize = 20;
 
@@ -105,7 +104,7 @@ export const getFeed = createServerFn({ method: "GET" })
 	});
 
 export const findPeople = createServerFn({ method: "GET" })
-	.validator(channelTarget.extend({ term: z.string().max(128) }))
+	.validator(mentionSearch)
 	.handler(async ({ data }) =>
 		channelPeople(await openWorkspace(data.organizationId), data.channelId, {
 			term: data.term,
@@ -182,7 +181,7 @@ async function savePost(data: z.infer<typeof draft>, files: File[]) {
 }
 
 export const deletePost = createServerFn({ method: "POST" })
-	.validator(z.object({ organizationId: workspaceId, postId }))
+	.validator(postTarget)
 	.handler(async ({ data }) => {
 		const { db, user, workspace } = await openWorkspace(data.organizationId);
 		const owned = and(

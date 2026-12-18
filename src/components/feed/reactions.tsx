@@ -16,8 +16,8 @@ import {
 import { setReaction } from "#/functions/feed.ts";
 import { cn } from "#/lib/utils.ts";
 import { workspaceKeys } from "#/store/query-keys.ts";
-import { type Emoji, reactions } from "#/types/model.ts";
 import type { Post } from "#/types/posts.ts";
+import { type Emoji, reactions } from "#/types/posts.ts";
 import type { Workspace } from "#/types/workspace.ts";
 
 type ReactionProps = { entry: Post; workspace: Workspace };

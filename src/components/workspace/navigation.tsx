@@ -35,6 +35,7 @@ import { mutationToast } from "#/lib/mutation-toast.ts";
 import { cn } from "#/lib/utils.ts";
 import { invalidateWorkspace } from "#/store/workspace.ts";
 import type { Workspace, WorkspaceView } from "#/types/workspace.ts";
+import { channelName } from "#/types/workspace.ts";
 
 export function Navigation({
 	workspace,
@@ -125,7 +126,9 @@ function CreateChannel({
 			error: "Could not create that channel. Try a different name.",
 		}),
 		mutationFn: (name: string) =>
-			createChannel({ data: { organizationId: workspace.id, name } }),
+			createChannel({
+				data: { organizationId: workspace.id, name: channelName.parse(name) },
+			}),
 		onSuccess: async ({ slug }) => {
 			await invalidateWorkspace(client, workspace);
 			setOpen(false);

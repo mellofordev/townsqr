@@ -10,8 +10,8 @@ import {
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import type { Attachment } from "../../types/attachments.ts";
-import type { Mention } from "../../types/model.ts";
 import { kinds } from "../../types/ontology.ts";
+import type { Mention } from "../../types/posts.ts";
 import { timestampNow } from "./timestamps.ts";
 
 // A physical database can be claimed by exactly one organization.

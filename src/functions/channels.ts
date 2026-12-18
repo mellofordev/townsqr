@@ -6,7 +6,8 @@ import { openWorkspace } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
 import { removeFiles } from "#/server/post-media.ts";
 import { notify } from "#/server/realtime.ts";
-import { channelTarget, newChannel } from "#/types/model.ts";
+import { channelTarget } from "#/types/model.ts";
+import { channelRename, newChannel } from "#/types/workspace.ts";
 
 export const createChannel = createServerFn({ method: "POST" })
 	.validator(newChannel)
@@ -33,7 +34,7 @@ export const createChannel = createServerFn({ method: "POST" })
 	});
 
 export const renameChannel = createServerFn({ method: "POST" })
-	.validator(newChannel.and(channelTarget))
+	.validator(channelRename)
 	.handler(async ({ data }) => {
 		const { workspace, db } = await openWorkspace(data.organizationId);
 		assertCanManageWorkspace(workspace.memberRole);

@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { and, desc, eq, gt, inArray, lte, notExists, sql } from "drizzle-orm";
-import { z } from "zod";
+import type { z } from "zod";
 import { getWorkspaceDb } from "#/db/index.ts";
 import { channelMember } from "#/db/schema/workspace.ts";
 import {
@@ -18,9 +18,14 @@ import { createRequestContext, requireWorkspace } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
 import { workspaceRoster } from "#/server/people.ts";
 import { notify } from "#/server/realtime.ts";
-import { memberId, type WorkspaceId, workspaceTarget } from "#/types/model.ts";
-
-const target = workspaceTarget;
+import {
+	invitationTarget,
+	memberRoleChange,
+	memberTarget,
+	newInvitation,
+	sharedInviteChange,
+} from "#/types/access.ts";
+import { type WorkspaceId, workspaceTarget } from "#/types/model.ts";
 
 async function requireManager(id: WorkspaceId) {
 	const ctx = await createRequestContext();
@@ -30,7 +35,7 @@ async function requireManager(id: WorkspaceId) {
 }
 
 export const getWorkspaceAccess = createServerFn({ method: "GET" })
-	.validator(target)
+	.validator(workspaceTarget)
 	.handler(async ({ data }) => {
 		const { core, env, workspace } = await requireManager(data.organizationId);
 		const [members, invitations, grants] = await Promise.all([
@@ -74,11 +79,7 @@ export const getWorkspaceAccess = createServerFn({ method: "GET" })
 	});
 
 export const createWorkspaceInvitation = createServerFn({ method: "POST" })
-	.validator(
-		target.extend({
-			email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
-		}),
-	)
+	.validator(newInvitation)
 	.handler(async ({ data }) => {
 		const { core, workspace } = await requireManager(data.organizationId);
 		const now = new Date();
@@ -131,7 +132,7 @@ export const createWorkspaceInvitation = createServerFn({ method: "POST" })
 	});
 
 export const revokeWorkspaceInvitation = createServerFn({ method: "POST" })
-	.validator(target.extend({ invitationId: z.uuid() }))
+	.validator(invitationTarget)
 	.handler(async ({ data }) => {
 		const { core, workspace } = await requireManager(data.organizationId);
 		const [deleted] = await core
@@ -152,7 +153,7 @@ export const revokeWorkspaceInvitation = createServerFn({ method: "POST" })
 	});
 
 export const changeSharedInvite = createServerFn({ method: "POST" })
-	.validator(target.extend({ action: z.enum(["enable", "disable", "reset"]) }))
+	.validator(sharedInviteChange)
 	.handler(async ({ data }) => {
 		const { core, workspace } = await requireManager(data.organizationId);
 		// A previously shared code never starts working again after re-enabling.
@@ -183,8 +184,6 @@ export const changeSharedInvite = createServerFn({ method: "POST" })
 		await notify(workspace, { type: "workspace.changed" });
 	});
 
-const memberTarget = target.extend({ memberId });
-
 async function editableMember({
 	organizationId,
 	memberId,
@@ -209,7 +208,7 @@ function missingMember() {
 }
 
 export const changeMemberRole = createServerFn({ method: "POST" })
-	.validator(memberTarget.extend({ role: z.enum(["admin", "member"]) }))
+	.validator(memberRoleChange)
 	.handler(async ({ data }) => {
 		const { core, workspace, where } = await editableMember(data);
 		const [updated] = await core

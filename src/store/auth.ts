@@ -1,9 +1,10 @@
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { getAccountInfo } from "#/functions/account.ts";
 import {
 	getAuthProviders,
 	getCurrentSession,
 } from "#/functions/auth-session.ts";
-import { providersKey, sessionKey } from "#/store/query-keys.ts";
+import { providersKey, sessionKey, userKeys } from "#/store/query-keys.ts";
 
 export function useAuthProviders() {
 	return useSuspenseQuery({
@@ -21,5 +22,13 @@ export function authSessionQueryOptions() {
 		staleTime: 30 * 1000,
 		gcTime: 30 * 60 * 1000,
 		refetchOnWindowFocus: true,
+	});
+}
+
+export function accountOptions(userId: string) {
+	return queryOptions({
+		queryKey: userKeys(userId).account,
+		queryFn: () => getAccountInfo(),
+		staleTime: 30_000,
 	});
 }

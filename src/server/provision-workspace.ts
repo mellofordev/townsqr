@@ -12,7 +12,7 @@ import {
 	selectWorkspace,
 } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
-import type { newWorkspace } from "#/types/model.ts";
+import type { newWorkspace } from "#/types/workspace.ts";
 
 type WorkspaceSetup = z.infer<typeof newWorkspace>;
 

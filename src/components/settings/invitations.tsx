@@ -27,6 +27,7 @@ import {
 } from "#/functions/workspace-admin.ts";
 import { mutationToast } from "#/lib/mutation-toast.ts";
 import type { WorkspaceAccessData as Access } from "#/types/access.ts";
+import { invitationEmail, type SharedInviteAction } from "#/types/access.ts";
 import type { WorkspaceId } from "#/types/model.ts";
 
 const inviteActions = {
@@ -57,7 +58,7 @@ export function SharedInvite({
 	confirm,
 	code,
 }: AccessActions & { code: string | null }) {
-	function update(action: keyof typeof inviteActions) {
+	function update(action: SharedInviteAction) {
 		confirm({
 			...inviteActions[action],
 			destructive: action !== "enable",
@@ -164,9 +165,11 @@ export function NewInvitation({
 							onSubmit={(e) => {
 								e.preventDefault();
 								if (create.isPending) return;
-								const email = String(new FormData(e.currentTarget).get("email"))
-									.trim()
-									.toLowerCase();
+								const { data: email } = invitationEmail.safeParse(
+									new FormData(e.currentTarget).get("email"),
+								);
+								if (!email)
+									return void toast.error("Enter a valid email address.");
 								if (access.members.some((m) => m.email.toLowerCase() === email))
 									return void toast.error("This person is already a member.");
 								if (access.invitations.some((i) => i.email === email))

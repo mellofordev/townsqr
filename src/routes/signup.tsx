@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AuthForm } from "#/components/auth/auth-form.tsx";
-import { inviteSearch } from "#/types/model.ts";
+import { inviteSearch } from "#/types/access.ts";
 
 export const Route = createFileRoute("/signup")({
 	validateSearch: inviteSearch,

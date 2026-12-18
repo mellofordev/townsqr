@@ -10,11 +10,8 @@ import { openWorkspace } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
 import { workspaceRoster } from "#/server/people.ts";
 import { notify } from "#/server/realtime.ts";
-import {
-	channelAccessInput,
-	channelGrant,
-	channelTarget,
-} from "#/types/model.ts";
+import { channelAccessInput, channelGrant } from "#/types/access.ts";
+import { channelTarget } from "#/types/model.ts";
 
 export const getChannelAccess = createServerFn({ method: "GET" })
 	.validator(channelTarget)

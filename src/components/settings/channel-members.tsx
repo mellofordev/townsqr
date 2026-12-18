@@ -4,8 +4,10 @@ import { Avatar } from "#/components/avatar.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import type { WorkspaceMember as Member } from "#/types/access.ts";
-import type { ChannelGrant } from "#/types/model.ts";
+import type {
+	ChannelGrant,
+	WorkspaceMember as Member,
+} from "#/types/access.ts";
 import type { Channel } from "#/types/workspace.ts";
 
 export type Grant = Pick<ChannelGrant, "memberId" | "granted">;

@@ -8,6 +8,7 @@ export const sessionKey = ["auth", "session"] as const;
 // optimistic updates and invalidation across all screens.
 export function userKeys(userId: string) {
 	return {
+		account: ["account", userId],
 		workspace: ["workspace", userId],
 		feed: ["feed", userId],
 		dms: ["dms", userId],

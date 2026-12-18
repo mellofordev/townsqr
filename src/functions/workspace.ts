@@ -20,12 +20,8 @@ import {
 import { workspacePeople } from "#/server/people.ts";
 import { provisionWorkspace } from "#/server/provision-workspace.ts";
 import { notify } from "#/server/realtime.ts";
-import {
-	channelId,
-	newWorkspace,
-	workspaceId,
-	workspaceTarget,
-} from "#/types/model.ts";
+import { channelId, workspaceId, workspaceTarget } from "#/types/model.ts";
+import { newWorkspace, workspaceRename } from "#/types/workspace.ts";
 
 export const createWorkspace = createServerFn({ method: "POST" })
 	.validator(newWorkspace)
@@ -48,7 +44,7 @@ export const switchWorkspace = createServerFn({ method: "POST" })
 	});
 
 export const renameWorkspace = createServerFn({ method: "POST" })
-	.validator(newWorkspace.extend({ organizationId: workspaceId }))
+	.validator(workspaceRename)
 	.handler(async ({ data }) => {
 		const ctx = await createRequestContext();
 		const workspace = await requireWorkspace(ctx, data.organizationId);

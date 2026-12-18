@@ -12,7 +12,8 @@ import type {
 	WorkspaceScope,
 } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
-import { type ChannelId, type Mention, maxMentions } from "#/types/model.ts";
+import type { ChannelId } from "#/types/model.ts";
+import { type Mention, maxMentions } from "#/types/posts.ts";
 
 // Only the server uses account IDs. Views receive workspace-scoped member
 // IDs and avatar URLs. Use one SQL parameter even for long conversations.

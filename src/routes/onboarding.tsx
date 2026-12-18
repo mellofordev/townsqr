@@ -7,6 +7,7 @@ import { Label } from "#/components/ui/label.tsx";
 import { createWorkspace } from "#/functions/workspace.ts";
 import { requireSessionRoute } from "#/lib/route-guards.ts";
 import { workspaceOptions } from "#/store/workspace.ts";
+import { newWorkspace } from "#/types/workspace.ts";
 
 export const Route = createFileRoute("/onboarding")({
 	loader: async ({ context }) => {
@@ -19,7 +20,8 @@ export const Route = createFileRoute("/onboarding")({
 
 function CreateWorkspace() {
 	const create = useMutation({
-		mutationFn: (name: string) => createWorkspace({ data: { name } }),
+		mutationFn: (name: string) =>
+			createWorkspace({ data: newWorkspace.parse({ name }) }),
 		onSuccess: () => window.location.assign("/"),
 		onError: () => {
 			toast.error(

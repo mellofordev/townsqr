@@ -11,7 +11,8 @@ import {
 	visiblePost,
 } from "#/server/authorization/workspace.ts";
 import type { WorkspaceScope } from "#/server/context.ts";
-import type { ChannelId, PostTarget } from "#/types/model.ts";
+import type { ChannelId } from "#/types/model.ts";
+import type { PostTarget } from "#/types/posts.ts";
 
 type Writer = {
 	db: WorkspaceScope["db"];

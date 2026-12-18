@@ -6,7 +6,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { acceptOrganizationInvite } from "#/functions/invites.ts";
 import { authSessionQueryOptions } from "#/store/auth.ts";
-import { inviteSearch } from "#/types/model.ts";
+import { inviteSearch, joinWorkspace } from "#/types/access.ts";
 
 export const Route = createFileRoute("/join")({
 	validateSearch: inviteSearch,
@@ -22,7 +22,9 @@ function JoinWorkspace() {
 	const { inviteCode } = Route.useSearch();
 	const join = useMutation({
 		mutationFn: (code: string) =>
-			acceptOrganizationInvite({ data: { inviteCode: code } }),
+			acceptOrganizationInvite({
+				data: joinWorkspace.parse({ inviteCode: code }),
+			}),
 		onSuccess: () => window.location.assign("/"),
 		onError: () => {
 			toast.error(

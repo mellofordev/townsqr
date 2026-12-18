@@ -10,7 +10,7 @@ import { ChannelMenu } from "#/components/workspace/channel-menu.tsx";
 import { Navigation } from "#/components/workspace/navigation.tsx";
 import { WorkspaceShell } from "#/components/workspace/shell.tsx";
 import { useWorkspace } from "#/store/workspace.ts";
-import { postSearch } from "#/types/model.ts";
+import { postSearch } from "#/types/posts.ts";
 
 export const Route = createFileRoute("/_workspace/channels/$channelSlug")({
 	validateSearch: postSearch,

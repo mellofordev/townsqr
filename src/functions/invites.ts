@@ -10,7 +10,8 @@ import {
 import { createRequestContext, requireSession } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
 import { notify } from "#/server/realtime.ts";
-import { joinWorkspace, workspaceId } from "#/types/model.ts";
+import { joinWorkspace } from "#/types/access.ts";
+import { workspaceId } from "#/types/model.ts";
 
 export const acceptOrganizationInvite = createServerFn({ method: "POST" })
 	.validator(joinWorkspace)

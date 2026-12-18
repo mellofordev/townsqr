@@ -20,13 +20,13 @@ import { Textarea } from "#/components/ui/textarea.tsx";
 import type { useComposer } from "#/hooks/use-composer.ts";
 import { cn } from "#/lib/utils.ts";
 import { mentionOptions } from "#/store/feed.ts";
+import { maxBodyLength } from "#/types/model.ts";
 import {
 	includesMention,
 	type Mention,
-	maxBodyLength,
 	maxMentions,
 	reactions,
-} from "#/types/model.ts";
+} from "#/types/posts.ts";
 import type { Channel } from "#/types/workspace.ts";
 
 const mentionStatus = {

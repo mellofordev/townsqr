@@ -5,12 +5,12 @@ import { publish, publishWithFiles } from "#/functions/feed.ts";
 import { fileError } from "#/lib/attachments.ts";
 import { invalidatePosts } from "#/store/query-keys.ts";
 import type { DraftFile } from "#/types/attachments.ts";
+import type { PostId } from "#/types/model.ts";
 import {
 	includesMention,
 	type Mention,
-	type PostId,
 	type PostTarget,
-} from "#/types/model.ts";
+} from "#/types/posts.ts";
 import type { Workspace } from "#/types/workspace.ts";
 
 export function useComposer(

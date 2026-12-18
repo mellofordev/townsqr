@@ -6,12 +6,14 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
+import { z } from "zod";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { WorkspaceShell } from "#/components/workspace/shell.tsx";
 import { mutationToast } from "#/lib/mutation-toast.ts";
 import type { Channel, Workspace } from "#/types/workspace.ts";
+import { channelName, workspaceName } from "#/types/workspace.ts";
 
 function SettingsNavigation({ close }: { close?: () => void }) {
 	const link =
@@ -140,6 +142,12 @@ export function SettingsRow({
 	);
 }
 
+const nameSchemas = {
+	display: z.string().trim().min(1).max(80),
+	workspace: workspaceName,
+	channel: channelName,
+};
+
 export function NameForm({
 	value,
 	kind = "display",
@@ -168,13 +176,8 @@ export function NameForm({
 		}),
 	});
 	const name = draft ?? value;
-	const trimmed = name.trim();
-	const disabled =
-		save.isPending ||
-		!trimmed ||
-		trimmed === value ||
-		(kind !== "display" && trimmed.length < 2) ||
-		(channel && !/[a-z0-9]/i.test(trimmed));
+	const { data: trimmed } = nameSchemas[kind].safeParse(name);
+	const disabled = save.isPending || trimmed === undefined || trimmed === value;
 	return (
 		<form
 			onSubmit={(e) => {
