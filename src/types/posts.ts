@@ -42,3 +42,7 @@ export type Conversation = Post & {
 	replies: Conversation[];
 	commentCount: number;
 };
+
+export type FeedDisplay = {
+	groupByDay: boolean;
+};

@@ -2,18 +2,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import {
-	PasswordSettings,
-	SessionSettings,
-} from "#/components/account-settings.tsx";
-
-import { PictureEditor } from "#/components/picture-editor.tsx";
-import {
 	NameForm,
 	SettingsGroup,
 	SettingsLayout,
 	SettingsRow,
 	settingsTabClass,
-} from "#/components/settings.tsx";
+} from "#/components/settings/layout.tsx";
+import { PictureEditor } from "#/components/settings/picture-editor.tsx";
+import {
+	PasswordSettings,
+	SessionSettings,
+} from "#/components/settings/security.tsx";
 import { getAccountInfo, updateAvatar } from "#/functions/account.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { invalidateProfile } from "#/store/query-keys.ts";

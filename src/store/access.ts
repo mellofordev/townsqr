@@ -3,6 +3,7 @@ import { getChannelAccess } from "#/functions/channel-access.ts";
 import { getWorkspaceAccess } from "#/functions/workspace-admin.ts";
 import { workspaceKeys } from "#/store/query-keys.ts";
 import type { Channel, Workspace } from "#/types/workspace.ts";
+
 export function workspaceAccessOptions(workspace: Workspace) {
 	return queryOptions({
 		queryKey: workspaceKeys(workspace.user.id, workspace.id).workspaceAccess,

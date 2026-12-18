@@ -1,9 +1,9 @@
 import { FolderSimpleIcon } from "@phosphor-icons/react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { FileGallery } from "#/components/file-gallery.tsx";
-import { WorkspaceShell } from "#/components/shell.tsx";
+import { FileGallery } from "#/components/media/file-gallery.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { WorkspaceShell } from "#/components/workspace/shell.tsx";
 import { knowledgeOptions } from "#/store/knowledge.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 

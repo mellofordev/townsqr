@@ -1,15 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Feed } from "#/components/feed.tsx";
-import { Navigation } from "#/components/navigation.tsx";
-import { WorkspaceShell } from "#/components/shell.tsx";
+import { Feed } from "#/components/feed/feed.tsx";
 import {
 	FeedActions,
 	PostBreadcrumb,
 	useFeedControls,
-} from "#/components/workspace.tsx";
-
+} from "#/components/feed/feed-actions.tsx";
+import { Navigation } from "#/components/workspace/navigation.tsx";
+import { WorkspaceShell } from "#/components/workspace/shell.tsx";
 import { useWorkspace } from "#/store/workspace.ts";
-
 import { postSearch } from "#/types/model.ts";
 
 export const Route = createFileRoute("/_workspace/")({

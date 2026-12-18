@@ -4,7 +4,6 @@ import { Avatar } from "#/components/avatar.tsx";
 import { conceptSpans } from "#/lib/ontology.ts";
 import type { KnowledgeSource } from "#/types/knowledge.ts";
 import { type Mention, matchesMention } from "#/types/model.ts";
-import type { Workspace } from "#/types/workspace.ts";
 
 // Parse the small set of shortcuts offered by the toolbar as text nodes.
 // Only names resolved by the server can become highlighted mentions.
@@ -47,12 +46,12 @@ function formattedText(text: string, mentions: Mention[]) {
 }
 
 export function PostText({
-	workspace,
+	linkConcepts,
 	body,
 	mentions = [],
 }: {
 	mentions?: Mention[];
-	workspace?: Workspace;
+	linkConcepts?: boolean;
 	body: string;
 }) {
 	const parts: ReactNode[] = [];
@@ -60,7 +59,7 @@ export function PostText({
 	for (const { start, end, concept } of conceptSpans(body)) {
 		parts.push(formattedText(body.slice(cursor, start), mentions));
 		parts.push(
-			workspace ? (
+			linkConcepts ? (
 				<Link
 					key={start}
 					to="/ontology"

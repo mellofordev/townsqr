@@ -8,7 +8,7 @@ import {
 	screen,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { TownButton } from "#/components/live-room.tsx";
+import { TownButton } from "#/components/town/live-room.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { townIceServers } from "#/server/turn.ts";
 import { CallContext, useCall } from "#/store/call.ts";

@@ -16,7 +16,6 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Avatar, WorkspaceAvatar } from "#/components/avatar.tsx";
-import { Invite } from "#/components/invite.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	DropdownMenu,
@@ -31,6 +30,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { Invite } from "#/components/workspace/invite.tsx";
 import { switchWorkspace } from "#/functions/workspace.ts";
 import { useSignOut } from "#/hooks/use-account.ts";
 import { useDarkMode } from "#/store/ui.tsx";

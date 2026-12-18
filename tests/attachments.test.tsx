@@ -8,12 +8,12 @@ import {
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Attachments, PendingFiles } from "#/components/attachments.tsx";
-import { FileGallery } from "#/components/file-gallery.tsx";
+import { Attachments, PendingFiles } from "#/components/media/attachments.tsx";
+import { FileGallery } from "#/components/media/file-gallery.tsx";
 import type { MediaItem } from "#/types/attachments.ts";
 import { channelId, postId, workspaceId } from "#/types/model.ts";
 
-vi.mock("#/components/media-viewer.tsx", () => ({
+vi.mock("#/components/media/media-viewer.tsx", () => ({
 	default: ({
 		items,
 		index,

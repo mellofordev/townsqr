@@ -4,6 +4,7 @@ import {
 	getCurrentSession,
 } from "#/functions/auth-session.ts";
 import { providersKey, sessionKey } from "#/store/query-keys.ts";
+
 export function useAuthProviders() {
 	return useSuspenseQuery({
 		queryKey: providersKey,

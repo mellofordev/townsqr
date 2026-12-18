@@ -1,17 +1,15 @@
 import { createFileRoute, Navigate, redirect } from "@tanstack/react-router";
-import { ChannelIcon } from "#/components/channel-icon.tsx";
-import { ChannelMenu } from "#/components/channel-menu.tsx";
-import { Feed } from "#/components/feed.tsx";
-import { Navigation } from "#/components/navigation.tsx";
-import { WorkspaceShell } from "#/components/shell.tsx";
+import { Feed } from "#/components/feed/feed.tsx";
 import {
 	FeedActions,
 	PostBreadcrumb,
 	useFeedControls,
-} from "#/components/workspace.tsx";
-
+} from "#/components/feed/feed-actions.tsx";
+import { ChannelIcon } from "#/components/workspace/channel-icon.tsx";
+import { ChannelMenu } from "#/components/workspace/channel-menu.tsx";
+import { Navigation } from "#/components/workspace/navigation.tsx";
+import { WorkspaceShell } from "#/components/workspace/shell.tsx";
 import { useWorkspace } from "#/store/workspace.ts";
-
 import { postSearch } from "#/types/model.ts";
 
 export const Route = createFileRoute("/_workspace/channels/$channelSlug")({

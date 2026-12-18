@@ -8,9 +8,6 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChannelIcon } from "#/components/channel-icon.tsx";
-import { Invite } from "#/components/invite.tsx";
-
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Dialog,
@@ -20,7 +17,6 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "#/components/ui/dialog.tsx";
-
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import {
@@ -28,12 +24,12 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { ChannelIcon } from "#/components/workspace/channel-icon.tsx";
+import { Invite } from "#/components/workspace/invite.tsx";
 import { createChannel } from "#/functions/channels.ts";
 import { mutationToast } from "#/lib/mutation-toast.ts";
 import { cn } from "#/lib/utils.ts";
-
 import { invalidateWorkspace } from "#/store/workspace.ts";
-
 import type { Workspace, WorkspaceView } from "#/types/workspace.ts";
 
 export function Navigation({

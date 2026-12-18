@@ -17,7 +17,7 @@ import {
 import type { WorkspaceId } from "#/types/model.ts";
 import type { Post } from "#/types/posts.ts";
 
-const MediaViewer = lazy(() => import("#/components/media-viewer.tsx"));
+const MediaViewer = lazy(() => import("#/components/media/media-viewer.tsx"));
 
 function FileLabel({ file }: { file: Pick<Attachment, "name" | "size"> }) {
 	return (

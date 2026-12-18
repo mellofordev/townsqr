@@ -3,15 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
-import { ContactList, label } from "#/components/contact-list.tsx";
-import { DirectConversation } from "#/components/direct-conversation.tsx";
-import { WorkspaceShell } from "#/components/shell.tsx";
+import { ContactList, label } from "#/components/dm/contact-list.tsx";
+import { DirectConversation } from "#/components/dm/direct-conversation.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
-
+import { WorkspaceShell } from "#/components/workspace/shell.tsx";
 import { cn } from "#/lib/utils.ts";
 import { inboxOptions } from "#/store/direct-messages.ts";
 import { useWorkspace } from "#/store/workspace.ts";
-
 import { inboxSearch } from "#/types/direct-messages.ts";
 
 export const Route = createFileRoute("/_workspace/chat/dm/")({

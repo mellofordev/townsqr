@@ -19,12 +19,12 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AccessForm } from "#/components/channel-access.tsx";
-import { ChannelMenu } from "#/components/channel-menu.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
-import { Feed } from "#/components/feed.tsx";
+import { Feed } from "#/components/feed/feed.tsx";
+import { AccessForm } from "#/components/settings/channel-access.tsx";
+import { WorkspaceChannelAccess } from "#/components/settings/workspace-channel-access.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
-import { WorkspaceChannelAccess } from "#/components/workspace-channel-access.tsx";
+import { ChannelMenu } from "#/components/workspace/channel-menu.tsx";
 import {
 	setChannelMemberAccess,
 	updateChannelAccess,

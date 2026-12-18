@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Navigate, redirect } from "@tanstack/react-router";
-import { PictureEditor } from "#/components/picture-editor.tsx";
 import {
 	NameForm,
 	SettingsGroup,
 	SettingsLayout,
-} from "#/components/settings.tsx";
-import { WorkspaceAccess } from "#/components/workspace-access.tsx";
+} from "#/components/settings/layout.tsx";
+import { PictureEditor } from "#/components/settings/picture-editor.tsx";
+import { WorkspaceAccess } from "#/components/settings/workspace-access.tsx";
 import { renameWorkspace, updateWorkspaceLogo } from "#/functions/workspace.ts";
 import { invalidateWorkspace, useWorkspace } from "#/store/workspace.ts";
 

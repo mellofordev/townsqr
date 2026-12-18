@@ -17,7 +17,7 @@ import Download from "yet-another-react-lightbox/plugins/download";
 import Fullscreen from "yet-another-react-lightbox/plugins/fullscreen";
 import type {} from "yet-another-react-lightbox/plugins/video";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import { VideoPlayer } from "#/components/video-player.tsx";
+import { VideoPlayer } from "#/components/media/video-player.tsx";
 import { isKeyboardInput } from "#/hooks/use-keyboard-input.ts";
 import "yet-another-react-lightbox/styles.css";
 import "./media-viewer.css";

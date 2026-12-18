@@ -6,34 +6,27 @@ import {
 	PlusIcon,
 	SlidersHorizontalIcon,
 } from "@phosphor-icons/react";
-
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useContext, useRef, useState } from "react";
-
-import { NewPostDialog } from "#/components/composer.tsx";
-import type { FeedDisplay } from "#/components/feed.tsx";
-
-import { TownButton } from "#/components/live-room.tsx";
-
+import { NewPostDialog } from "#/components/composer/new-post-dialog.tsx";
+import { TownButton } from "#/components/town/live-room.tsx";
 import { Button } from "#/components/ui/button.tsx";
-
 import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-
 import { LiveTownContext } from "#/store/room.ts";
-
 import type { PostId } from "#/types/model.ts";
+import type { FeedDisplay } from "#/types/posts.ts";
 import type { Channel, WorkspaceView } from "#/types/workspace.ts";
+
 export function useFeedControls() {
 	const town = useContext(LiveTownContext);
 	const viewport = useRef<HTMLElement>(null);

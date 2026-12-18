@@ -1,16 +1,12 @@
 import { DotsThreeIcon, GearSixIcon, UsersIcon } from "@phosphor-icons/react";
-
 import { Link } from "@tanstack/react-router";
-
 import { Button } from "#/components/ui/button.tsx";
-
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-
 import type { Channel } from "#/types/workspace.ts";
 
 export function ChannelMenu({ channel }: { channel: Channel }) {

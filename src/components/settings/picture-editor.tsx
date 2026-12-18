@@ -2,7 +2,7 @@ import { CameraIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useRef } from "react";
 import { Avatar, WorkspaceAvatar } from "#/components/avatar.tsx";
-import { SettingsRow } from "#/components/settings.tsx";
+import { SettingsRow } from "#/components/settings/layout.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Tooltip,

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { VideoPlayer } from "#/components/video-player.tsx";
+import { VideoPlayer } from "#/components/media/video-player.tsx";
 
 afterEach(() => {
 	cleanup();

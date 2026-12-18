@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CallMedia, type VideoState } from "#/lib/call-media.ts";

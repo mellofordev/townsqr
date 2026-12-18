@@ -14,7 +14,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { NameForm } from "#/components/settings.tsx";
+import { NameForm } from "#/components/settings/layout.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { getAccountInfo, updateAvatar } from "#/functions/account.ts";
 import { getCurrentSession } from "#/functions/auth-session.ts";

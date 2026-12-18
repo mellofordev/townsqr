@@ -12,8 +12,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { ProfileMenu } from "#/components/profile-menu.tsx";
-import { TownDock } from "#/components/town-dock.tsx";
+import { TownDock } from "#/components/town/town-dock.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ProgressiveBlur } from "#/components/ui/progressive-blur.tsx";
 import {
@@ -28,6 +27,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { ProfileMenu } from "#/components/workspace/profile-menu.tsx";
 import { cn } from "#/lib/utils.ts";
 import { useSidebar } from "#/store/ui.tsx";
 import type { Workspace } from "#/types/workspace.ts";

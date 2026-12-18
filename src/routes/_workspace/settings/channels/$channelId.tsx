@@ -6,15 +6,15 @@ import {
 	redirect,
 } from "@tanstack/react-router";
 import { z } from "zod";
-import { ChannelAccess } from "#/components/channel-access.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
+import { ChannelAccess } from "#/components/settings/channel-access.tsx";
 import {
 	NameForm,
 	SettingsGroup,
 	SettingsLayout,
 	SettingsRow,
 	settingsTabClass,
-} from "#/components/settings.tsx";
+} from "#/components/settings/layout.tsx";
 import { renameChannel } from "#/functions/channels.ts";
 import { invalidateWorkspace, useWorkspace } from "#/store/workspace.ts";
 

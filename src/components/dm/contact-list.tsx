@@ -1,11 +1,7 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-
 import { Link } from "@tanstack/react-router";
-
 import { Avatar } from "#/components/avatar.tsx";
-
 import { Input } from "#/components/ui/input.tsx";
-
 import type { Contact } from "#/types/direct-messages.ts";
 
 export function label(person: Contact) {

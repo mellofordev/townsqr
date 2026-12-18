@@ -1,16 +1,13 @@
 import {
-	ArrowBendUpLeftIcon,
 	ArrowsInSimpleIcon,
 	ArrowsOutSimpleIcon,
-	ArrowUpIcon,
 	CaretDownIcon,
 	CheckIcon,
 	XIcon,
 } from "@phosphor-icons/react";
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
-import { ChannelIcon } from "#/components/channel-icon.tsx";
-import { TownButton } from "#/components/live-room.tsx";
-import { MessageEditor, useComposer } from "#/components/message-editor.tsx";
+import { useLayoutEffect, useRef, useState } from "react";
+import { MessageEditor } from "#/components/composer/message-editor.tsx";
+import { TownButton } from "#/components/town/live-room.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog.tsx";
 import {
@@ -24,50 +21,12 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { ChannelIcon } from "#/components/workspace/channel-icon.tsx";
+import { useComposer } from "#/hooks/use-composer.ts";
 import { isKeyboardInput } from "#/hooks/use-keyboard-input.ts";
-import type { PostId } from "#/types/model.ts";
-import type { Post } from "#/types/posts.ts";
+import { prepareResize } from "#/lib/dialog-resize.ts";
 import type { LiveTown } from "#/types/realtime.ts";
-import type { Workspace, WorkspaceView } from "#/types/workspace.ts";
-
-// Keep the larger layout while resizing so the draft never scales with the frame.
-function prepareResize(dialog: HTMLDivElement, expanded: boolean) {
-	dialog.removeAttribute("data-expanded");
-	const small = dialog.getBoundingClientRect();
-	dialog.setAttribute("data-expanded", "");
-	const large = dialog.getBoundingClientRect();
-	dialog.toggleAttribute("data-expanded", expanded);
-	if (!small.width || !large.height) return;
-
-	const dx = small.left - large.left;
-	const top = small.top - large.top;
-	const bottom = small.bottom - large.bottom;
-	dialog
-		.querySelector<HTMLElement>(".ui-composer-frame")
-		?.style.setProperty(
-			"--compact-frame",
-			`translateY(${top}px) scale(${small.width / large.width}, ${small.height / large.height})`,
-		);
-	for (const part of dialog.querySelectorAll<HTMLElement>(
-		"[data-corner], [role=alert]",
-	)) {
-		const corner = part.dataset.corner ?? "bottom-left";
-		const x = corner.endsWith("right") ? -dx : dx;
-		const y = corner.startsWith("top") ? top : bottom;
-		part.style.setProperty("--compact-offset", `${x}px ${y}px`);
-		if (part instanceof HTMLTextAreaElement) {
-			part.style.setProperty(
-				"--compact-clip",
-				`inset(0 ${large.width - small.width}px ${large.height - small.height}px 0)`,
-			);
-		}
-	}
-
-	// Establish the starting positions before enabling transitions.
-	dialog.dataset.resizing = "start";
-	dialog.getBoundingClientRect();
-	dialog.dataset.resizing = "active";
-}
+import type { WorkspaceView } from "#/types/workspace.ts";
 
 export function NewPostDialog({
 	workspace,
@@ -301,95 +260,5 @@ export function NewPostDialog({
 				</form>
 			</DialogContent>
 		</Dialog>
-	);
-}
-
-export function CommentComposer({
-	workspace,
-	root,
-	parent,
-	field,
-	cancel,
-	onSent,
-	inline = false,
-}: {
-	workspace: Workspace;
-	root: Post;
-	parent: Post;
-	field: RefObject<HTMLTextAreaElement | null>;
-	cancel: () => void;
-	onSent: (id: PostId) => void;
-	inline?: boolean;
-}) {
-	const nested = parent.id !== root.id;
-	const draft = useComposer(workspace, onSent);
-	const { send, disabled } = draft;
-	return (
-		<form
-			{...draft.formProps}
-			className="ui-control rounded-2xl bg-(--field) p-2 shadow-[inset_0_0_0_1px_var(--panel-ring)] focus-within:bg-(--field-focus) focus-within:ring-1 focus-within:ring-foreground/15"
-			onSubmit={(event) => {
-				event.preventDefault();
-				if (!disabled) send.mutate({ kind: "reply", parentId: parent.id });
-			}}
-		>
-			{nested && !inline && (
-				<div className="flex min-w-0 items-center gap-1.5 pl-2 text-xs text-muted-foreground">
-					<ArrowBendUpLeftIcon className="size-3.5 shrink-0" />
-					<span className="truncate">Replying to {parent.authorName}</span>
-					<Button
-						variant="ghost"
-						type="button"
-						size="icon-xs"
-						className="ml-auto"
-						aria-label="Cancel reply"
-						disabled={send.isPending}
-						onClick={cancel}
-					>
-						<XIcon />
-					</Button>
-				</div>
-			)}
-			<MessageEditor
-				draft={draft}
-				channelId={parent.channelId}
-				field={field}
-				label={nested ? "Write a reply" : "Write a comment"}
-				placeholder={
-					inline
-						? `Reply to ${parent.authorName}…`
-						: nested
-							? "Write a reply…"
-							: "Write a comment…"
-				}
-				onEscape={nested && !send.isPending ? cancel : undefined}
-				actions={
-					<>
-						{inline && (
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								aria-label="Cancel reply"
-								disabled={send.isPending}
-								className="text-muted-foreground"
-								onClick={cancel}
-							>
-								<XIcon />
-							</Button>
-						)}
-						<Button
-							type="submit"
-							size="icon"
-							disabled={disabled}
-							aria-label={nested ? "Send reply" : "Send comment"}
-							loading={send.isPending}
-						>
-							<ArrowUpIcon />
-						</Button>
-					</>
-				}
-			/>
-		</form>
 	);
 }

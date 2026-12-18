@@ -6,12 +6,11 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { WorkspaceShell } from "#/components/shell.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
+import { WorkspaceShell } from "#/components/workspace/shell.tsx";
 import { mutationToast } from "#/lib/mutation-toast.ts";
-
 import type { Channel, Workspace } from "#/types/workspace.ts";
 
 function SettingsNavigation({ close }: { close?: () => void }) {

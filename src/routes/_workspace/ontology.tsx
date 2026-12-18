@@ -3,17 +3,17 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { NewPostDialog } from "#/components/composer.tsx";
-import { SourceLink } from "#/components/knowledge.tsx";
-import { Navigation } from "#/components/navigation.tsx";
+import { NewPostDialog } from "#/components/composer/new-post-dialog.tsx";
+import { SourceLink } from "#/components/ontology/knowledge.tsx";
 import {
 	connectionLabel,
 	EntityIcon,
 	OntologyGraph,
-} from "#/components/ontology-graph.tsx";
-import { WorkspaceShell } from "#/components/shell.tsx";
+} from "#/components/ontology/ontology-graph.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { Navigation } from "#/components/workspace/navigation.tsx";
+import { WorkspaceShell } from "#/components/workspace/shell.tsx";
 import {
 	connectionsFor,
 	type EntityRef,
@@ -25,7 +25,6 @@ import {
 import { cn } from "#/lib/utils.ts";
 import { knowledgeOptions } from "#/store/knowledge.ts";
 import { useWorkspace } from "#/store/workspace.ts";
-
 import { conceptKind } from "#/types/ontology.ts";
 import type { Workspace } from "#/types/workspace.ts";
 

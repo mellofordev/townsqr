@@ -1,13 +1,10 @@
 import { SignOutIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
-
 import { useState } from "react";
-
-import { SettingsGroup, SettingsRow } from "#/components/settings.tsx";
+import { SettingsGroup, SettingsRow } from "#/components/settings/layout.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-
 import { useSignOut } from "#/hooks/use-account.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { mutationToast } from "#/lib/mutation-toast.ts";

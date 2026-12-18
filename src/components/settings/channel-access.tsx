@@ -2,7 +2,7 @@ import { LockSimpleIcon, UsersIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
-import { SettingsGroup } from "#/components/settings.tsx";
+import { SettingsGroup } from "#/components/settings/layout.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { updateChannelAccess } from "#/functions/channel-access.ts";

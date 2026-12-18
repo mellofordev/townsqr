@@ -1,5 +1,6 @@
 import { type Attachment, maxFiles } from "#/types/attachments.ts";
 import type { PostId, WorkspaceId } from "#/types/model.ts";
+
 // Earlier uploads stored a null preview for videos. This is a hint for
 // requesting a preview only. The Worker independently checks the file bytes.
 export function videoHint(name: string) {

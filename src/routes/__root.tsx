@@ -10,7 +10,6 @@ import { Toaster } from "#/components/ui/sonner.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import { useKeyboardInput } from "#/hooks/use-keyboard-input.ts";
 import { themeScript, UiProvider, useDarkMode } from "#/store/ui.tsx";
-
 import appCss from "../styles.css?url";
 
 interface RouterContext {
