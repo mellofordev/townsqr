@@ -3,6 +3,7 @@ import { Avatar } from "#/components/avatar.tsx";
 import { cn } from "#/lib/utils.ts";
 import type { Contact, DirectHistory } from "#/types/direct-messages.ts";
 
+// Typing a draft should not re-render every message in a long conversation.
 export const MessageRows = memo(function MessageRows({
 	messages,
 	person,

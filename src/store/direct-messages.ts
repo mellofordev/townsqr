@@ -1,4 +1,10 @@
-import { queryOptions } from "@tanstack/react-query";
+import {
+	queryOptions,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
 	getDirectInbox,
 	getDirectMessages,
@@ -40,6 +46,39 @@ export function directMessageOptions(
 		},
 		gcTime: 0,
 	});
+}
+
+export function useDirectHistory(workspace: Workspace, peerId: string | null) {
+	const client = useQueryClient();
+	const options = directMessageOptions(workspace, peerId);
+	const history = useQuery(options);
+	const earlier = useMutation({
+		gcTime: 0,
+		onError: () => {
+			toast.error("Could not load earlier messages. Try again.", {
+				id: "earlier-messages",
+			});
+		},
+		mutationFn: (cursor: number) =>
+			getDirectMessages({
+				data: {
+					organizationId: workspace.id,
+					peerId,
+					before: cursor,
+				},
+			}),
+		onSuccess(page, cursor) {
+			// An incoming message or a reconnection can race the older page.
+			client.setQueryData(options.queryKey, (current) => {
+				if (!current || current.before !== cursor) return current;
+				return {
+					before: page.before,
+					messages: [...page.messages, ...current.messages],
+				};
+			});
+		},
+	});
+	return { history, earlier };
 }
 
 export function inboxOptions(workspace: Workspace) {

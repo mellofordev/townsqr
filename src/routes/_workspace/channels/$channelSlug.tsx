@@ -1,4 +1,5 @@
 import { createFileRoute, Navigate, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { Feed } from "#/components/feed/feed.tsx";
 import {
 	FeedActions,
@@ -35,17 +36,22 @@ function ChannelPage() {
 	const { channelSlug } = Route.useParams();
 	const { post } = Route.useSearch();
 	const channel = workspace.channels.find((item) => item.id === channelId);
+	const navigate = Route.useNavigate();
+	const slug = channel?.slug;
+	// A rename changes the URL while the composer and thread stay mounted.
+	useEffect(() => {
+		if (!slug || slug === channelSlug) return;
+		void navigate({
+			to: "/channels/$channelSlug",
+			params: { channelSlug: slug },
+			search: true,
+			hash: true,
+			state: true,
+			replace: true,
+			resetScroll: false,
+		});
+	}, [slug, channelSlug, navigate]);
 	if (!channel) return <Navigate to="/" replace />;
-	if (channel.slug !== channelSlug)
-		return (
-			<Navigate
-				to="/channels/$channelSlug"
-				params={{ channelSlug: channel.slug }}
-				search={{ post }}
-				hash={true}
-				replace
-			/>
-		);
 	return (
 		<WorkspaceShell
 			workspace={workspace}

@@ -1,14 +1,11 @@
 import { ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
 import { MessageRows } from "#/components/dm/message-rows.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
-import { getDirectMessages } from "#/functions/direct-messages.ts";
 import { useDirectDraft } from "#/hooks/use-direct-draft.ts";
-import { directMessageOptions } from "#/store/direct-messages.ts";
+import { useDirectHistory } from "#/store/direct-messages.ts";
 import type { Contact } from "#/types/direct-messages.ts";
 import { maxBodyLength } from "#/types/model.ts";
 import type { Workspace } from "#/types/workspace.ts";
@@ -36,37 +33,9 @@ function Chat({
 	draft,
 }: ConversationProps & { draft: ReturnType<typeof useDirectDraft> }) {
 	const self = person.memberId === null;
-	const client = useQueryClient();
-	const options = directMessageOptions(workspace, person.memberId);
-	const history = useQuery(options);
+	const { history, earlier } = useDirectHistory(workspace, person.memberId);
 	const messages = history.data?.messages ?? [];
 	const before = history.data?.before;
-	const earlier = useMutation({
-		gcTime: 0,
-		onError: () => {
-			toast.error("Could not load earlier messages. Try again.", {
-				id: "earlier-messages",
-			});
-		},
-		mutationFn: (cursor: number) =>
-			getDirectMessages({
-				data: {
-					organizationId: workspace.id,
-					peerId: person.memberId,
-					before: cursor,
-				},
-			}),
-		onSuccess(page, cursor) {
-			// An incoming message or a reconnection can race the older page.
-			client.setQueryData(options.queryKey, (current) => {
-				if (!current || current.before !== cursor) return current;
-				return {
-					before: page.before,
-					messages: [...page.messages, ...current.messages],
-				};
-			});
-		},
-	});
 	const newest = messages.at(-1);
 	const log = useRef<HTMLDivElement>(null);
 	const stickToEnd = useRef(true);
@@ -236,5 +205,3 @@ function Chat({
 		</>
 	);
 }
-
-// Typing a draft should not re-render every message in a long conversation.

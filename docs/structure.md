@@ -23,6 +23,10 @@ A page starts in [src/routes](../src/routes). The [Files route](../src/routes/_w
 
 Define query options in [store](../src/store) and reuse them in loaders and components. Use [userKeys and workspaceKeys](../src/store/query-keys.ts) with the signed-in account and workspace IDs. Include the channel, peer, post or filters that change the result. Mutations and socket events invalidate the same keys. For example, `invalidatePosts` also refreshes Files and Ontology. Private message history, access lists, mentions and knowledge searches use `gcTime: 0` to release inactive results.
 
+Keep cache updates in the feature store. The [direct message store](../src/store/direct-messages.ts) merges older pages only when the cursor still matches. When a live event arrives during a read, the [refresh helpers](../src/store/query-keys.ts) wait for that read to settle before requesting fresh data.
+
+The [access store](../src/store/access.ts) coordinates the workspace card and channel editor. The editor submits only the grants and revocations a manager selected. The [server](../src/functions/channel-access.ts) checks the channel's visibility in the same D1 batch that applies those changes. Switching to Everyone clears all individual grants.
+
 ## Sharing types and enforcing access
 
 Define request schemas in [types](../src/types). Use `z.input` for values before parsing and `z.infer` for validated values. For example, [newChannel](../src/types/workspace.ts) derives the slug from the channel name. When a server function already defines a response, derive the view type with a type-only import as in [direct messages](../src/types/direct-messages.ts). Keep database rows and server credentials out of those contracts.

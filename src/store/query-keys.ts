@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { WorkspaceId } from "#/types/model.ts";
 
 export const providersKey = ["auth", "providers"] as const;
@@ -30,12 +30,7 @@ export function workspaceKeys(userId: string, workspaceId: WorkspaceId) {
 	} as const;
 }
 
-export async function refreshDirectMessages(
-	client: QueryClient,
-	userId: string,
-	workspaceId: WorkspaceId,
-) {
-	const queryKey = workspaceKeys(userId, workspaceId).dms;
+async function refreshQueries(client: QueryClient, queryKey: QueryKey) {
 	// A socket event can arrive while the initial read or a refresh is
 	// in flight. Let it settle first so the update isn't folded into that read.
 	const pending = client.getQueryCache().findAll({
@@ -48,6 +43,14 @@ export async function refreshDirectMessages(
 	await client.invalidateQueries({ queryKey }, { cancelRefetch: false });
 }
 
+export function refreshDirectMessages(
+	client: QueryClient,
+	userId: string,
+	workspaceId: WorkspaceId,
+) {
+	return refreshQueries(client, workspaceKeys(userId, workspaceId).dms);
+}
+
 // Both search and the file gallery read the same posts as the feed.
 export function invalidatePosts(
 	client: QueryClient,
@@ -56,8 +59,8 @@ export function invalidatePosts(
 ) {
 	const keys = workspaceKeys(userId, workspaceId);
 	return Promise.all([
-		client.invalidateQueries({ queryKey: keys.feed }),
-		client.invalidateQueries({ queryKey: keys.knowledge }),
+		refreshQueries(client, keys.feed),
+		refreshQueries(client, keys.knowledge),
 	]);
 }
 

@@ -6,6 +6,7 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -18,11 +19,17 @@ import { NameForm } from "#/components/settings/name-form.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { getAccountInfo, updateAvatar } from "#/functions/account.ts";
 import { getCurrentSession } from "#/functions/auth-session.ts";
+import {
+	getDirectInbox,
+	getDirectMessages,
+} from "#/functions/direct-messages.ts";
+import { getFeed } from "#/functions/feed.ts";
 import { searchKnowledge } from "#/functions/knowledge.ts";
 import { getWorkspaceSummary } from "#/functions/workspace.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { openRoomSocket } from "#/lib/room-socket.ts";
 import { routeTree } from "#/routeTree.gen";
+import { workspaceKeys } from "#/store/query-keys.ts";
 import { channelId, postId, workspaceId } from "#/types/model.ts";
 
 vi.mock("#/functions/workspace.ts", () => ({
@@ -35,6 +42,7 @@ vi.mock("#/functions/knowledge.ts", () => ({
 }));
 vi.mock("#/functions/direct-messages.ts", () => ({
 	getDirectInbox: vi.fn(async () => []),
+	getDirectMessages: vi.fn(),
 }));
 vi.mock("#/functions/feed.ts", () => ({
 	getFeed: vi.fn(async () => ({ posts: [], before: null })),
@@ -112,6 +120,7 @@ afterEach(() => {
 	localStorage.removeItem("townsqr-theme");
 	vi.clearAllMocks();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 test.each([
@@ -229,6 +238,75 @@ test("sidebar state survives page navigation without another workspace read or s
 	).toBe("false");
 	expect(getWorkspaceSummary).toHaveBeenCalledOnce();
 	expect(openRoomSocket).toHaveBeenCalledOnce();
+});
+
+test.each([
+	{ refresh: [3, 4], expected: [1, 2, 3, 4] },
+	{ refresh: [7, 8], expected: [7, 8] },
+])("DM pagination reconciles an incoming page with messages $refresh", async ({
+	refresh,
+	expected,
+}) => {
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe() {}
+			disconnect() {}
+		},
+	);
+	const people = [
+		{ memberId: "bea", name: "Bea", image: undefined, latest: null },
+	];
+	vi.mocked(getDirectInbox)
+		.mockResolvedValueOnce(people)
+		.mockResolvedValueOnce(people);
+	function page(ids: number[], before?: number) {
+		return {
+			before,
+			messages: ids.map((id) => ({
+				id,
+				body: `Message ${id}`,
+				createdAt: new Date(id),
+				mine: false,
+			})),
+		};
+	}
+	let release = () => {};
+	const gate = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	vi.mocked(getDirectMessages)
+		.mockResolvedValueOnce(page([2, 3], 2))
+		.mockImplementationOnce(async () => {
+			await gate;
+			return page([1]);
+		})
+		.mockResolvedValueOnce(page(refresh, refresh[0]));
+	renderWorkspace("member", { url: "/chat/dm?to=bea" });
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Load earlier messages" }),
+	);
+	await waitFor(() =>
+		expect(getDirectMessages).toHaveBeenCalledWith({
+			data: { organizationId: "studio", peerId: "bea", before: 2 },
+		}),
+	);
+	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({ type: "dm.changed" });
+	await screen.findByText(`Message ${refresh[1]}`);
+	await act(async () => {
+		release();
+	});
+	const log = within(screen.getByRole("log"));
+	await waitFor(() =>
+		expect(
+			log.queryByRole("button", { name: "Load earlier messages", busy: true }),
+		).toBeNull(),
+	);
+	await waitFor(() =>
+		expect(
+			log.getAllByText(/^Message \d+$/).map((row) => row.textContent),
+		).toEqual(expected.map((id) => `Bea Message ${id}`)),
+	);
 });
 
 test("account tabs share a query and the theme switch follows changes from other tabs", async () => {
@@ -459,4 +537,101 @@ test("a slow save keeps its label, prevents repeats and updates one Sonner toast
 	expect(toast?.getAttribute("data-type")).toBe("success");
 	expect(success.closest("form")).toBeNull();
 	expect(save.hasAttribute("aria-busy")).toBe(false);
+});
+
+test("a live rename preserves the in-progress post for the same channel", async () => {
+	const { workspace, router } = renderWorkspace("member", {
+		url: "/channels/general",
+	});
+	fireEvent.click(await screen.findByRole("button", { name: "New post" }));
+	const draft = await screen.findByLabelText("Write a post");
+	fireEvent.change(draft, { target: { value: "Keep this draft" } });
+	expect(draft).toHaveProperty("value", "Keep this draft");
+	vi.mocked(getWorkspaceSummary).mockResolvedValue({
+		...workspace,
+		channels: [{ ...general, name: "News", slug: "news" }],
+	});
+	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({
+		type: "workspace.changed",
+	});
+	await waitFor(() =>
+		expect(router.state.location.href).toBe("/channels/news"),
+	);
+	expect(await screen.findByLabelText("Write a post")).toHaveProperty(
+		"value",
+		"Keep this draft",
+	);
+});
+
+test("a live rename preserves the thread's navigation and reply state", async () => {
+	const { router, workspace } = renderWorkspace("member", {
+		url: "/channels/general",
+	});
+	await screen.findByRole("heading", { name: "General" });
+	const state = { fromFeed: true, commentOn: postId.parse(14) };
+	await act(async () => {
+		await router.navigate({
+			to: "/channels/$channelSlug",
+			params: { channelSlug: "general" },
+			search: { post: postId.parse(12) },
+			state,
+		});
+	});
+	await screen.findByRole("heading", { name: "Post" });
+	expect(router.state.location.state).toMatchObject(state);
+	vi.mocked(getWorkspaceSummary).mockResolvedValue({
+		...workspace,
+		channels: [{ ...general, name: "News", slug: "news" }],
+	});
+	vi.mocked(openRoomSocket)
+		.mock.calls.at(-1)?.[0]
+		.onEvent({ type: "workspace.changed" });
+	await waitFor(() =>
+		expect(router.state.location.href).toBe("/channels/news?post=12"),
+	);
+	expect(router.state.location.state).toMatchObject(state);
+});
+
+test.each([
+	"/",
+	"/files",
+])("a feed change during the first read on %s is reconciled", async (url) => {
+	let release = () => {};
+	const gate = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	const files = url === "/files";
+	if (files)
+		vi.mocked(searchKnowledge).mockImplementationOnce(async () => {
+			await gate;
+			return {
+				organizationId: workspaceId.parse("studio"),
+				before: undefined,
+				sources: [],
+			};
+		});
+	else
+		vi.mocked(getFeed).mockImplementationOnce(async () => {
+			await gate;
+			return { posts: [], before: null };
+		});
+	const { workspace, queryClient } = renderWorkspace("member", { url });
+	await screen.findByText(files ? "Loading files…" : "Loading posts…");
+	const prefix = workspaceKeys(workspace.user.id, workspace.id)[
+		files ? "knowledge" : "feed"
+	];
+	const current = queryClient.getQueryCache().findAll({ queryKey: prefix })[0];
+	expect(current?.state.fetchStatus).toBe("fetching");
+	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({
+		type: "feed.changed",
+	});
+	// Hold the stale response until the 100 ms socket debounce has elapsed.
+	await act(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 175));
+		release();
+		await current?.promise;
+	});
+	await waitFor(() =>
+		expect(files ? searchKnowledge : getFeed).toHaveBeenCalledTimes(2),
+	);
 });
