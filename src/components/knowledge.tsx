@@ -90,8 +90,8 @@ export function SourceLink({ source }: { source: KnowledgeSource }) {
 	const { authoredBy, inChannel, id, threadId, replyTo } = source;
 	return (
 		<Link
-			to="/channels/$channelId"
-			params={{ channelId: inChannel.slug }}
+			to="/channels/$channelSlug"
+			params={{ channelSlug: inChannel.slug }}
 			search={{ post: threadId }}
 			hash={replyTo ? `comment-${id}` : undefined}
 			className="block min-w-0 rounded-lg p-3 text-sm outline-none hover:bg-foreground/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"

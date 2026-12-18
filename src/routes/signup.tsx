@@ -1,13 +1,33 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { AuthForm } from "#/components/auth/auth-form.tsx";
 import { inviteSearch } from "#/types/model.ts";
 
 export const Route = createFileRoute("/signup")({
 	validateSearch: inviteSearch,
-	component: Page,
+	component: SignupPage,
+	head: () => ({ meta: [{ title: "Create your account | TownSqr" }] }),
 });
 
-function Page() {
+function SignupPage() {
 	const { inviteCode } = Route.useSearch();
-	return <AuthForm mode="signup" inviteCode={inviteCode} />;
+	return (
+		<main className="grid min-h-svh place-items-center px-5 py-10">
+			<section className="w-full max-w-[22rem]">
+				<h1 className="mb-6 text-xl font-semibold tracking-[-0.02em]">
+					Create your account
+				</h1>
+				<AuthForm mode="signup" inviteCode={inviteCode} />
+				<p className="mt-6 text-center text-sm text-muted-foreground">
+					Already have an account?{" "}
+					<Link
+						className="font-medium text-foreground hover:underline"
+						to="/login"
+						search={{ inviteCode }}
+					>
+						Sign in
+					</Link>
+				</p>
+			</section>
+		</main>
+	);
 }

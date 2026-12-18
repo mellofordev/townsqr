@@ -29,6 +29,7 @@ import {
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { cn } from "#/lib/utils.ts";
+import { useSidebar } from "#/store/ui.tsx";
 import type { Workspace } from "#/types/workspace.ts";
 
 const sections = [
@@ -59,7 +60,7 @@ export function WorkspaceShell({
 	children,
 }: ShellProps) {
 	const panel = useRef<HTMLElement>(null);
-	const [collapsed, setCollapsed] = useState(false);
+	const { collapsed, toggleSidebar } = useSidebar();
 	const [open, setOpen] = useState(false);
 	useHeaderBlur(panel);
 	const close = () => setOpen(false);
@@ -128,7 +129,7 @@ export function WorkspaceShell({
 														collapsed ? "Show sidebar" : "Hide sidebar"
 													}
 													aria-expanded={!collapsed}
-													onClick={() => setCollapsed(!collapsed)}
+													onClick={toggleSidebar}
 												/>
 											}
 										>
@@ -253,25 +254,5 @@ function RailLink({
 				{label}
 			</TooltipContent>
 		</Tooltip>
-	);
-}
-
-export function ComingSoon({
-	icon,
-	title,
-	children,
-}: {
-	icon: ReactNode;
-	title: string;
-	children: ReactNode;
-}) {
-	return (
-		<section className="ui-scroller grid min-h-0 flex-1 place-content-center justify-items-center gap-1.5 overflow-y-auto px-6 pb-12 text-center">
-			<span className="mb-3 grid size-12 place-items-center rounded-xl bg-foreground/[0.05] text-muted-foreground [&_svg]:size-5">
-				{icon}
-			</span>
-			<h2 className="text-body font-semibold tracking-[-0.01em]">{title}</h2>
-			<p className="max-w-xs text-sm text-muted-foreground">{children}</p>
-		</section>
 	);
 }

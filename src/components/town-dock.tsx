@@ -48,8 +48,8 @@ export function TownDock({ workspace }: { workspace: Workspace }) {
 				<div className="mr-auto min-w-0 flex-[1_1_5rem] leading-tight">
 					{channel ? (
 						<Link
-							to="/channels/$channelId"
-							params={{ channelId: channel.slug }}
+							to="/channels/$channelSlug"
+							params={{ channelSlug: channel.slug }}
 							className="block w-fit max-w-full truncate rounded-sm font-semibold hover:underline"
 						>
 							#{name}

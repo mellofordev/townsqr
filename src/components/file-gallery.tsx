@@ -109,8 +109,8 @@ export function FileGallery({
 								</a>
 							)}
 							<Link
-								to="/channels/$channelId"
-								params={{ channelId: channel.slug }}
+								to="/channels/$channelSlug"
+								params={{ channelSlug: channel.slug }}
 								search={{ post: source.threadId }}
 								hash={source.replyTo ? `comment-${source.id}` : undefined}
 								title={`View message by ${source.authoredBy.name} in #${channel.name} · ${source.createdAt.toLocaleDateString()}`}

@@ -2,8 +2,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	createMemoryHistory,
-	createRootRoute,
-	createRoute,
 	createRouter,
 	RouterProvider,
 } from "@tanstack/react-router";
@@ -16,17 +14,39 @@ import {
 	within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { AccountSettings } from "#/components/account-settings.tsx";
-import { ProfileMenu } from "#/components/profile-menu.tsx";
 import { NameForm } from "#/components/settings.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
-import { TooltipProvider } from "#/components/ui/tooltip.tsx";
-import { updateAvatar } from "#/functions/account.ts";
+import { getAccountInfo, updateAvatar } from "#/functions/account.ts";
+import { getCurrentSession } from "#/functions/auth-session.ts";
+import { getWorkspaceSummary } from "#/functions/workspace.ts";
 import { authClient } from "#/lib/auth-client.ts";
-import { workspaceId } from "#/types/model.ts";
+import { openRoomSocket } from "#/lib/room-socket.ts";
+import { routeTree } from "#/routeTree.gen";
+import { channelId, workspaceId } from "#/types/model.ts";
 
-vi.mock("#/functions/workspace.ts", () => ({ switchWorkspace: vi.fn() }));
-vi.mock("#/functions/account.ts", () => ({ updateAvatar: vi.fn() }));
+vi.mock("#/functions/workspace.ts", () => ({
+	getWorkspaceSummary: vi.fn(),
+	switchWorkspace: vi.fn(),
+}));
+vi.mock("#/functions/auth-session.ts", () => ({ getCurrentSession: vi.fn() }));
+vi.mock("#/functions/knowledge.ts", () => ({
+	searchKnowledge: vi.fn(async () => ({ sources: [] })),
+}));
+vi.mock("#/functions/direct-messages.ts", () => ({
+	getDirectInbox: vi.fn(async () => []),
+}));
+vi.mock("#/functions/feed.ts", () => ({
+	getFeed: vi.fn(async () => ({ posts: [], before: null })),
+}));
+vi.mock("#/server/auth.ts", () => ({ auth: {} }));
+vi.mock("#/server/env.ts", () => ({ getEnv: vi.fn() }));
+vi.mock("#/lib/room-socket.ts", () => ({
+	openRoomSocket: vi.fn(() => ({ close: vi.fn(), isOpen: () => true })),
+}));
+vi.mock("#/functions/account.ts", () => ({
+	getAccountInfo: vi.fn(),
+	updateAvatar: vi.fn(),
+}));
 vi.mock("#/lib/auth-client.ts", () => ({
 	authClient: {
 		updateUser: vi.fn(async () => ({ error: { message: "Offline" } })),
@@ -36,10 +56,23 @@ vi.mock("#/lib/auth-client.ts", () => ({
 	},
 }));
 
+// Testing Library mounts inside the document. Keep the real root providers and outlet.
+Object.assign(routeTree.options, { shellComponent: undefined });
+
 const user = { id: "member", name: "Jo Lee", email: "jo@example.com" };
-function renderProfile(role: string, hasPassword = true) {
+const general = {
+	id: channelId.parse("channel-1"),
+	name: "General",
+	slug: "general",
+	restricted: false,
+};
+function renderWorkspace(
+	role: string,
+	{ hasPassword = true, url = "/files" } = {},
+) {
 	vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 	const workspace = {
+		channels: [general],
 		user,
 		name: "Studio",
 		role,
@@ -51,42 +84,25 @@ function renderProfile(role: string, hasPassword = true) {
 		canManageWorkspace: role !== "member",
 		inviteCode: role === "member" ? null : "BETA123",
 	};
-	const root = createRootRoute();
-	const index = createRoute({
-		getParentRoute: () => root,
-		path: "/",
-		component: () => <ProfileMenu workspace={workspace} />,
+	vi.mocked(getWorkspaceSummary).mockResolvedValue(workspace);
+	vi.mocked(getCurrentSession).mockResolvedValue(user);
+	vi.mocked(getAccountInfo).mockResolvedValue({
+		createdAt: new Date(),
+		hasGoogle: !hasPassword,
+		hasPassword,
 	});
-	const account = createRoute({
-		getParentRoute: () => root,
-		path: "/settings/account",
-		validateSearch: (s: Record<string, unknown>) => ({
-			tab: s.tab === "security" ? ("security" as const) : undefined,
-		}),
-		component: () => (
-			<AccountSettings
-				tab={account.useSearch().tab}
-				workspace={workspace}
-				account={{
-					createdAt: new Date(),
-					hasGoogle: !hasPassword,
-					hasPassword,
-				}}
-			/>
-		),
-	});
+	const queryClient = new QueryClient();
 	const router = createRouter({
-		routeTree: root.addChildren([index, account]),
-		history: createMemoryHistory({ initialEntries: ["/"] }),
+		routeTree,
+		context: { queryClient },
+		history: createMemoryHistory({ initialEntries: [url] }),
 	});
 	render(
-		<QueryClientProvider client={new QueryClient()}>
-			<TooltipProvider>
-				<RouterProvider router={router} />
-				<Toaster theme="light" />
-			</TooltipProvider>
+		<QueryClientProvider client={queryClient}>
+			<RouterProvider router={router} />
 		</QueryClientProvider>,
 	);
+	return { workspace, queryClient, router };
 }
 
 afterEach(() => {
@@ -96,8 +112,52 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+test.each([
+	"/",
+	"/files",
+	"/chat/dm",
+	"/ontology",
+	"/settings/account",
+])("refreshes the active workspace on %s when the room changes", async (url) => {
+	const { workspace } = renderWorkspace("member", { url });
+	await screen.findByRole("button", { name: "Studio workspace and account" });
+	vi.mocked(getWorkspaceSummary).mockResolvedValue({
+		...workspace,
+		name: "Updated",
+	});
+	const room = vi.mocked(openRoomSocket).mock.calls[0]?.[0];
+	room?.onEvent({ type: "workspace.changed" });
+	expect(
+		await screen.findByRole("button", {
+			name: "Updated workspace and account",
+		}),
+	).toBeTruthy();
+	expect(openRoomSocket).toHaveBeenCalledTimes(1);
+});
+
+test("a live channel rename preserves the open thread and comment anchor", async () => {
+	const { workspace, router } = renderWorkspace("member", {
+		url: "/channels/general?post=12#comment-14",
+	});
+	await screen.findByText("#General", { selector: "span" });
+	const room = vi.mocked(openRoomSocket).mock.calls[0]?.[0];
+	expect(room?.channelId).toBe(general.id);
+	vi.mocked(getWorkspaceSummary).mockResolvedValue({
+		...workspace,
+		channels: [{ ...general, name: "News", slug: "news" }],
+	});
+	room?.onEvent({ type: "workspace.changed" });
+	await waitFor(() =>
+		expect(router.state.location.href).toBe(
+			"/channels/news?post=12#comment-14",
+		),
+	);
+	expect(await screen.findByText("#News", { selector: "span" })).toBeTruthy();
+	expect(openRoomSocket).toHaveBeenCalledTimes(1);
+});
+
 test("profile details and sign out stay inside the menu, with a retry after a failed sign out", async () => {
-	renderProfile("member");
+	renderWorkspace("member");
 	const trigger = await screen.findByRole("button", {
 		name: "Studio workspace and account",
 	});
@@ -127,7 +187,7 @@ test("profile details and sign out stay inside the menu, with a retry after a fa
 });
 
 test("profile settings show the workspace role and preserve a failed display name edit", async () => {
-	renderProfile("admin");
+	renderWorkspace("admin");
 	fireEvent.click(
 		await screen.findByRole("button", { name: "Studio workspace and account" }),
 	);
@@ -168,7 +228,7 @@ test("profile settings show the workspace role and preserve a failed display nam
 });
 
 test("account actions respect the sign-in method and can end other sessions", async () => {
-	renderProfile("owner", false);
+	renderWorkspace("owner", { hasPassword: false });
 	fireEvent.click(
 		await screen.findByRole("button", { name: "Studio workspace and account" }),
 	);
@@ -186,7 +246,7 @@ test("account actions respect the sign-in method and can end other sessions", as
 });
 
 test("password changes check confirmation and clear the form on success", async () => {
-	renderProfile("member");
+	renderWorkspace("member");
 	fireEvent.click(
 		await screen.findByRole("button", { name: "Studio workspace and account" }),
 	);
@@ -220,7 +280,7 @@ test("password changes check confirmation and clear the form on success", async 
 });
 
 test("workspace menu offers switching and joining", async () => {
-	renderProfile("member");
+	renderWorkspace("member");
 	fireEvent.click(
 		await screen.findByRole("button", { name: "Studio workspace and account" }),
 	);
@@ -239,7 +299,7 @@ test("workspace menu offers switching and joining", async () => {
 });
 
 test("profile has a photo picker, rejects non-images and links to security", async () => {
-	renderProfile("member");
+	renderWorkspace("member");
 	fireEvent.click(
 		await screen.findByRole("button", { name: "Studio workspace and account" }),
 	);

@@ -1,10 +1,11 @@
 import { GraphIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { NewPostDialog } from "#/components/composer.tsx";
 import { SourceLink } from "#/components/knowledge.tsx";
+import { Navigation } from "#/components/navigation.tsx";
 import {
 	connectionLabel,
 	EntityIcon,
@@ -13,7 +14,6 @@ import {
 import { WorkspaceShell } from "#/components/shell.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Navigation } from "#/components/workspace.tsx";
 import {
 	connectionsFor,
 	type EntityRef,
@@ -22,41 +22,33 @@ import {
 	entityId,
 	entityRef,
 } from "#/lib/ontology-graph.ts";
-import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 import { cn } from "#/lib/utils.ts";
 import { knowledgeOptions } from "#/store/knowledge.ts";
-import { useRoom } from "#/store/room.ts";
-import { workspaceOptions } from "#/store/workspace.ts";
+import { useWorkspace } from "#/store/workspace.ts";
+
 import { conceptKind } from "#/types/ontology.ts";
 import type { Workspace } from "#/types/workspace.ts";
 
-export const Route = createFileRoute("/ontology")({
+export const Route = createFileRoute("/_workspace/ontology")({
 	validateSearch: z.object({
 		focus: entityRef.optional().catch(undefined),
 		tagKind: conceptKind.optional().catch(undefined),
 	}),
-	loader: requireWorkspaceRoute,
 	component: OntologyPage,
 	head: () => ({ meta: [{ title: "Ontology | TownSqr" }] }),
 });
 
 function OntologyPage() {
-	const initial = Route.useLoaderData().workspace;
+	const workspace = useWorkspace();
 	const { focus, tagKind } = Route.useSearch();
-	const { data: workspace } = useQuery({
-		...workspaceOptions(initial.user.id),
-		initialData: initial,
-	});
 	const [composing, setComposing] = useState(false);
 	const [text, setText] = useState("");
 	const [term, setTerm] = useState("");
-	useRoom(initial, null);
+
 	useEffect(() => {
 		const timer = window.setTimeout(() => setTerm(text.trim()), 200);
 		return () => window.clearTimeout(timer);
 	}, [text]);
-	if (!workspace || workspace.id !== initial.id)
-		return <Navigate to="/" replace />;
 	const compose = workspace.channels.length
 		? () => setComposing(true)
 		: undefined;

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import { openRoomSocket } from "#/lib/room-socket.ts";
 import {
 	invalidatePosts,
@@ -20,7 +20,7 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 		(LiveTown & { channelId: ChannelId }) | null
 	>(null);
 
-	// The feed follows navigation. The root layout owns call participation.
+	// The feed follows navigation. Call participation stays pinned to the original channel.
 	useEffect(() => {
 		let failures = 0;
 		let retry: number | undefined;
@@ -103,3 +103,5 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 
 	return town?.channelId === channelId ? town : null;
 }
+
+export const LiveTownContext = createContext<LiveTown | null>(null);

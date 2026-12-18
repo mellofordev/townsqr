@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useMatches } from "@tanstack/react-router";
+
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CallMedia, type VideoState } from "#/lib/call-media.ts";
@@ -27,19 +27,9 @@ function reportCallError(message: string) {
 	else toast.dismiss("town-error");
 }
 
-// Mounted once above the router outlet. A join pins its own channel socket
+// Mounted above the workspace outlet. A join pins its own channel socket
 // until leave, workspace/account change, permission loss or disconnect.
-export function useCall() {
-	const route = useMatches({
-		select: (matches) => {
-			const match = matches.at(-1);
-			if (match?.status === "pending") return "pending" as const;
-			return match?.loaderData?.workspace;
-		},
-	});
-	const pending = route === "pending";
-	const workspaceId = pending ? undefined : route?.id;
-	const userId = pending ? undefined : route?.user.id;
+export function useCall(workspaceId: WorkspaceId, userId: string) {
 	const owner = useRef<{ workspaceId: WorkspaceId; userId: string } | null>(
 		null,
 	);
@@ -70,13 +60,12 @@ export function useCall() {
 
 	useEffect(() => {
 		if (
-			!pending &&
 			owner.current &&
 			(owner.current.workspaceId !== workspaceId ||
 				owner.current.userId !== userId)
 		)
 			leave();
-	}, [workspaceId, userId, pending, leave]);
+	}, [workspaceId, userId, leave]);
 
 	useEffect(() => {
 		const end = () => leave();
@@ -88,7 +77,7 @@ export function useCall() {
 	}, [leave]);
 
 	function join(origin: Channel, postId?: PostId) {
-		if (disconnect.current || !workspaceId || !userId) return;
+		if (disconnect.current) return;
 		if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
 			reportCallError("Towns need microphone support on HTTPS or localhost.");
 			return;

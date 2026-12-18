@@ -12,7 +12,7 @@ import { TownButton } from "#/components/live-room.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { townIceServers } from "#/server/turn.ts";
 import { CallContext, useCall } from "#/store/call.ts";
-import { channelId } from "#/types/model.ts";
+import { channelId, workspaceId } from "#/types/model.ts";
 
 const origin = {
 	id: channelId.parse("general"),
@@ -21,11 +21,6 @@ const origin = {
 	restricted: false,
 };
 let workspace = { id: "studio", user: { id: "alex" }, channels: [origin] };
-vi.mock("@tanstack/react-router", () => ({
-	useMatches: ({ select }: { select: (matches: unknown[]) => unknown }) =>
-		select([{ loaderData: { workspace } }]),
-}));
-
 const send = vi.fn();
 const close = vi.fn();
 let socket: Socket;
@@ -56,7 +51,7 @@ function device() {
 }
 
 function Town() {
-	const call = useCall();
+	const call = useCall(workspaceId.parse(workspace.id), workspace.user.id);
 	return (
 		<CallContext value={call}>
 			<TownButton mode="composer" channel={origin} />

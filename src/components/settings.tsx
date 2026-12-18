@@ -3,7 +3,7 @@ import {
 	BuildingsIcon,
 	UserCircleIcon,
 } from "@phosphor-icons/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { WorkspaceShell } from "#/components/shell.tsx";
@@ -11,16 +11,8 @@ import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { mutationToast } from "#/lib/mutation-toast.ts";
-import { workspaceOptions } from "#/store/workspace.ts";
-import type { Channel, Workspace } from "#/types/workspace.ts";
 
-export function useSettingsWorkspace(initial: Workspace) {
-	const { data } = useQuery({
-		...workspaceOptions(initial.user.id),
-		initialData: initial,
-	});
-	return data;
-}
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
 function SettingsNavigation({ close }: { close?: () => void }) {
 	const link =
@@ -56,7 +48,7 @@ function SettingsNavigation({ close }: { close?: () => void }) {
 	);
 }
 
-export function SettingsPage({
+export function SettingsLayout({
 	title,
 	workspace,
 	channel,
@@ -86,8 +78,8 @@ export function SettingsPage({
 				channel ? (
 					<Link
 						className={back}
-						to="/channels/$channelId"
-						params={{ channelId: channel.slug }}
+						to="/channels/$channelSlug"
+						params={{ channelSlug: channel.slug }}
 					>
 						<ArrowLeftIcon />
 						<span className="truncate">Back to #{channel.name}</span>
@@ -223,3 +215,6 @@ export function NameForm({
 		</form>
 	);
 }
+
+export const settingsTabClass =
+	"ui-control -mb-px border-b-2 border-transparent pb-2.5 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:border-foreground aria-[current=page]:text-foreground";

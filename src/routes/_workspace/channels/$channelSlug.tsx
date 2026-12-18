@@ -1,0 +1,89 @@
+import { createFileRoute, Navigate, redirect } from "@tanstack/react-router";
+import { ChannelIcon } from "#/components/channel-icon.tsx";
+import { ChannelMenu } from "#/components/channel-menu.tsx";
+import { Feed } from "#/components/feed.tsx";
+import { Navigation } from "#/components/navigation.tsx";
+import { WorkspaceShell } from "#/components/shell.tsx";
+import {
+	FeedActions,
+	PostBreadcrumb,
+	useFeedControls,
+} from "#/components/workspace.tsx";
+
+import { useWorkspace } from "#/store/workspace.ts";
+
+import { postSearch } from "#/types/model.ts";
+
+export const Route = createFileRoute("/_workspace/channels/$channelSlug")({
+	validateSearch: postSearch,
+	loader: ({ context, params }) => {
+		const { workspace } = context;
+		const channel = workspace.channels.find(
+			(item) => item.slug === params.channelSlug,
+		);
+		if (!channel) throw redirect({ to: "/" });
+		return { channelId: channel.id };
+	},
+	component: ChannelPage,
+	head: ({ params }) => ({
+		meta: [{ title: `#${params.channelSlug} | TownSqr` }],
+	}),
+});
+
+function ChannelPage() {
+	const workspace = useWorkspace();
+	const controls = useFeedControls();
+	const { channelId } = Route.useLoaderData();
+	const { channelSlug } = Route.useParams();
+	const { post } = Route.useSearch();
+	const channel = workspace.channels.find((item) => item.id === channelId);
+	if (!channel) return <Navigate to="/" replace />;
+	if (channel.slug !== channelSlug)
+		return (
+			<Navigate
+				to="/channels/$channelSlug"
+				params={{ channelSlug: channel.slug }}
+				search={{ post }}
+				hash={true}
+				replace
+			/>
+		);
+	return (
+		<WorkspaceShell
+			workspace={workspace}
+			section="home"
+			sidebar={(close) => (
+				<Navigation workspace={workspace} channel={channel} close={close} />
+			)}
+			leading={post && <PostBreadcrumb channel={channel} />}
+			title={
+				<>
+					<ChannelIcon
+						channel={channel}
+						className="ml-1 size-4 shrink-0 text-muted-foreground"
+					/>
+					<h1 className="truncate px-1 text-md font-medium">{channel.name}</h1>
+					{workspace.canManageWorkspace && <ChannelMenu channel={channel} />}
+				</>
+			}
+			actions={
+				<FeedActions
+					workspace={workspace}
+					channel={channel}
+					postId={post}
+					controls={controls}
+				/>
+			}
+		>
+			<Feed
+				key={channel.id}
+				workspace={workspace}
+				channel={channel}
+				postId={post}
+				viewport={controls.viewport}
+				display={controls.display}
+				onNewPost={controls.newPost}
+			/>
+		</WorkspaceShell>
+	);
+}

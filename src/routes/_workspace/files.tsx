@@ -4,23 +4,25 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FileGallery } from "#/components/file-gallery.tsx";
 import { WorkspaceShell } from "#/components/shell.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 import { knowledgeOptions } from "#/store/knowledge.ts";
-import { useRoom } from "#/store/room.ts";
+import { useWorkspace } from "#/store/workspace.ts";
 
-export const Route = createFileRoute("/files")({
-	loader: requireWorkspaceRoute,
+export const Route = createFileRoute("/_workspace/files")({
 	component: FilesPage,
 	head: () => ({ meta: [{ title: "Files | TownSqr" }] }),
 });
 
 function FilesPage() {
-	const { workspace } = Route.useLoaderData();
-	useRoom(workspace, null);
+	const workspace = useWorkspace();
+
 	const result = useInfiniteQuery(
 		knowledgeOptions(workspace, { filesOnly: true }),
 	);
-	const sources = result.data?.pages.flatMap((page) => page.sources) ?? [];
+	const channels = new Set(workspace.channels.map((channel) => channel.id));
+	const sources =
+		result.data?.pages
+			.flatMap((page) => page.sources)
+			.filter((source) => channels.has(source.inChannel.id)) ?? [];
 	return (
 		<WorkspaceShell
 			workspace={workspace}

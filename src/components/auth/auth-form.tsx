@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import * as React from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
@@ -78,86 +77,71 @@ export function AuthForm({
 		}
 	}
 	return (
-		<main className="grid min-h-svh place-items-center px-5 py-10">
-			<section className="w-full max-w-[22rem]">
-				<h1 className="mb-6 text-xl font-semibold tracking-[-0.02em]">
-					{signup ? "Create your account" : "Sign in to TownSqr"}
-				</h1>
-				{providers.google && (
-					<Button
-						className="mb-5 w-full"
-						size="lg"
-						variant="outline"
-						loading={pending === "google"}
-						disabled={!!pending}
-						onClick={() => void authenticate()}
-					>
-						<GoogleIcon />
-						Continue with Google
-					</Button>
-				)}
-				<form
-					className="grid gap-3.5"
-					onSubmit={(event) => {
-						event.preventDefault();
-						void authenticate(new FormData(event.currentTarget));
-					}}
+		<>
+			{providers.google && (
+				<Button
+					className="mb-5 w-full"
+					size="lg"
+					variant="outline"
+					loading={pending === "google"}
+					disabled={!!pending}
+					onClick={() => void authenticate()}
 				>
-					{signup && (
-						<div className="grid gap-2">
-							<Label htmlFor="name">Name</Label>
-							<Input
-								id="name"
-								name="name"
-								autoComplete="name"
-								required
-								maxLength={80}
-								pattern=".*\S.*"
-							/>
-						</div>
-					)}
+					<GoogleIcon />
+					Continue with Google
+				</Button>
+			)}
+			<form
+				className="grid gap-3.5"
+				onSubmit={(event) => {
+					event.preventDefault();
+					void authenticate(new FormData(event.currentTarget));
+				}}
+			>
+				{signup && (
 					<div className="grid gap-2">
-						<Label htmlFor="email">Email</Label>
+						<Label htmlFor="name">Name</Label>
 						<Input
-							id="email"
-							name="email"
-							type="email"
-							autoComplete="email"
+							id="name"
+							name="name"
+							autoComplete="name"
 							required
+							maxLength={80}
+							pattern=".*\S.*"
 						/>
 					</div>
-					<div className="grid gap-2">
-						<Label htmlFor="password">Password</Label>
-						<Input
-							id="password"
-							name="password"
-							type="password"
-							autoComplete={signup ? "new-password" : "current-password"}
-							required
-							minLength={8}
-						/>
-					</div>
-					<Button
-						type="submit"
-						size="lg"
-						className="mt-1"
-						disabled={!!pending}
-						loading={pending === "email"}
-					>
-						{signup ? "Create account" : "Sign in"}
-					</Button>
-				</form>
-				<p className="mt-6 text-center text-sm text-muted-foreground">
-					{signup ? "Already have an account? " : "New to TownSqr? "}
-					<Link
-						className="font-medium text-foreground hover:underline"
-						to={signup ? "/login" : "/signup"}
-						search={{ inviteCode }}
-					>
-						{signup ? "Sign in" : "Sign up"}
-					</Link>
-				</p>
-			</section>
-		</main>
+				)}
+				<div className="grid gap-2">
+					<Label htmlFor="email">Email</Label>
+					<Input
+						id="email"
+						name="email"
+						type="email"
+						autoComplete="email"
+						required
+					/>
+				</div>
+				<div className="grid gap-2">
+					<Label htmlFor="password">Password</Label>
+					<Input
+						id="password"
+						name="password"
+						type="password"
+						autoComplete={signup ? "new-password" : "current-password"}
+						required
+						minLength={8}
+					/>
+				</div>
+				<Button
+					type="submit"
+					size="lg"
+					className="mt-1"
+					disabled={!!pending}
+					loading={pending === "email"}
+				>
+					{signup ? "Create account" : "Sign in"}
+				</Button>
+			</form>
+		</>
 	);
 }

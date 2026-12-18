@@ -418,8 +418,8 @@ type EntryProps = {
 function ChannelLink({ channel }: { channel: Channel }) {
 	return (
 		<Link
-			to="/channels/$channelId"
-			params={{ channelId: channel.slug }}
+			to="/channels/$channelSlug"
+			params={{ channelSlug: channel.slug }}
 			className="ui-control relative z-10 min-w-0 truncate rounded-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
 		>
 			{channel.restricted ? (

@@ -11,45 +11,45 @@ import { DeleteAction } from "#/components/delete-menu.tsx";
 import {
 	NameForm,
 	SettingsGroup,
-	SettingsPage,
+	SettingsLayout,
 	SettingsRow,
-	useSettingsWorkspace,
+	settingsTabClass,
 } from "#/components/settings.tsx";
 import { renameChannel } from "#/functions/channels.ts";
-import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
-import { invalidateWorkspace } from "#/store/workspace.ts";
+import { invalidateWorkspace, useWorkspace } from "#/store/workspace.ts";
 
-export const Route = createFileRoute("/settings/channels/$channelId")({
+export const Route = createFileRoute(
+	"/_workspace/settings/channels/$channelId",
+)({
 	validateSearch: z.object({
 		tab: z.literal("access").optional().catch(undefined),
 	}),
-	loader: async ({ context, params }) => {
-		const { workspace } = await requireWorkspaceRoute({ context });
+	loader: ({ context, params }) => {
+		const { workspace } = context;
 		if (
 			!workspace.canManageWorkspace ||
 			!workspace.channels.some((item) => item.id === params.channelId)
 		) {
 			throw redirect({ to: "/" });
 		}
-		return { workspace };
 	},
 	component: ChannelSettings,
 	head: () => ({ meta: [{ title: "Channel settings | TownSqr" }] }),
 });
 
 function ChannelSettings() {
-	const workspace = useSettingsWorkspace(Route.useLoaderData().workspace);
+	const workspace = useWorkspace();
 	const params = Route.useParams();
 	const { tab } = Route.useSearch();
 	const client = useQueryClient();
-	const channel = workspace?.channels.find(
+	const channel = workspace.channels.find(
 		(item) => item.id === params.channelId,
 	);
-	if (!workspace?.canManageWorkspace || !channel)
+	if (!workspace.canManageWorkspace || !channel)
 		return <Navigate to="/" replace />;
 
 	return (
-		<SettingsPage
+		<SettingsLayout
 			title={`#${channel.name}`}
 			workspace={workspace}
 			channel={channel}
@@ -66,7 +66,7 @@ function ChannelSettings() {
 						search={{ tab: key }}
 						replace
 						activeOptions={{ exact: true }}
-						className="ui-control -mb-px border-b-2 border-transparent pb-2.5 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
+						className={settingsTabClass}
 					>
 						{key ? "Access" : "General"}
 					</Link>
@@ -112,6 +112,6 @@ function ChannelSettings() {
 					</section>
 				</div>
 			)}
-		</SettingsPage>
+		</SettingsLayout>
 	);
 }

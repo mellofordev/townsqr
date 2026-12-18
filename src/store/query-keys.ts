@@ -59,3 +59,11 @@ export function invalidatePosts(
 		client.invalidateQueries({ queryKey: keys.knowledge }),
 	]);
 }
+
+export function invalidateProfile(client: QueryClient, userId: string) {
+	return Promise.all(
+		[sessionKey, ...Object.values(userKeys(userId))].map((queryKey) =>
+			client.invalidateQueries({ queryKey }),
+		),
+	);
+}
