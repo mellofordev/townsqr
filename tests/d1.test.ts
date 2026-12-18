@@ -2,7 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Miniflare } from "miniflare";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getCoreDb, getWorkspaceDb } from "#/db/index.ts";
-import { organization, organizationMember } from "#/db/schema.ts";
+import {
+	organization,
+	organizationMember,
+	workspaceInvitation,
+} from "#/db/schema.ts";
 import { getAccountInfo, updateAvatar } from "#/lib/account.ts";
 import { getAuthProviders } from "#/lib/auth-session.ts";
 import {
@@ -31,10 +35,19 @@ import {
 	getWorkspaceSummary,
 	renameChannel,
 	renameWorkspace,
+	setChannelMemberAccess,
 	switchWorkspace,
 	updateChannelAccess,
 	updateWorkspaceLogo,
 } from "#/lib/workspace.ts";
+import {
+	changeMemberRole,
+	changeSharedInvite,
+	createWorkspaceInvitation,
+	getWorkspaceAccess,
+	removeWorkspaceMember,
+	revokeWorkspaceInvitation,
+} from "#/lib/workspace-admin.ts";
 import { serveAvatar } from "#/server/avatar.ts";
 import { createRequestContext } from "#/server/context.ts";
 import type { AppEnv } from "#/server/env.ts";
@@ -679,6 +692,50 @@ test("deletion is author-only, preserving other replies until the last one is re
 	expect((await feed()).map((p) => p.id)).toEqual([root, other, sibling]);
 	await remove(sibling);
 	expect((await feed()).map((p) => p.id)).toEqual([other]);
+});
+
+test("the workspace card edits one grant at a time and only on restricted channels", async () => {
+	const owner = await login("owner");
+	const data = await setup("Studio");
+	const workspace = await getWorkspaceSummary();
+	expect.assert(workspace?.inviteCode);
+	const channel = { ...data, channelId: itemAt(workspace.channels).id };
+	const invite = { data: { inviteCode: workspace.inviteCode } };
+	const bob = await login("bob");
+	const other = await setup("Other");
+	const foreign = itemAt((await getWorkspaceAccess({ data: other })).members);
+	await acceptOrganizationInvite(invite);
+	await login("jay");
+	await acceptOrganizationInvite(invite);
+	client.cookie = owner;
+	const roster = async () => (await getWorkspaceAccess({ data })).members;
+	const members = await roster();
+	const manager = members.find((m) => m.automatic);
+	const [first, second] = members.filter((m) => !m.automatic);
+	expect.assert(first && second && manager);
+	const grant = (memberId: string, granted = true) =>
+		setChannelMemberAccess({ data: { ...channel, memberId, granted } });
+	await expect(grant(first.id)).rejects.toMatchObject({ status: 409 });
+	await updateChannelAccess({ data: { ...channel, restricted: true } });
+	await expect(grant(manager.id)).rejects.toMatchObject({ status: 403 });
+	await expect(grant(foreign.id)).rejects.toMatchObject({ status: 403 });
+	client.cookie = bob;
+	await expect(grant(first.id)).rejects.toMatchObject({ status: 403 });
+	client.cookie = owner;
+	await grant(first.id);
+	await grant(second.id);
+	// A second manager selecting Restricted from a stale menu must not revoke either member.
+	await updateChannelAccess({ data: { ...channel, restricted: true } });
+	const selected = async () =>
+		(await roster())
+			.filter((m) => m.channelIds.includes(channel.channelId))
+			.map((m) => m.id);
+	expect(await selected()).toEqual([first.id, second.id]);
+	await grant(first.id, false);
+	expect(await selected()).toEqual([second.id]);
+	await updateChannelAccess({ data: { ...channel, restricted: false } });
+	await expect(grant(first.id)).rejects.toMatchObject({ status: 409 });
+	expect(await selected()).toEqual([]);
 });
 
 test("channel settings and grants are scoped to managers and current workspace members", async () => {
@@ -1400,6 +1457,30 @@ test("Town messages, live updates and video signals are limited to authorized ch
 	expect(await messages()).toHaveLength(2);
 	a.send({ type: "feed.changed" });
 	await vi.waitFor(() => expect(a.closed).toHaveBeenCalledWith(1008));
+	// An existing manager socket must lose its cached permission on demotion.
+	const guestMember = (
+		await getWorkspaceAccess({ data: { organizationId } })
+	).members.find((m) => m.role === "member");
+	expect.assert(guestMember);
+	const target = { organizationId, memberId: guestMember.id };
+	await changeMemberRole({ data: { ...target, role: "admin" } });
+	const manager = await connect(guest);
+	manager.send({ type: "start" });
+	await vi.waitFor(() => expect(latestTown(manager)?.count).toBe(1));
+	await changeMemberRole({ data: { ...target, role: "member" } });
+	await vi.waitFor(() => expect(manager.closed).toHaveBeenCalledWith(4003));
+	expect((await open(guest)).status).toBe(404);
+	const otherSocket = await connect(guest, other);
+	otherSocket.send({ type: "start" });
+	await vi.waitFor(() => expect(latestTown(otherSocket)?.count).toBe(1));
+	await changeMemberRole({ data: { ...target, role: "admin" } });
+	await changeMemberRole({ data: { ...target, role: "member" } });
+	expect(otherSocket.closed).not.toHaveBeenCalled();
+	await removeWorkspaceMember({ data: target });
+	await vi.waitFor(() => expect(otherSocket.closed).toHaveBeenCalledWith(4003));
+	expect(otherSocket.events).toContainEqual({ type: "workspace.removed" });
+	expect(outside.events).not.toContainEqual({ type: "workspace.removed" });
+	expect((await open(guest, other)).status).toBe(404);
 	outside.ws.close();
 });
 
@@ -1612,4 +1693,175 @@ test("video previews verify their bytes and stream only authorized ranges", asyn
 	client.cookie = viewer;
 	expect((await read(0, "bytes=0-1")).status).toBe(404);
 	expect((await read(1, "bytes=9999-")).status).toBe(404);
+});
+
+test("personal invites require the matching account, work once and respect revocation and expiry", async () => {
+	const owner = await login("owner");
+	const data = await setup("Studio");
+	const access = () => getWorkspaceAccess({ data });
+	const invite = (email = "bob@example.com") =>
+		createWorkspaceInvitation({ data: { ...data, email } });
+	const join = (inviteCode: string) =>
+		acceptOrganizationInvite({ data: { inviteCode } });
+	await expect(invite("owner@example.com")).rejects.toMatchObject({
+		status: 409,
+	});
+	const first = await invite(" Bob@EXAMPLE.com ");
+	const pending = itemAt((await access()).invitations);
+	expect(pending).toMatchObject({ email: "bob@example.com", code: first.code });
+	await expect(invite()).rejects.toMatchObject({ status: 409 });
+	await expect(join(first.code)).rejects.toMatchObject({ status: 404 });
+	await login("outsider");
+	const other = await setup("Other");
+	await expect(access()).rejects.toMatchObject({ status: 404 });
+	await expect(
+		revokeWorkspaceInvitation({ data: { ...other, invitationId: pending.id } }),
+	).rejects.toMatchObject({ status: 404 });
+	client.cookie = owner;
+	await revokeWorkspaceInvitation({
+		data: { ...data, invitationId: pending.id },
+	});
+	const expired = await invite();
+	await getCoreDb(env)
+		.update(workspaceInvitation)
+		.set({ expiresAt: new Date(0) });
+	expect((await access()).invitations).toHaveLength(0);
+	const current = await invite();
+	await changeSharedInvite({ data: { ...data, action: "disable" } });
+	await login("bob");
+	for (const code of [first.code, expired.code])
+		await expect(join(code)).rejects.toMatchObject({ status: 404 });
+	expect(await getWorkspaceSummary()).toBeNull();
+	await join(current.code.toLowerCase());
+	expect(await getWorkspaceSummary()).toMatchObject({
+		id: data.organizationId,
+		role: "member",
+	});
+	await expect(join(current.code)).rejects.toMatchObject({ status: 404 });
+	await expect(access()).rejects.toMatchObject({ status: 403 });
+	await expect(invite("another@example.com")).rejects.toMatchObject({
+		status: 403,
+	});
+	await expect(
+		changeSharedInvite({ data: { ...data, action: "enable" } }),
+	).rejects.toMatchObject({ status: 403 });
+	client.cookie = owner;
+	expect((await access()).invitations).toHaveLength(0);
+	await expect(invite()).rejects.toMatchObject({ status: 409 });
+});
+
+test("shared links rotate, stay revoked after re-enabling and resolve pending invites on join", async () => {
+	const owner = await login("owner");
+	const data = await setup("Studio");
+	const change = (action: "reset" | "enable" | "disable") =>
+		changeSharedInvite({ data: { ...data, action } });
+	const first = await getWorkspaceSummary();
+	expect.assert(first?.inviteCode);
+	await change("reset");
+	const second = await getWorkspaceSummary();
+	expect.assert(second?.inviteCode);
+	await change("disable");
+	expect((await getWorkspaceSummary())?.inviteCode).toBeNull();
+	await expect(change("reset")).rejects.toMatchObject({ status: 409 });
+	await change("enable");
+	const third = await getWorkspaceSummary();
+	expect.assert(third?.inviteCode);
+	const personal = await createWorkspaceInvitation({
+		data: { ...data, email: "bob@example.com" },
+	});
+	await login("bob");
+	const join = (inviteCode: string) =>
+		acceptOrganizationInvite({ data: { inviteCode } });
+	for (const code of [first.inviteCode, second.inviteCode])
+		await expect(join(code)).rejects.toMatchObject({ status: 404 });
+	await join(third.inviteCode);
+	await expect(join(personal.code)).rejects.toMatchObject({ status: 404 });
+	client.cookie = owner;
+	expect((await getWorkspaceAccess({ data })).invitations).toHaveLength(0);
+});
+
+test("only owners can grant and remove admin access within their own workspace", async () => {
+	const owner = await login("owner");
+	const data = await setup("Studio");
+	const workspace = await getWorkspaceSummary();
+	expect.assert(workspace?.inviteCode);
+	const channel = { ...data, channelId: itemAt(workspace.channels).id };
+	await updateChannelAccess({ data: { ...channel, memberIds: [] } });
+	const bob = await login("bob");
+	const other = await setup("Other");
+	const foreign = itemAt((await getWorkspaceAccess({ data: other })).members);
+	await acceptOrganizationInvite({
+		data: { inviteCode: workspace.inviteCode },
+	});
+	expect((await getWorkspaceSummary())?.channels).toHaveLength(0);
+	client.cookie = owner;
+	const { members } = await getWorkspaceAccess({ data });
+	const admin = members.find((m) => m.role === "member");
+	const creator = members.find((m) => m.role === "owner");
+	expect.assert(admin && creator);
+	expect(admin).not.toHaveProperty("userId");
+	const role = (memberId: string, role: "admin" | "member") =>
+		changeMemberRole({ data: { ...data, memberId, role } });
+	await expect(role(creator.id, "member")).rejects.toMatchObject({
+		status: 404,
+	});
+	await expect(role(foreign.id, "admin")).rejects.toMatchObject({
+		status: 404,
+	});
+	await role(admin.id, "admin");
+	client.cookie = bob;
+	expect((await getWorkspaceSummary())?.channels).toHaveLength(1);
+	expect((await getWorkspaceAccess({ data })).members).toHaveLength(2);
+	await expect(role(creator.id, "member")).rejects.toMatchObject({
+		status: 403,
+	});
+	client.cookie = owner;
+	await role(admin.id, "member");
+	client.cookie = bob;
+	expect((await getWorkspaceSummary())?.channels).toHaveLength(0);
+	await expect(role(admin.id, "admin")).rejects.toMatchObject({ status: 403 });
+});
+
+test("removal protects the owner, preserves other workspaces and clears restricted access on rejoin", async () => {
+	const owner = await login("owner");
+	const data = await setup("Studio");
+	const workspace = await getWorkspaceSummary();
+	expect.assert(workspace?.inviteCode);
+	const bob = await login("bob");
+	const other = await setup("Second");
+	const join = { data: { inviteCode: workspace.inviteCode } };
+	await acceptOrganizationInvite(join);
+	client.cookie = owner;
+	const { members } = await getWorkspaceAccess({ data });
+	const creator = members.find((m) => m.role === "owner");
+	const member = members.find((m) => m.role === "member");
+	expect.assert(member && creator);
+	const remove = (memberId: string) =>
+		removeWorkspaceMember({ data: { ...data, memberId } });
+	await expect(remove(creator.id)).rejects.toMatchObject({ status: 404 });
+	await updateChannelAccess({
+		data: {
+			...data,
+			channelId: itemAt(workspace.channels).id,
+			memberIds: [member.id],
+		},
+	});
+	await changeMemberRole({
+		data: { ...data, memberId: member.id, role: "admin" },
+	});
+	client.cookie = bob;
+	await expect(remove(creator.id)).rejects.toMatchObject({ status: 403 });
+	client.cookie = owner;
+	await remove(member.id);
+	await expect(remove(member.id)).rejects.toMatchObject({ status: 404 });
+	client.cookie = bob;
+	expect((await getWorkspaceSummary())?.id).toBe(other.organizationId);
+	await expect(switchWorkspace({ data })).rejects.toMatchObject({
+		status: 404,
+	});
+	await acceptOrganizationInvite(join);
+	expect(await getWorkspaceSummary()).toMatchObject({
+		role: "member",
+		channels: [],
+	});
 });

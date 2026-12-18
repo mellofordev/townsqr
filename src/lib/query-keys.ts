@@ -25,6 +25,7 @@ export function workspaceKeys(userId: string, workspaceId: WorkspaceId) {
 		knowledge: [...keys.knowledge, workspaceId],
 		mentions: [...keys.mentions, workspaceId],
 		access: [...keys.access, workspaceId],
+		workspaceAccess: [...keys.workspace, workspaceId, "access"],
 	} as const;
 }
 

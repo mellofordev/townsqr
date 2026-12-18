@@ -20,6 +20,7 @@ import {
 	type TownSnapshot,
 } from "#/lib/realtime.ts";
 import { townAccess } from "#/server/authorization/call.ts";
+import { canManageWorkspace } from "#/server/authorization/workspace.ts";
 import type { AppEnv } from "#/server/env.ts";
 import { insertPost } from "#/server/post-write.ts";
 import {
@@ -160,6 +161,31 @@ export class WorkspaceRoom {
 			const revoked =
 				deleted ||
 				(allowed && !viewer.manager && !allowed.has(viewer.memberId));
+			if (
+				change.type === "workspace.changed" &&
+				viewer.memberId === change.removedMember
+			) {
+				send(ws, { type: "workspace.removed" });
+				this.disconnect(ws, 4003);
+				continue;
+			}
+			if (
+				change.type === "workspace.changed" &&
+				viewer.memberId === change.roleChanged
+			) {
+				// Keep a call open if this member can still use its channel.
+				// Workspace-only observers reconnect to refresh their manager flag.
+				const access = viewer.channelId && (await townAccess(this.env, viewer));
+				if (ws.readyState !== 1) continue;
+				send(ws, { type: "workspace.changed" });
+				if (access)
+					save(ws, {
+						...read(ws),
+						manager: canManageWorkspace(access.membership.memberRole),
+					});
+				else this.disconnect(ws, 4003);
+				continue;
+			}
 			if (
 				viewer.expiresAt <= Date.now() ||
 				(revoked && viewer.channelId === id)

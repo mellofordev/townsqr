@@ -7,6 +7,7 @@ import {
 	SettingsPage,
 	useSettingsWorkspace,
 } from "#/components/settings.tsx";
+import { WorkspaceAccess } from "#/components/workspace-access.tsx";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 import {
 	renameWorkspace,
@@ -56,6 +57,7 @@ function WorkspaceSettings() {
 					}}
 				/>
 			</SettingsGroup>
+			<WorkspaceAccess key={`access-${workspace.id}`} workspace={workspace} />
 		</SettingsPage>
 	);
 }

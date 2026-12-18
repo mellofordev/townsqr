@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TownButton } from "#/components/live-room.tsx";
+import { Toaster } from "#/components/ui/sonner.tsx";
 import { CallContext, useCall } from "#/hooks/use-call.ts";
 import { channelId } from "#/lib/model.ts";
 import { townIceServers } from "#/server/turn.ts";
@@ -78,7 +79,7 @@ function Town() {
 					</button>
 				</>
 			)}
-			{call.error && <p role="alert">{call.error}</p>}
+			<Toaster theme="light" />
 		</CallContext>
 	);
 }
@@ -172,7 +173,11 @@ test("Town stays on the original channel and releases all devices on revocation"
 	);
 	expect(camera.track.stop).not.toHaveBeenCalled();
 	act(() => socket.onclose?.({ code: 4003 }));
-	expect(screen.getByRole("alert").textContent).toContain("access");
+	expect(
+		(await screen.findByText(/no longer have access/)).closest(
+			'[data-type="error"]',
+		),
+	).toBeTruthy();
 	for (const item of [mic, camera, display])
 		expect(item.track.stop).toHaveBeenCalledOnce();
 	expect(close).toHaveBeenCalledOnce();
@@ -237,7 +242,9 @@ test("a malformed roster closes the call once and releases the microphone", asyn
 	fireEvent.click(screen.getByText("Start Town"));
 	await act(async () => {});
 	act(() => socket.onmessage?.({ data: '{"type":"town","self":"invalid"}' }));
-	expect(screen.getByRole("alert").textContent).toContain("disconnected");
+	expect(
+		(await screen.findByText(/disconnected/)).closest('[data-type="error"]'),
+	).toBeTruthy();
 	expect(mic.track.stop).toHaveBeenCalledOnce();
 	act(() => socket.onclose?.({ code: 1000 }));
 	expect(close).toHaveBeenCalledOnce();

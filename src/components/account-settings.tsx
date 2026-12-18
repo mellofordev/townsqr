@@ -3,14 +3,18 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { PictureEditor } from "#/components/picture-editor.tsx";
-import { NameForm, SettingsGroup, SettingsRow } from "#/components/settings.tsx";
+import {
+	NameForm,
+	SettingsGroup,
+	SettingsRow,
+} from "#/components/settings.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import { notifySuccess } from "#/components/ui/toast.tsx";
 import { useDarkMode, useSignOut } from "#/hooks/use-account.ts";
 import { type getAccountInfo, updateAvatar } from "#/lib/account.ts";
 import { authClient } from "#/lib/auth-client.ts";
+import { mutationToast } from "#/lib/mutation-toast.ts";
 import { sessionKey, userKeys } from "#/lib/query-keys.ts";
 import type { Workspace } from "#/lib/workspace.ts";
 
@@ -38,7 +42,10 @@ export function AccountSettings({
 	}
 	return (
 		<>
-			<nav aria-label="Account settings" className="mb-6 flex gap-6 border-b px-4">
+			<nav
+				aria-label="Account settings"
+				className="mb-6 flex gap-6 border-b px-4"
+			>
 				{([undefined, "security"] as const).map((key) => (
 					<Link
 						key={key ?? "profile"}
@@ -56,40 +63,40 @@ export function AccountSettings({
 			{tab === "security" ? (
 				<section aria-label="Sign-in and security" className="grid gap-8">
 					<SettingsGroup>
-					{account.hasPassword && <PasswordSettings />}
-					{account.hasGoogle && (
-						<SettingsRow title="Google">
-							<span className="text-muted-foreground">Connected</span>
-						</SettingsRow>
-					)}
+						{account.hasPassword && <PasswordSettings />}
+						{account.hasGoogle && (
+							<SettingsRow title="Google">
+								<span className="text-muted-foreground">Connected</span>
+							</SettingsRow>
+						)}
 					</SettingsGroup>
 					<SessionSettings />
 				</section>
 			) : (
 				<section aria-label="Profile" className="grid gap-8">
 					<SettingsGroup>
-					<PictureEditor
-						kind="photo"
-						name={user.name}
-						image={user.image}
-						onSave={async (data) => {
-							await updateAvatar({ data });
-							await refreshProfile();
-						}}
-					/>
-					<NameForm
-						value={user.name}
-						onSave={async (name) => {
-							const { error } = await authClient.updateUser({ name });
-							if (error) throw new Error("Profile update failed.");
-							await refreshProfile();
-						}}
-					/>
-					<SettingsRow title="Email">
-						<span className="min-w-0 select-all text-muted-foreground [overflow-wrap:anywhere]">
-							{user.email}
-						</span>
-					</SettingsRow>
+						<PictureEditor
+							kind="photo"
+							name={user.name}
+							image={user.image}
+							onSave={async (data) => {
+								await updateAvatar({ data });
+								await refreshProfile();
+							}}
+						/>
+						<NameForm
+							value={user.name}
+							onSave={async (name) => {
+								const { error } = await authClient.updateUser({ name });
+								if (error) throw new Error("Profile update failed.");
+								await refreshProfile();
+							}}
+						/>
+						<SettingsRow title="Email">
+							<span className="min-w-0 select-all text-muted-foreground [overflow-wrap:anywhere]">
+								{user.email}
+							</span>
+						</SettingsRow>
 					</SettingsGroup>
 					<SettingsGroup>
 						<SettingsRow title="Current workspace">
@@ -141,10 +148,12 @@ function PasswordSettings() {
 			form.reset();
 		},
 		gcTime: 0,
-		onSuccess: () => {
-			setOpen(false);
-			notifySuccess("Password changed.");
-		},
+		onSuccess: () => setOpen(false),
+		...mutationToast({
+			loading: "Changing password…",
+			success: "Password changed.",
+			error: (cause) => cause.message,
+		}),
 	});
 	return (
 		<div>
@@ -189,11 +198,6 @@ function PasswordSettings() {
 							/>
 						</div>
 					))}
-					{change.error && (
-						<p role="alert" className="text-destructive">
-							{change.error.message}
-						</p>
-					)}
 					<Button
 						type="submit"
 						className="justify-self-end"
@@ -214,7 +218,11 @@ function SessionSettings() {
 			const { error } = await authClient.revokeOtherSessions();
 			if (error) throw new Error("Could not sign out other sessions.");
 		},
-		onSuccess: () => notifySuccess("Signed out of all other sessions."),
+		...mutationToast<void>({
+			loading: "Signing out other sessions…",
+			success: "Signed out of all other sessions.",
+			error: "Could not sign out other sessions. Try again.",
+		}),
 	});
 	return (
 		<SettingsGroup>
@@ -238,11 +246,6 @@ function SessionSettings() {
 					<SignOutIcon /> Sign out
 				</Button>
 			</SettingsRow>
-			{(logout.isError || others.isError) && (
-				<p role="alert" className="py-3 text-destructive">
-					Could not sign out. Try again.
-				</p>
-			)}
 		</SettingsGroup>
 	);
 }

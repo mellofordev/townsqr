@@ -1,4 +1,4 @@
-import { CheckIcon, CopyIcon, UserPlusIcon } from "@phosphor-icons/react";
+import { CopyIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -11,6 +11,57 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
+import { mutationToast } from "#/lib/mutation-toast.ts";
+
+export function CopyInviteLink({
+	code,
+	compact = false,
+}: {
+	code: string;
+	compact?: boolean;
+}) {
+	const copy = useMutation({
+		mutationFn: async () =>
+			navigator.clipboard.writeText(
+				`${window.location.origin}/join?inviteCode=${encodeURIComponent(code)}`,
+			),
+		...mutationToast<void>({
+			loading: "Copying invite link…",
+			success: "Invite link copied.",
+			error: compact
+				? "Could not copy the link. Check your clipboard permissions."
+				: "Could not copy the link. Select the invite code to copy it manually.",
+		}),
+	});
+	return (
+		<Button
+			variant={compact ? "outline" : "default"}
+			size={compact ? "sm" : "default"}
+			onClick={() => copy.mutate()}
+			loading={copy.isPending}
+		>
+			<CopyIcon /> {compact ? "Copy link" : "Copy invite link"}
+		</Button>
+	);
+}
+
+export function InviteCode({ code }: { code: string }) {
+	return (
+		<>
+			<div className="grid gap-2">
+				<Label htmlFor="invite-code">Invite code</Label>
+				<Input
+					id="invite-code"
+					readOnly
+					value={code}
+					className="font-mono"
+					onFocus={(event) => event.target.select()}
+				/>
+			</div>
+			<CopyInviteLink code={code} />
+		</>
+	);
+}
 
 export function Invite({
 	code,
@@ -21,20 +72,8 @@ export function Invite({
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
 }) {
-	const copy = useMutation({
-		mutationFn: () =>
-			navigator.clipboard.writeText(
-				`${window.location.origin}/join?inviteCode=${encodeURIComponent(code)}`,
-			),
-	});
 	return (
-		<Dialog
-			open={open}
-			onOpenChange={(next) => {
-				copy.reset();
-				onOpenChange?.(next);
-			}}
-		>
+		<Dialog open={open} onOpenChange={onOpenChange}>
 			{open === undefined && (
 				<DialogTrigger
 					render={
@@ -56,34 +95,7 @@ export function Invite({
 						channels require separate access.
 					</DialogDescription>
 				</DialogHeader>
-				<div className="grid gap-2">
-					<Label htmlFor="invite-code">Invite code</Label>
-					<Input
-						id="invite-code"
-						readOnly
-						value={code}
-						className="font-mono"
-						onFocus={(event) => event.target.select()}
-					/>
-				</div>
-				<Button onClick={() => copy.mutate()} disabled={copy.isPending}>
-					<span
-						aria-hidden="true"
-						className="ui-copy-icon grid"
-						data-copied={copy.isSuccess}
-					>
-						<CopyIcon />
-						<CheckIcon />
-					</span>
-					<span aria-live="polite">
-						{copy.isSuccess ? "Link copied" : "Copy invite link"}
-					</span>
-				</Button>
-				{copy.isError && (
-					<p role="alert" className="text-xs">
-						Select the code above to copy it manually.
-					</p>
-				)}
+				<InviteCode code={code} />
 			</DialogContent>
 		</Dialog>
 	);

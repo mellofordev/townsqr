@@ -14,6 +14,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Avatar, WorkspaceAvatar } from "#/components/avatar.tsx";
 import { Invite } from "#/components/invite.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -146,16 +147,12 @@ export function ProfileMenu({ workspace, close }: MenuProps) {
 					<DropdownMenuItem
 						closeOnClick={false}
 						disabled={logout.isPending}
+						aria-busy={logout.isPending}
 						onClick={() => logout.mutate()}
 					>
 						<SignOutIcon className="text-muted-foreground" />
-						{logout.isPending ? "Signing out…" : "Sign out"}
+						Sign out
 					</DropdownMenuItem>
-					{logout.isError && (
-						<p role="alert" className="px-2.5 py-1 text-xs text-destructive">
-							Could not sign out. Try again.
-						</p>
-					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
 			{workspace.inviteCode && (
@@ -174,6 +171,11 @@ function WorkspaceSwitcher({ workspace, close }: MenuProps) {
 		mutationFn: (organizationId: Workspace["id"]) =>
 			switchWorkspace({ data: { organizationId } }),
 		onSuccess: () => window.location.assign("/"),
+		onError: () => {
+			toast.error("Could not switch workspaces. Try again.", {
+				id: "switch-workspace",
+			});
+		},
 	});
 	return (
 		<Menu.SubmenuRoot>
@@ -207,11 +209,6 @@ function WorkspaceSwitcher({ workspace, close }: MenuProps) {
 					<PlusIcon />
 					Join workspace
 				</DropdownMenuItem>
-				{change.isError && (
-					<p role="alert" className="px-2.5 py-1.5 text-xs text-destructive">
-						Could not switch workspaces. Try again.
-					</p>
-				)}
 			</DropdownMenuContent>
 		</Menu.SubmenuRoot>
 	);

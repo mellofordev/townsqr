@@ -81,6 +81,19 @@ function DropdownMenuCheckboxItem({
 	);
 }
 
+function DropdownMenuRadioItem({
+	className,
+	...props
+}: MenuPrimitive.RadioItem.Props) {
+	return (
+		<MenuPrimitive.RadioItem
+			data-slot="dropdown-menu-radio-item"
+			className={cn(itemStyles, className)}
+			{...props}
+		/>
+	);
+}
+
 export {
 	DropdownMenuSubTrigger,
 	DropdownMenu,
@@ -88,4 +101,5 @@ export {
 	DropdownMenuCheckboxItem,
 	DropdownMenuTrigger,
 	DropdownMenuItem,
+	DropdownMenuRadioItem,
 };

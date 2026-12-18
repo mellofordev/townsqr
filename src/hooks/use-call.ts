@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useMatches } from "@tanstack/react-router";
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { CallMedia, type VideoState } from "#/lib/call-media.ts";
 import type { PostId, WorkspaceId } from "#/lib/model.ts";
 import { userKeys } from "#/lib/query-keys.ts";
@@ -20,6 +21,11 @@ type Session =
 
 export type Call = ReturnType<typeof useCall>;
 export const CallContext = createContext<Call | null>(null);
+
+function reportCallError(message: string) {
+	if (message) toast.error(message, { id: "town-error", duration: 6000 });
+	else toast.dismiss("town-error");
+}
 
 // Mounted once above the router outlet. A join pins its own channel socket
 // until leave, workspace/account change, permission loss or disconnect.
@@ -44,7 +50,6 @@ export function useCall() {
 	const [muted, setMuted] = useState(false);
 	const [video, setVideo] = useState<VideoState>();
 	const [blocked, setBlocked] = useState(false);
-	const [error, setError] = useState("");
 	const [compact, setCompact] = useState(false);
 	const [expanded, setExpanded] = useState(false);
 
@@ -60,7 +65,7 @@ export function useCall() {
 		setBlocked(false);
 		setCompact(false);
 		setExpanded(false);
-		setError(reason);
+		if (reason) reportCallError(reason);
 	}, []);
 
 	useEffect(() => {
@@ -85,12 +90,12 @@ export function useCall() {
 	function join(origin: Channel, postId?: PostId) {
 		if (disconnect.current || !workspaceId || !userId) return;
 		if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-			setError("Towns need microphone support on HTTPS or localhost.");
+			reportCallError("Towns need microphone support on HTTPS or localhost.");
 			return;
 		}
 		owner.current = { workspaceId, userId };
 		setSession({ status: "joining", channel: origin });
-		setError("");
+		toast.dismiss("town-error");
 		let disposed = false;
 		// Either the socket or the microphone may be ready first.
 		const request: Command = postId
@@ -149,7 +154,7 @@ export function useCall() {
 				}
 				media.current = new CallMedia(stream, {
 					send: socket.send,
-					error: setError,
+					error: reportCallError,
 					blocked: setBlocked,
 					update: setVideo,
 				});
@@ -174,14 +179,12 @@ export function useCall() {
 		muted,
 		video,
 		blocked,
-		error,
 		compact,
 		expanded,
 		setCompact,
 		setExpanded,
 		join,
 		leave: () => leave(),
-		dismissError: () => setError(""),
 		play: () => media.current?.play(),
 		toggleVideo: (source: VideoSource) => media.current?.toggle(source),
 		toggleMute() {

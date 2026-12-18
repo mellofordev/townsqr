@@ -18,6 +18,8 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 import { AccountSettings } from "#/components/account-settings.tsx";
 import { ProfileMenu } from "#/components/profile-menu.tsx";
+import { NameForm } from "#/components/settings.tsx";
+import { Toaster } from "#/components/ui/sonner.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import { updateAvatar } from "#/lib/account.ts";
 import { authClient } from "#/lib/auth-client.ts";
@@ -81,6 +83,7 @@ function renderProfile(role: string, hasPassword = true) {
 		<QueryClientProvider client={new QueryClient()}>
 			<TooltipProvider>
 				<RouterProvider router={router} />
+				<Toaster theme="light" />
 			</TooltipProvider>
 		</QueryClientProvider>,
 	);
@@ -111,7 +114,11 @@ test("profile details and sign out stay inside the menu, with a retry after a fa
 
 	const logout = screen.getByRole("menuitem", { name: "Sign out" });
 	fireEvent.click(logout);
-	expect((await screen.findByRole("alert")).textContent).toContain("Try again");
+	expect(
+		(await screen.findByText("Could not sign out. Try again.")).closest(
+			'[data-type="error"]',
+		),
+	).toBeTruthy();
 	expect(authClient.signOut).toHaveBeenCalledTimes(1);
 	expect(logout.getAttribute("aria-disabled")).not.toBe("true");
 
@@ -152,9 +159,9 @@ test("profile settings show the workspace role and preserve a failed display nam
 	expect(save.hasAttribute("disabled")).toBe(true);
 	fireEvent.change(name, { target: { value: "  Jo Ray  " } });
 	fireEvent.click(save);
-	expect((await screen.findByRole("alert")).textContent).toContain(
-		"Could not save",
-	);
+	expect(
+		(await screen.findByText(/Could not save/)).closest('[data-type="error"]'),
+	).toBeTruthy();
 	expect(authClient.updateUser).toHaveBeenCalledWith({ name: "Jo Ray" });
 	expect(name).toHaveProperty("value", "  Jo Ray  ");
 	expect(save.hasAttribute("disabled")).toBe(false);
@@ -196,7 +203,11 @@ test("password changes check confirmation and clear the form on success", async 
 	fill("New password", "different");
 	fill("Confirm new password", "mismatch");
 	fireEvent.click(submit);
-	expect(await screen.findByRole("alert")).toBeTruthy();
+	expect(
+		(await screen.findByText(/passwords don’t match/)).closest(
+			'[data-type="error"]',
+		),
+	).toBeTruthy();
 	expect(authClient.changePassword).not.toHaveBeenCalled();
 	fill("Confirm new password", "different");
 	fireEvent.click(submit);
@@ -248,11 +259,50 @@ test("profile has a photo picker, rejects non-images and links to security", asy
 			files: [new File(["content"], "doc.txt", { type: "text/plain" })],
 		},
 	});
-	expect((await screen.findByRole("alert")).textContent).toContain("PNG");
+	expect(
+		(await screen.findByText(/PNG/)).closest('[data-type="error"]'),
+	).toBeTruthy();
 	expect(updateAvatar).not.toHaveBeenCalled();
 	fireEvent.click(screen.getByRole("link", { name: "Sign-in and security" }));
 	expect(
 		await screen.findByRole("button", { name: "Change password" }),
 	).toBeTruthy();
 	expect(screen.queryByLabelText("Display name")).toBeNull();
+});
+
+test("a slow save keeps its label, prevents repeats and updates one Sonner toast", async () => {
+	let finish = () => {};
+	const pending = new Promise<void>((resolve) => {
+		finish = resolve;
+	});
+	const onSave = vi.fn(() => pending);
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<NameForm kind="workspace" value="Studio" onSave={onSave} />
+			<Toaster theme="light" />
+		</QueryClientProvider>,
+	);
+	const field = screen.getByLabelText("Workspace name");
+	const save = screen.getByRole("button", { name: "Save changes" });
+	fireEvent.change(field, { target: { value: "Linden" } });
+	fireEvent.click(save);
+	const loading = await screen.findByText(
+		"Saving workspace name…",
+		{},
+		{ timeout: 2500 },
+	);
+	const toast = loading.closest("[data-sonner-toast]");
+	expect(toast?.getAttribute("data-type")).toBe("loading");
+	expect(save.getAttribute("aria-busy")).toBe("true");
+	expect(save.textContent).toBe("Save changes");
+	expect(save).toHaveProperty("disabled", true);
+	expect(field).toHaveProperty("readOnly", true);
+	fireEvent.click(save);
+	expect(onSave).toHaveBeenCalledOnce();
+	finish();
+	const success = await screen.findByText("Workspace name updated.");
+	expect(success.closest("[data-sonner-toast]")).toBe(toast);
+	expect(toast?.getAttribute("data-type")).toBe("success");
+	expect(success.closest("form")).toBeNull();
+	expect(save.hasAttribute("aria-busy")).toBe(false);
 });

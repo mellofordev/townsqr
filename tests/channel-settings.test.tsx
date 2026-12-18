@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	QueryClient,
+	QueryClientProvider,
+	useQuery,
+} from "@tanstack/react-query";
 import {
 	createMemoryHistory,
 	createRootRoute,
@@ -18,12 +22,23 @@ import { afterEach, expect, test, vi } from "vitest";
 import { AccessForm } from "#/components/channel-access.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
 import { Feed } from "#/components/feed.tsx";
+import { Toaster } from "#/components/ui/sonner.tsx";
 import { ChannelMenu } from "#/components/workspace.tsx";
+import { WorkspaceChannelAccess } from "#/components/workspace-channel-access.tsx";
 import { channelId, postId, workspaceId } from "#/lib/model.ts";
-import { deleteChannel, type Workspace } from "#/lib/workspace.ts";
+import { userKeys, workspaceKeys } from "#/lib/query-keys.ts";
+import {
+	deleteChannel,
+	setChannelMemberAccess,
+	updateChannelAccess,
+	type Workspace,
+} from "#/lib/workspace.ts";
 
 vi.mock("#/lib/workspace.ts", () => ({
 	deleteChannel: vi.fn(),
+	getChannelAccess: vi.fn(),
+	setChannelMemberAccess: vi.fn(),
+	updateChannelAccess: vi.fn(),
 	workspaceOptions: () => ({ queryKey: ["workspace"] }),
 }));
 vi.mock("#/lib/feed.ts", () => ({
@@ -70,6 +85,7 @@ const workspace: Workspace = {
 
 afterEach(() => {
 	cleanup();
+	vi.clearAllMocks();
 	vi.restoreAllMocks();
 });
 
@@ -178,6 +194,7 @@ test("restricted access preserves admins, supports selecting members and keeps e
 	render(
 		<QueryClientProvider client={new QueryClient()}>
 			<AccessForm access={access} onSave={onSave} />
+			<Toaster theme="light" />
 		</QueryClientProvider>,
 	);
 	const save = screen.getByRole("button", { name: "Save changes" });
@@ -189,7 +206,11 @@ test("restricted access preserves admins, supports selecting members and keeps e
 	const member = screen.getByRole("checkbox", { name: /Bea/ });
 	fireEvent.click(member);
 	fireEvent.click(save);
-	expect(await screen.findByRole("alert")).toBeTruthy();
+	expect(
+		(await screen.findByText("Could not save access. Try again.")).closest(
+			'[data-type="error"]',
+		),
+	).toBeTruthy();
 	expect(onSave.mock.calls[0]?.[0]).toEqual(["b"]);
 	expect(member).toHaveProperty("checked", true);
 	fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -198,4 +219,183 @@ test("restricted access preserves admins, supports selecting members and keeps e
 		true,
 	);
 	expect(save).toHaveProperty("disabled", true);
+});
+
+function renderCard(restricted = false) {
+	const client = new QueryClient();
+	let current = {
+		...workspace,
+		channels: [
+			{ ...channel, restricted },
+			...Array.from({ length: 5 }, (_, index) => ({
+				...channel,
+				name: `Room ${index}`,
+				id: channelId.parse(`room${index}`),
+			})),
+		],
+	};
+	const members = ["Alex", "Bea", "Jay"].map((name, i) => ({
+		id: name,
+		name,
+		email: `${name}@example.com`,
+		role: i ? "member" : "admin",
+		automatic: i === 0,
+		channelIds: [] as string[],
+	}));
+	vi.mocked(updateChannelAccess).mockImplementation(async ({ data }) => {
+		current = {
+			...current,
+			channels: current.channels.map((c) =>
+				c.id === data.channelId
+					? { ...c, restricted: "restricted" in data && data.restricted }
+					: c,
+			),
+		};
+	});
+	vi.mocked(setChannelMemberAccess).mockResolvedValue(undefined);
+	function Card() {
+		const ws = useQuery({
+			queryKey: userKeys(workspace.user.id).workspace,
+			initialData: current,
+			queryFn: async () => current,
+			staleTime: Infinity,
+		});
+		const access = useQuery({
+			queryKey: workspaceKeys(workspace.user.id, workspace.id).workspaceAccess,
+			initialData: { members },
+			queryFn: async () => ({ members }),
+			staleTime: Infinity,
+		});
+		return (
+			<WorkspaceChannelAccess
+				workspace={ws.data}
+				members={access.data.members}
+			/>
+		);
+	}
+	render(
+		<QueryClientProvider client={client}>
+			<Card />
+			<Toaster theme="light" />
+		</QueryClientProvider>,
+	);
+	return within(screen.getByRole("region", { name: "Channel access" }));
+}
+
+test("the visibility menu saves immediately and exposes member controls inside the card", async () => {
+	const card = renderCard();
+	const search = card.getByRole("searchbox", { name: "Search channels" });
+	fireEvent.change(search, { target: { value: "#Design" } });
+	const trigger = card.getByRole("button", {
+		name: /Manage access for #Design/,
+	});
+	fireEvent.click(trigger);
+	const menu = within(
+		await screen.findByRole("menu", { name: "Access to #Design" }),
+	);
+	expect(screen.queryByRole("dialog")).toBeNull();
+	expect(menu.getAllByRole("menuitemradio")).toHaveLength(2);
+	expect(menu.queryByRole("menuitemcheckbox")).toBeNull();
+	expect(screen.queryByText("Save changes")).toBeNull();
+	const everyone = menu.getByRole("menuitemradio", { name: /Everyone/ });
+	expect(everyone.getAttribute("aria-checked")).toBe("true");
+	fireEvent.keyDown(everyone, { key: "Escape", code: "Escape" });
+	await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+	expect(updateChannelAccess).not.toHaveBeenCalled();
+	fireEvent.click(trigger);
+	fireEvent.click(
+		await screen.findByRole("menuitemradio", { name: /Restricted/ }),
+	);
+	await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+	expect(updateChannelAccess).toHaveBeenCalledWith({
+		data: {
+			organizationId: workspace.id,
+			channelId: channel.id,
+			restricted: true,
+		},
+	});
+	expect(
+		await card.findByRole("button", { name: /Add members to #Design/ }),
+	).toBeTruthy();
+	expect(search).toHaveProperty("value", "#Design");
+	await waitFor(() =>
+		expect(trigger.getAttribute("aria-disabled")).not.toBe("true"),
+	);
+	fireEvent.click(trigger);
+	const open = await screen.findByRole("menuitemradio", { name: /Everyone/ });
+	expect(within(open).getByText(/past posts/)).toBeTruthy();
+	fireEvent.click(open);
+	await waitFor(() => expect(card.queryByText("Add members")).toBeNull());
+	expect(updateChannelAccess).toHaveBeenLastCalledWith({
+		data: {
+			organizationId: workspace.id,
+			channelId: channel.id,
+			restricted: false,
+		},
+	});
+});
+
+test("adding two members in quick succession saves both, and a chip removes only its member", async () => {
+	const card = renderCard(true);
+	let finishFirst = () => {};
+	vi.mocked(setChannelMemberAccess).mockImplementationOnce(
+		() =>
+			new Promise<void>((resolve) => {
+				finishFirst = resolve;
+			}),
+	);
+	fireEvent.click(card.getByRole("button", { name: "Add members to #Design" }));
+	expect(card.queryByRole("checkbox", { name: /Alex/ })).toBeNull();
+	const bea = card.getByRole("checkbox", { name: /Bea/ });
+	const jay = card.getByRole("checkbox", { name: /Jay/ });
+	fireEvent.click(bea);
+	fireEvent.click(jay);
+	await waitFor(() => expect(setChannelMemberAccess).toHaveBeenCalledTimes(2));
+	expect(bea).toHaveProperty("checked", true);
+	expect(jay).toHaveProperty("checked", true);
+	finishFirst();
+	await waitFor(() => expect(bea.getAttribute("aria-disabled")).toBe("false"));
+	fireEvent.keyDown(jay, { key: "Escape" });
+	const remove = card.getByRole("button", { name: /Remove Bea/ });
+	fireEvent.click(remove);
+	await waitFor(() =>
+		expect(card.queryByRole("button", { name: /Remove Bea/ })).toBeNull(),
+	);
+	expect(card.getByRole("button", { name: /Remove Jay/ })).toBeTruthy();
+	const target = { organizationId: workspace.id, channelId: channel.id };
+	expect(
+		vi.mocked(setChannelMemberAccess).mock.calls.map(([args]) => args.data),
+	).toEqual([
+		{ ...target, memberId: "Bea", granted: true },
+		{ ...target, memberId: "Jay", granted: true },
+		{ ...target, memberId: "Bea", granted: false },
+	]);
+	expect(updateChannelAccess).not.toHaveBeenCalled();
+});
+
+test("a failed member or visibility save restores the current access", async () => {
+	const card = renderCard(true);
+	vi.mocked(setChannelMemberAccess).mockRejectedValueOnce(new Error("Offline"));
+	vi.mocked(updateChannelAccess).mockRejectedValueOnce(new Error("Offline"));
+	fireEvent.click(card.getByRole("button", { name: /Add members/ }));
+	const bea = card.getByRole("checkbox", { name: /Bea/ });
+	fireEvent.click(bea);
+	expect(
+		await screen.findByText(/Could not update access for Bea in #Design/),
+	).toBeTruthy();
+	await waitFor(() => expect(bea).toHaveProperty("checked", false));
+	fireEvent.click(
+		card.getByRole("button", { name: /Manage access for #Design/ }),
+	);
+	fireEvent.click(
+		await screen.findByRole("menuitemradio", { name: /Everyone/ }),
+	);
+	expect(
+		await screen.findByText(/Could not change access to #Design/),
+	).toBeTruthy();
+	expect(
+		await card.findByRole("button", {
+			name: /Manage access for #Design, currently Restricted/,
+		}),
+	).toBeTruthy();
 });

@@ -388,14 +388,9 @@
     transform: rotate(90deg);
   }
 
-  :is(.ui-copy-icon, .ui-composer-icon) > svg {
+  .ui-composer-icon > svg {
     grid-area: 1 / 1;
     transition: opacity var(--ui-press) var(--ui-ease-out);
-  }
-
-  .ui-copy-icon[data-copied="false"] > :last-child,
-  .ui-copy-icon[data-copied="true"] > :first-child {
-    opacity: 0;
   }
 
   /* Base UI keeps these surfaces mounted through their exit transitions. */
@@ -507,7 +502,7 @@
   }
 
   .ui-popup[data-instant],
-  :root[data-keyboard] :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop, .ui-press, .ui-control, .ui-row, .ui-channel-list, .ui-switch-thumb, .ui-disclosure, .ui-copy-icon > svg, .ui-composer-icon > svg) {
+  :root[data-keyboard] :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop, .ui-press, .ui-control, .ui-row, .ui-channel-list, .ui-switch-thumb, .ui-disclosure, .ui-composer-icon > svg) {
     transition: none;
   }
 }
@@ -516,4 +511,25 @@
    triggers, and only keyboard users need the ring. */
 :root:not([data-keyboard]) [data-slot="button"]:focus-visible {
   --tw-ring-shadow: 0 0 #0000;
+}
+
+.toaster[data-sonner-toaster] {
+  --radius: 20px;
+  font-family: inherit;
+}
+
+.toaster .cn-toast[data-styled] {
+  padding: 12px 42px 12px 18px;
+  box-shadow: var(--float);
+}
+
+/* Keep dismiss inside the toast so it stays reachable on narrow screens. */
+.toaster .cn-toast[data-styled] [data-close-button] {
+  inset: 50% 8px auto auto;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
 }

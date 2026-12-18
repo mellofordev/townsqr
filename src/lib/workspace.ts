@@ -8,11 +8,7 @@ import {
 	organizationChannel,
 	post,
 } from "#/db/schema/workspace.ts";
-import {
-	user as account,
-	organization,
-	organizationMember,
-} from "#/db/schema.ts";
+import { organization, organizationMember } from "#/db/schema.ts";
 import { avatarFor } from "#/lib/avatar.ts";
 import {
 	channelId,
@@ -36,7 +32,7 @@ import {
 	selectWorkspace,
 } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
-import { workspacePeople } from "#/server/people.ts";
+import { workspacePeople, workspaceRoster } from "#/server/people.ts";
 import { removeFiles } from "#/server/post-media.ts";
 import { provisionWorkspace } from "#/server/provision-workspace.ts";
 import { notify } from "#/server/realtime.ts";
@@ -135,7 +131,8 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(
 			...logoFor(workspace),
 			role: workspace.memberRole,
 			canManageWorkspace: manager,
-			inviteCode: manager ? workspace.inviteCode : null,
+			inviteCode:
+				manager && workspace.sharedInvitesEnabled ? workspace.inviteCode : null,
 			user: {
 				id: user.id,
 				name: user.name,
@@ -253,44 +250,105 @@ export const getChannelAccess = createServerFn({ method: "GET" })
 					eq(channelMember.channelId, organizationChannel.id),
 				)
 				.where(eq(organizationChannel.id, data.channelId)),
-			core
-				.select({
-					id: organizationMember.id,
-					name: account.name,
-					email: account.email,
-					image: account.image,
-					role: organizationMember.role,
-				})
-				.from(organizationMember)
-				.innerJoin(account, eq(account.id, organizationMember.userId))
-				.where(eq(organizationMember.organizationId, workspace.id))
-				.orderBy(asc(account.name), asc(account.email)),
+			workspaceRoster(core, workspace),
 		]);
 		if (!grants[0])
 			throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
 		const granted = new Set(grants.map((grant) => grant.memberId));
 		return {
 			restricted: grants[0].restricted,
-			members: members.map(({ image, ...member }) => ({
+			members: members.map((member) => ({
 				...member,
-				...avatarFor(member.id, image),
 				automatic: canManageWorkspace(member.role),
 				selected: granted.has(member.id),
 			})),
 		};
 	});
 
-export const updateChannelAccess = createServerFn({ method: "POST" })
+// An individual toggle must never replace another member's grant, even when
+// two managers are editing the same channel at the same time.
+export const setChannelMemberAccess = createServerFn({ method: "POST" })
 	.validator(
 		channelTarget.extend({
-			// null opens the channel to the workspace. An empty list keeps it admin-only.
-			memberIds: z.array(z.string().min(1).max(128)).nullable(),
+			memberId: z.string().min(1).max(128),
+			granted: z.boolean(),
 		}),
 	)
 	.handler(async ({ data }) => {
 		const { workspace, db, core } = await openWorkspace(data.organizationId);
 		assertCanManageWorkspace(workspace.memberRole);
-		const ids = [...new Set(data.memberIds)];
+		const [member] = await core
+			.select({ role: organizationMember.role })
+			.from(organizationMember)
+			.where(
+				and(
+					eq(organizationMember.organizationId, workspace.id),
+					eq(organizationMember.id, data.memberId),
+				),
+			);
+		if (!member || canManageWorkspace(member.role))
+			throw appError(
+				"WORKSPACE_FORBIDDEN",
+				403,
+				"Select a current workspace member.",
+			);
+
+		const restricted = and(
+			eq(organizationChannel.id, data.channelId),
+			eq(organizationChannel.restricted, true),
+		);
+		const [changed] = data.granted
+			? await db
+					.insert(channelMember)
+					.select(sql`
+				select ${organizationChannel.id}, ${data.memberId} from ${organizationChannel}
+				where ${restricted}
+			`)
+					.onConflictDoNothing()
+					.returning({ id: channelMember.memberId })
+			: await db
+					.delete(channelMember)
+					.where(
+						and(
+							eq(channelMember.memberId, data.memberId),
+							eq(
+								channelMember.channelId,
+								db
+									.select({ id: organizationChannel.id })
+									.from(organizationChannel)
+									.where(restricted),
+							),
+						),
+					)
+					.returning({ id: channelMember.memberId });
+		if (!changed)
+			throw appError(
+				"CHANNEL_ACCESS_CONFLICT",
+				409,
+				"Channel access has already changed.",
+			);
+		await notify(workspace, {
+			type: "workspace.changed",
+			resetChannel: data.channelId,
+		});
+	});
+
+export const updateChannelAccess = createServerFn({ method: "POST" })
+	.validator(
+		z.union([
+			channelTarget.extend({ restricted: z.boolean() }),
+			channelTarget.extend({
+				// null opens the channel. An empty list keeps it admin-only.
+				memberIds: z.array(z.string().min(1).max(128)).nullable(),
+			}),
+		]),
+	)
+	.handler(async ({ data }) => {
+		const { workspace, db, core } = await openWorkspace(data.organizationId);
+		assertCanManageWorkspace(workspace.memberRole);
+		const restricted =
+			"restricted" in data ? data.restricted : data.memberIds !== null;
+		const ids = [...new Set("memberIds" in data ? data.memberIds : [])];
 		const json = JSON.stringify(ids);
 		if (ids.length) {
 			const members = await core
@@ -313,21 +371,25 @@ export const updateChannelAccess = createServerFn({ method: "POST" })
 				);
 			}
 		}
-		// Replace all grants atomically, using one bound value even for large lists.
-		const [[updated]] = await db.batch([
-			db
-				.update(organizationChannel)
-				.set({ restricted: data.memberIds !== null, updatedAt: new Date() })
-				.where(eq(organizationChannel.id, data.channelId))
-				.returning({ id: organizationChannel.id }),
-			db
-				.delete(channelMember)
-				.where(eq(channelMember.channelId, data.channelId)),
-			db.insert(channelMember).select(sql`
-				select ${organizationChannel.id}, value from ${organizationChannel}, json_each(${json})
-				where ${organizationChannel.id} = ${data.channelId}
-			`),
-		]);
+		const update = db
+			.update(organizationChannel)
+			.set({ restricted, updatedAt: new Date() })
+			.where(eq(organizationChannel.id, data.channelId))
+			.returning({ id: organizationChannel.id });
+		// Restricting from the dropdown must preserve grants another manager
+		// may have just added. Opening the channel or submitting the full
+		// editor replaces all grants atomically.
+		const clearGrants = db
+			.delete(channelMember)
+			.where(eq(channelMember.channelId, data.channelId));
+		const insertGrants = db.insert(channelMember).select(sql`
+			select ${organizationChannel.id}, value from ${organizationChannel}, json_each(${json})
+			where ${organizationChannel.id} = ${data.channelId}
+		`);
+		const [updated] =
+			"restricted" in data && restricted
+				? await update
+				: (await db.batch([update, clearGrants, insertGrants]))[0];
 		if (!updated)
 			throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
 		await notify(workspace, {

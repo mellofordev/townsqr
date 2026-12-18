@@ -18,6 +18,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { toast } from "sonner";
 import { PendingFiles } from "#/components/attachments.tsx";
 import { Avatar } from "#/components/avatar.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -51,7 +52,6 @@ export function useComposer(
 	const [people, setPeople] = useState<Mention[]>([]);
 	const [files, setFiles] = useState<DraftFile[]>([]);
 	const [preview, setPreview] = useState<string | null>(null);
-	const [problem, setProblem] = useState("");
 	const client = useQueryClient();
 	const send = useMutation({
 		mutationFn: (target: PostTarget) => {
@@ -68,14 +68,21 @@ export function useComposer(
 			for (const { file } of files) data.append("file", file);
 			return publishWithFiles({ data });
 		},
-		onSuccess: async (id) => {
+		onSuccess: async (id, target) => {
 			setBody("");
 			setFiles([]);
 			setPreview(null);
 			setPeople([]);
-			setProblem("");
 			await invalidatePosts(client, workspace.user.id, workspace.id);
+			if (target.kind === "channel")
+				toast.success("Post published.", { id: "publish" });
+			else toast.dismiss("send-comment");
 			onSent(id);
+		},
+		onError: (_, target) => {
+			toast.error("Could not send. Your draft is still here.", {
+				id: target.kind === "channel" ? "publish" : "send-comment",
+			});
 		},
 	});
 	function addFiles(selection: FileList | null) {
@@ -85,8 +92,8 @@ export function useComposer(
 			...Array.from(selection, (file) => ({ key: crypto.randomUUID(), file })),
 		];
 		const error = fileError(next.map((item) => item.file));
-		setProblem(error);
-		if (!error) setFiles(next);
+		if (error) toast.error(error, { id: "attachment-error" });
+		else setFiles(next);
 	}
 	const formProps = {
 		onDragOver: (event: DragEvent<HTMLFormElement>) => {
@@ -110,10 +117,7 @@ export function useComposer(
 		addFiles,
 		removeFile: (index: number) => {
 			setFiles(files.filter((_, i) => i !== index));
-			setProblem("");
 		},
-		problem,
-		setProblem,
 		send,
 		formProps,
 		disabled:
@@ -313,7 +317,9 @@ export function MessageEditor({
 		const start = range?.start ?? input.selectionStart;
 		const end = range?.end ?? input.selectionEnd;
 		if (body.length + text.length - (end - start) > maxBodyLength) {
-			draft.setProblem("Your message can contain up to 20,000 characters.");
+			toast.error("Your message can contain up to 20,000 characters.", {
+				id: "message-length",
+			});
 			return;
 		}
 		input.focus({ preventScroll: true });
@@ -332,7 +338,9 @@ export function MessageEditor({
 		);
 		if (retained.length >= maxMentions) {
 			setSuggestion(null);
-			draft.setProblem(`Mention up to ${maxMentions} people per message.`);
+			toast.error(`Mention up to ${maxMentions} people per message.`, {
+				id: "mention-count",
+			});
 			return;
 		}
 		if (insert(`@${person.name} `, suggestion))
@@ -399,14 +407,14 @@ export function MessageEditor({
 						maxBodyLength
 					) {
 						event.preventDefault();
-						draft.setProblem(
+						toast.error(
 							"The pasted text would take this message over 20,000 characters.",
+							{ id: "message-length" },
 						);
 					}
 				}}
 				onChange={(event) => {
 					const input = event.currentTarget;
-					draft.setProblem("");
 					setBody(input.value);
 					suggest(input.value, input.selectionStart);
 				}}
@@ -524,11 +532,6 @@ export function MessageEditor({
 					selected={draft.preview}
 					select={draft.setPreview}
 				/>
-			)}
-			{draft.problem && (
-				<p role="alert" className="px-2 py-1 text-sm text-destructive">
-					{draft.problem}
-				</p>
 			)}
 			<input
 				hidden

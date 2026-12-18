@@ -44,6 +44,11 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 				},
 				onEvent(event) {
 					switch (event.type) {
+						case "workspace.removed":
+							// Drop cached workspace data and load the remaining workspace or onboarding.
+							socket.close();
+							window.location.replace("/");
+							break;
 						case "workspace.changed":
 							sync();
 							break;

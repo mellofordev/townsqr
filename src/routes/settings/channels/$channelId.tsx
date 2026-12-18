@@ -53,7 +53,10 @@ function ChannelSettings() {
 			workspace={workspace}
 			channel={channel}
 		>
-			<nav aria-label="Channel settings" className="mb-6 flex gap-6 border-b px-4">
+			<nav
+				aria-label="Channel settings"
+				className="mb-6 flex gap-6 border-b px-4"
+			>
 				{([undefined, "access"] as const).map((key) => (
 					<Link
 						key={key ?? "general"}
@@ -77,35 +80,35 @@ function ChannelSettings() {
 			) : (
 				<div key={channel.id}>
 					<SettingsGroup>
-					<NameForm
-						kind="channel"
-						value={channel.name}
-						onSave={async (name) => {
-							await renameChannel({
-								data: {
-									organizationId: workspace.id,
-									channelId: channel.id,
-									name,
-								},
-							});
-							await client.invalidateQueries({
-								queryKey: workspaceOptions(workspace.user.id).queryKey,
-							});
-						}}
-					/>
+						<NameForm
+							kind="channel"
+							value={channel.name}
+							onSave={async (name) => {
+								await renameChannel({
+									data: {
+										organizationId: workspace.id,
+										channelId: channel.id,
+										name,
+									},
+								});
+								await client.invalidateQueries({
+									queryKey: workspaceOptions(workspace.user.id).queryKey,
+								});
+							}}
+						/>
 					</SettingsGroup>
 					<section className="mt-10">
 						<h2 className="mb-3 px-4 text-body font-semibold">Danger zone</h2>
 						<SettingsGroup>
-						<SettingsRow
-							title="Delete this channel"
-							description="Permanently delete all posts, comments and reactions in this channel."
-						>
-							<DeleteAction
-								workspace={workspace}
-								target={{ kind: "channel", channel }}
-							/>
-						</SettingsRow>
+							<SettingsRow
+								title="Delete this channel"
+								description="Permanently delete all posts, comments and reactions in this channel."
+							>
+								<DeleteAction
+									workspace={workspace}
+									target={{ kind: "channel", channel }}
+								/>
+							</SettingsRow>
 						</SettingsGroup>
 					</section>
 				</div>

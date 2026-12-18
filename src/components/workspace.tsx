@@ -52,6 +52,7 @@ import {
 } from "#/components/ui/tooltip.tsx";
 import { useRoom } from "#/hooks/use-room.ts";
 import type { PostId } from "#/lib/model.ts";
+import { mutationToast } from "#/lib/mutation-toast.ts";
 import { cn } from "#/lib/utils.ts";
 import {
 	type Channel,
@@ -366,6 +367,11 @@ function CreateChannel({
 	const navigate = useNavigate();
 	const client = useQueryClient();
 	const create = useMutation({
+		...mutationToast({
+			loading: "Creating channel…",
+			success: "Channel created.",
+			error: "Could not create that channel. Try a different name.",
+		}),
 		mutationFn: (name: string) =>
 			createChannel({ data: { organizationId: workspace.id, name } }),
 		onSuccess: async ({ slug }) => {
@@ -432,15 +438,10 @@ function CreateChannel({
 						required
 						pattern=".*[a-zA-Z0-9].*"
 					/>
-					{create.isError && (
-						<p role="alert" className="text-sm text-destructive">
-							Could not create that channel. Try a different name.
-						</p>
-					)}
 					<Button
 						type="submit"
 						className="mt-3 justify-self-end"
-						disabled={create.isPending}
+						loading={create.isPending}
 					>
 						Create channel
 					</Button>

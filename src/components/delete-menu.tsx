@@ -16,6 +16,7 @@ import {
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { deletePost } from "#/lib/feed.ts";
+import { mutationToast } from "#/lib/mutation-toast.ts";
 import type { Post } from "#/lib/posts.ts";
 import { invalidatePosts } from "#/lib/query-keys.ts";
 import { cn } from "#/lib/utils.ts";
@@ -41,6 +42,15 @@ export function DeleteAction({
 	const trigger = useRef<HTMLButtonElement>(null);
 	const client = useQueryClient();
 	const remove = useMutation({
+		...mutationToast<void>({
+			loading: `Deleting ${target.kind}…`,
+			success: {
+				channel: "Channel deleted.",
+				post: "Post deleted.",
+				comment: "Comment deleted.",
+			}[target.kind],
+			error: `Could not delete this ${target.kind}. Refresh and try again.`,
+		}),
 		mutationFn: async () => {
 			const organizationId = workspace.id;
 			if (target.kind === "channel") {
@@ -131,11 +141,6 @@ export function DeleteAction({
 							{target.post.body}
 						</p>
 					)}
-					{remove.isError && (
-						<p role="alert" className="text-sm text-destructive">
-							Could not delete this {target.kind}. Refresh and try again.
-						</p>
-					)}
 					<div className="flex justify-end gap-2">
 						<Button
 							variant="outline"
@@ -146,10 +151,10 @@ export function DeleteAction({
 						</Button>
 						<Button
 							variant="destructive"
-							disabled={remove.isPending}
+							loading={remove.isPending}
 							onClick={() => remove.mutate()}
 						>
-							{remove.isPending ? "Deleting…" : `Delete ${target.kind}`}
+							Delete {target.kind}
 						</Button>
 					</div>
 				</DialogContent>

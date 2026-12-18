@@ -12,7 +12,6 @@ import {
 	VideoCameraIcon,
 	VideoCameraSlashIcon,
 	WaveformIcon,
-	XIcon,
 } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useContext, useEffect, useRef } from "react";
@@ -31,7 +30,7 @@ import type { Workspace } from "#/lib/workspace.ts";
 
 export function TownDock({ workspace }: { workspace: Workspace }) {
 	const call = useContext(CallContext);
-	if (!call || (!call.channel && !call.error)) return null;
+	if (!call?.channel) return null;
 	const channel = workspace.channels.find((c) => c.id === call.channel?.id);
 	const name = channel?.name ?? call.channel?.name;
 	return (
@@ -39,110 +38,84 @@ export function TownDock({ workspace }: { workspace: Workspace }) {
 			aria-label="Town"
 			className="shrink-0 border-t bg-(--workspace) px-2 pt-2 pb-[max(.5rem,env(safe-area-inset-bottom))] text-sm md:mr-2 md:border-none md:px-0 md:pt-0"
 		>
-			{!call.expanded && <Feedback call={call} />}
-			{call.channel && (
-				<>
-					{!call.compact && !call.expanded && call.self && (
-						<Stage call={call} />
-					)}
-					<div className="flex min-w-0 flex-wrap items-center gap-1 rounded-xl bg-popover p-1.5 pl-3 shadow-[0_0_0_1px_var(--panel-ring)]">
-						<WaveformIcon
-							weight="bold"
-							className="mr-1 size-5 shrink-0 text-emerald-700 dark:text-emerald-400"
-						/>
-						<div className="mr-auto min-w-0 flex-[1_1_5rem] leading-tight">
-							{channel ? (
-								<Link
-									to="/channels/$channelId"
-									params={{ channelId: channel.slug }}
-									className="block w-fit max-w-full truncate rounded-sm font-semibold hover:underline"
-								>
-									#{name}
-								</Link>
-							) : (
-								<span className="block truncate font-semibold">#{name}</span>
-							)}
-							<p
-								className="truncate text-xs text-muted-foreground"
-								aria-live="polite"
-							>
-								{!call.self
-									? "Connecting…"
-									: call.video?.local.screen
-										? "Sharing screen"
-										: call.peers.length === 1
-											? "Waiting for others"
-											: `${call.peers.length} in Town`}
-							</p>
-						</div>
-						{call.self ? (
-							<>
-								<Control
-									label={
-										call.compact ? "Show participants" : "Hide participants"
-									}
-									onClick={() => call.setCompact(!call.compact)}
-								>
-									{call.compact ? <CaretUpIcon /> : <CaretDownIcon />}
-								</Control>
-								<Controls call={call} />
-							</>
-						) : (
-							<Button variant="secondary" onClick={call.leave}>
-								Cancel
-							</Button>
-						)}
-					</div>
-					<Dialog open={call.expanded} onOpenChange={call.setExpanded}>
-						<DialogContent
-							showCloseButton={false}
-							className="flex h-[min(90dvh,56rem)] flex-col gap-3 overflow-hidden p-3 sm:max-w-[min(95vw,80rem)] sm:p-4"
+			{!call.expanded && <AudioPrompt call={call} />}
+			{!call.compact && !call.expanded && call.self && <Stage call={call} />}
+			<div className="flex min-w-0 flex-wrap items-center gap-1 rounded-xl bg-popover p-1.5 pl-3 shadow-[0_0_0_1px_var(--panel-ring)]">
+				<WaveformIcon
+					weight="bold"
+					className="mr-1 size-5 shrink-0 text-emerald-700 dark:text-emerald-400"
+				/>
+				<div className="mr-auto min-w-0 flex-[1_1_5rem] leading-tight">
+					{channel ? (
+						<Link
+							to="/channels/$channelId"
+							params={{ channelId: channel.slug }}
+							className="block w-fit max-w-full truncate rounded-sm font-semibold hover:underline"
 						>
-							<DialogTitle className="flex items-center gap-2 truncate">
-								<WaveformIcon
-									className="size-5 shrink-0 text-emerald-700 dark:text-emerald-400"
-									weight="bold"
-								/>
-								<span className="truncate">Town in #{name}</span>
-							</DialogTitle>
-							<Stage call={call} large />
-							<Feedback call={call} />
-							<div className="flex flex-wrap items-center justify-center gap-1.5">
-								<Controls call={call} large />
-							</div>
-						</DialogContent>
-					</Dialog>
-				</>
-			)}
+							#{name}
+						</Link>
+					) : (
+						<span className="block truncate font-semibold">#{name}</span>
+					)}
+					<p
+						className="truncate text-xs text-muted-foreground"
+						aria-live="polite"
+					>
+						{!call.self
+							? "Connecting…"
+							: call.video?.local.screen
+								? "Sharing screen"
+								: call.peers.length === 1
+									? "Waiting for others"
+									: `${call.peers.length} in Town`}
+					</p>
+				</div>
+				{call.self ? (
+					<>
+						<Control
+							label={call.compact ? "Show participants" : "Hide participants"}
+							onClick={() => call.setCompact(!call.compact)}
+						>
+							{call.compact ? <CaretUpIcon /> : <CaretDownIcon />}
+						</Control>
+						<Controls call={call} />
+					</>
+				) : (
+					<Button variant="secondary" onClick={call.leave}>
+						Cancel
+					</Button>
+				)}
+			</div>
+			<Dialog open={call.expanded} onOpenChange={call.setExpanded}>
+				<DialogContent
+					showCloseButton={false}
+					className="flex h-[min(90dvh,56rem)] flex-col gap-3 overflow-hidden p-3 sm:max-w-[min(95vw,80rem)] sm:p-4"
+				>
+					<DialogTitle className="flex items-center gap-2 truncate">
+						<WaveformIcon
+							className="size-5 shrink-0 text-emerald-700 dark:text-emerald-400"
+							weight="bold"
+						/>
+						<span className="truncate">Town in #{name}</span>
+					</DialogTitle>
+					<Stage call={call} large />
+					<AudioPrompt call={call} />
+					<div className="flex flex-wrap items-center justify-center gap-1.5">
+						<Controls call={call} large />
+					</div>
+				</DialogContent>
+			</Dialog>
 		</section>
 	);
 }
 
-function Feedback({ call }: { call: Call }) {
+function AudioPrompt({ call }: { call: Call }) {
+	if (!call.blocked) return null;
 	return (
-		<>
-			{call.error && (
-				<div className="mb-1 flex items-center gap-2 px-2">
-					<p role="alert" className="flex-1 text-destructive">
-						{call.error}
-					</p>
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						aria-label="Dismiss"
-						onClick={call.dismissError}
-					>
-						<XIcon />
-					</Button>
-				</div>
-			)}
-			{call.blocked && (
-				<Button className="mb-2" variant="secondary" onClick={call.play}>
-					<SpeakerHighIcon />
-					Play audio
-				</Button>
-			)}
-		</>
+		<Button className="mb-2" variant="secondary" onClick={call.play}>
+			<SpeakerHighIcon />
+			Play audio
+		</Button>
 	);
 }
 

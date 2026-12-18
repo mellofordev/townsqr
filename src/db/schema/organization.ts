@@ -8,7 +8,7 @@ import {
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { user } from "./auth.ts";
-import { timestampNow } from "./timestamps.ts";
+import { timestamp, timestampNow } from "./timestamps.ts";
 
 export const organization = sqliteTable(
 	"organization",
@@ -22,6 +22,9 @@ export const organization = sqliteTable(
 			.notNull()
 			.default("provisioning"),
 		inviteCode: text("invite_code").notNull().unique(),
+		sharedInvitesEnabled: integer("shared_invites_enabled", { mode: "boolean" })
+			.notNull()
+			.default(true),
 		createdByUserId: text("created_by_user_id")
 			.notNull()
 			.references(() => user.id, { onDelete: "restrict" }),
@@ -55,6 +58,30 @@ export const organizationMember = sqliteTable(
 			table.userId,
 		),
 		index("organization_member_user_id_idx").on(table.userId),
+	],
+);
+
+// Invitations must be resolvable before the recipient has a workspace binding.
+export const workspaceInvitation = sqliteTable(
+	"workspace_invitation",
+	{
+		id: text("id").primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		email: text("email").notNull(),
+		code: text("code").notNull().unique(),
+		invitedBy: text("invited_by")
+			.notNull()
+			.references(() => organizationMember.id, { onDelete: "cascade" }),
+		createdAt: timestampNow("created_at"),
+		expiresAt: timestamp("expires_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("workspace_invitation_email_idx").on(
+			table.organizationId,
+			table.email,
+		),
 	],
 );
 

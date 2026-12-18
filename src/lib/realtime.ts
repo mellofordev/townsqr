@@ -88,7 +88,12 @@ const townEvent = z.union([
 
 export const roomEvent = z.union([
 	z.object({
-		type: z.enum(["feed.changed", "workspace.changed", "dm.changed"]),
+		type: z.enum([
+			"feed.changed",
+			"workspace.changed",
+			"workspace.removed",
+			"dm.changed",
+		]),
 	}),
 	townEvent,
 	z.object({ type: z.literal("iceServers"), servers: iceServers }),

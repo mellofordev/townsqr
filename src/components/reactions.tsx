@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import { SmileyIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Tooltip,
@@ -33,15 +34,10 @@ function useReaction({ entry, workspace }: ReactionProps) {
 			client.invalidateQueries({
 				queryKey: workspaceKeys(workspace.user.id, workspace.id).feed,
 			}),
+		onError: () => {
+			toast.error("Reaction failed. Try again.", { id: "reaction" });
+		},
 	});
-}
-
-function ReactionError() {
-	return (
-		<span role="alert" className="text-xs text-destructive">
-			Reaction failed. Try again.
-		</span>
-	);
 }
 
 export function Reactions(props: ReactionProps) {
@@ -67,7 +63,6 @@ export function Reactions(props: ReactionProps) {
 					{r.emoji} {r.count}
 				</Button>
 			))}
-			{change.isError && <ReactionError />}
 		</>
 	);
 }
@@ -94,47 +89,44 @@ export function ReactionPicker({
 		</>
 	);
 	return (
-		<>
-			<Popover.Root open={open} onOpenChange={setOpen}>
-				{compact ? (
-					<Tooltip>
-						<TooltipTrigger render={<Popover.Trigger render={button} />}>
-							{content}
-						</TooltipTrigger>
-						<TooltipContent>Add reaction</TooltipContent>
-					</Tooltip>
-				) : (
-					<Popover.Trigger render={button}>{content}</Popover.Trigger>
-				)}
-				<Popover.Portal>
-					<Popover.Positioner side="top" sideOffset={6} className="z-50">
-						<Popover.Popup
-							aria-label="Reactions"
-							className="ui-popup flex origin-(--transform-origin) gap-0.5 rounded-full bg-popover/90 p-1 backdrop-blur-xl backdrop-saturate-150 shadow-(--float)"
-						>
-							{reactions.map((emoji) => (
-								<Button
-									key={emoji}
-									variant="ghost"
-									size="icon"
-									className="text-lg aria-pressed:bg-foreground/[0.07]"
-									aria-pressed={props.entry.reactions.some(
-										(r) => r.emoji === emoji && r.mine,
-									)}
-									disabled={change.isPending}
-									onClick={() => {
-										setOpen(false);
-										change.mutate(emoji);
-									}}
-								>
-									{emoji}
-								</Button>
-							))}
-						</Popover.Popup>
-					</Popover.Positioner>
-				</Popover.Portal>
-			</Popover.Root>
-			{change.isError && <ReactionError />}
-		</>
+		<Popover.Root open={open} onOpenChange={setOpen}>
+			{compact ? (
+				<Tooltip>
+					<TooltipTrigger render={<Popover.Trigger render={button} />}>
+						{content}
+					</TooltipTrigger>
+					<TooltipContent>Add reaction</TooltipContent>
+				</Tooltip>
+			) : (
+				<Popover.Trigger render={button}>{content}</Popover.Trigger>
+			)}
+			<Popover.Portal>
+				<Popover.Positioner side="top" sideOffset={6} className="z-50">
+					<Popover.Popup
+						aria-label="Reactions"
+						className="ui-popup flex origin-(--transform-origin) gap-0.5 rounded-full bg-popover/90 p-1 backdrop-blur-xl backdrop-saturate-150 shadow-(--float)"
+					>
+						{reactions.map((emoji) => (
+							<Button
+								key={emoji}
+								variant="ghost"
+								size="icon"
+								className="text-lg aria-pressed:bg-foreground/[0.07]"
+								aria-pressed={props.entry.reactions.some(
+									(r) => r.emoji === emoji && r.mine,
+								)}
+								disabled={change.isPending}
+								onClick={() => {
+									setOpen(false);
+									change.mutate(emoji);
+								}}
+							>
+								{emoji}
+							</Button>
+						))}
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
 	);
 }

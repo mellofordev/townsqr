@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
@@ -43,14 +44,12 @@ export function AuthForm({
 }) {
 	const signup = mode === "signup";
 	const { data: providers } = useAuthProviders();
-	const [pending, setPending] = React.useState(false);
-	const [error, setError] = React.useState("");
+	const [pending, setPending] = React.useState<"email" | "google">();
 	const destination = inviteCode
 		? `/join?inviteCode=${encodeURIComponent(inviteCode)}`
 		: "/";
 	async function authenticate(form?: FormData) {
-		setPending(true);
-		setError("");
+		setPending(form ? "email" : "google");
 		try {
 			const email = String(form?.get("email") ?? "").trim();
 			const password = String(form?.get("password") ?? "");
@@ -71,8 +70,11 @@ export function AuthForm({
 				throw new Error(result.error.message || "Please try again.");
 			if (form) window.location.assign(destination);
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : "Could not sign in.");
-			setPending(false);
+			toast.error(
+				cause instanceof Error ? cause.message : "Could not sign in.",
+				{ id: "auth" },
+			);
+			setPending(undefined);
 		}
 	}
 	return (
@@ -86,7 +88,8 @@ export function AuthForm({
 						className="mb-5 w-full"
 						size="lg"
 						variant="outline"
-						disabled={pending}
+						loading={pending === "google"}
+						disabled={!!pending}
 						onClick={() => void authenticate()}
 					>
 						<GoogleIcon />
@@ -134,13 +137,14 @@ export function AuthForm({
 							minLength={8}
 						/>
 					</div>
-					{error && (
-						<p role="alert" className="text-sm text-destructive">
-							{error}
-						</p>
-					)}
-					<Button type="submit" size="lg" className="mt-1" disabled={pending}>
-						{pending ? "Please wait…" : signup ? "Create account" : "Sign in"}
+					<Button
+						type="submit"
+						size="lg"
+						className="mt-1"
+						disabled={!!pending}
+						loading={pending === "email"}
+					>
+						{signup ? "Create account" : "Sign in"}
 					</Button>
 				</form>
 				<p className="mt-6 text-center text-sm text-muted-foreground">

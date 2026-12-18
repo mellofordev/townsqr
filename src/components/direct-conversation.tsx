@@ -1,6 +1,7 @@
 import { ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -38,17 +39,20 @@ function useDirectDraft(workspace: Workspace, peerId: string | null) {
 			sendDirectMessage({ data: { organizationId: workspace.id, ...message } }),
 		onSuccess: (_, { peerId }) => {
 			update(peerId, { body: "" });
+			toast.dismiss(`send-dm-${peerId}`);
 			void refreshDirectMessages(client, workspace.user.id, workspace.id);
 		},
 		onError: (_, { peerId, body, clientId }) => {
 			update(peerId, { body, retryId: clientId });
+			toast.error("Couldn’t send. Try sending again.", {
+				id: `send-dm-${peerId}`,
+			});
 		},
 	});
 	const { body, pending, retryId } = drafts.get(peerId) ?? { body: "" };
 	return {
 		body,
 		pending,
-		failed: !!retryId,
 		edit: (text: string) => update(peerId, { body: text }),
 		submit() {
 			if (pending || !body.trim()) return;
@@ -88,6 +92,11 @@ function Chat({
 	const before = history.data?.before;
 	const earlier = useMutation({
 		gcTime: 0,
+		onError: () => {
+			toast.error("Could not load earlier messages. Try again.", {
+				id: "earlier-messages",
+			});
+		},
 		mutationFn: (cursor: number) =>
 			getDirectMessages({
 				data: {
@@ -198,7 +207,7 @@ function Chat({
 									className="mx-auto mb-3 text-muted-foreground"
 									variant="ghost"
 									size="sm"
-									disabled={earlier.isPending}
+									loading={earlier.isPending}
 									onClick={() => {
 										const view = log.current;
 										if (view)
@@ -206,11 +215,7 @@ function Chat({
 										earlier.mutate(before);
 									}}
 								>
-									{earlier.isError
-										? "Try again"
-										: earlier.isPending
-											? "Loading…"
-											: "Load earlier messages"}
+									Load earlier messages
 								</Button>
 							)}
 							<MessageRows messages={messages} person={person} />
@@ -228,11 +233,6 @@ function Chat({
 					>
 						<ArrowDownIcon /> New messages
 					</Button>
-				)}
-				{draft.failed && (
-					<p role="alert" className="mb-2 px-3 text-sm text-destructive">
-						Couldn’t send. Try sending again.
-					</p>
 				)}
 				<form
 					className="flex items-end gap-2 rounded-[26px] border border-input bg-(--field) p-2 pl-4 focus-within:border-foreground/25"
@@ -265,6 +265,7 @@ function Chat({
 						type="submit"
 						size="icon"
 						aria-label="Send message"
+						loading={!!draft.pending}
 						disabled={draft.pending || !draft.body.trim()}
 						onMouseDown={(event) => event.preventDefault()}
 					>

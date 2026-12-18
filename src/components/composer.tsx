@@ -30,14 +30,6 @@ import type { Post } from "#/lib/posts.ts";
 import type { LiveTown } from "#/lib/realtime.ts";
 import type { Workspace, WorkspaceView } from "#/lib/workspace.ts";
 
-function SendError() {
-	return (
-		<p role="alert" className="text-sm text-destructive">
-			Could not send. Your draft is still here.
-		</p>
-	);
-}
-
 // Keep the larger layout while resizing so the draft never scales with the frame.
 function prepareResize(dialog: HTMLDivElement, expanded: boolean) {
 	dialog.removeAttribute("data-expanded");
@@ -233,7 +225,6 @@ export function NewPostDialog({
 							)
 						}
 					/>
-					{send.isError && <SendError />}
 					{!destination && (
 						<p role="alert" className="text-sm text-muted-foreground">
 							Channel removed. Choose another channel to post your draft.
@@ -302,8 +293,9 @@ export function NewPostDialog({
 							type="submit"
 							className="min-w-16 px-3.5"
 							disabled={disabled || !destination}
+							loading={send.isPending}
 						>
-							{send.isPending ? "Posting…" : "Post"}
+							Post
 						</Button>
 					</div>
 				</form>
@@ -391,13 +383,13 @@ export function CommentComposer({
 							size="icon"
 							disabled={disabled}
 							aria-label={nested ? "Send reply" : "Send comment"}
+							loading={send.isPending}
 						>
 							<ArrowUpIcon />
 						</Button>
 					</>
 				}
 			/>
-			{send.isError && <SendError />}
 		</form>
 	);
 }

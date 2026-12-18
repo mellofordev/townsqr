@@ -44,6 +44,8 @@ export const notification = z.object({
 		z.object({
 			type: z.literal("workspace.changed"),
 			resetChannel: channelId.optional(),
+			roleChanged: viewer.shape.memberId.optional(),
+			removedMember: viewer.shape.memberId.optional(),
 		}),
 	]),
 });

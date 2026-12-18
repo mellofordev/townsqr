@@ -4,8 +4,12 @@ import { useRef } from "react";
 import { Avatar, WorkspaceAvatar } from "#/components/avatar.tsx";
 import { SettingsRow } from "#/components/settings.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { notifySuccess } from "#/components/ui/toast.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip.tsx";
+import { mutationToast } from "#/lib/mutation-toast.ts";
 
 type Kind = "photo" | "logo";
 
@@ -80,15 +84,20 @@ export function PictureEditor({
 				throw new Error(`Couldn’t update the ${kind}. Try again.`);
 			});
 		},
-		onSuccess: (_, file) => {
-			notifySuccess(`${label} ${file ? "updated" : "removed"}.`);
-		},
+		...mutationToast({
+			loading: `Updating ${label.toLowerCase()}…`,
+			success: (file: File | null) =>
+				`${label} ${file ? "updated" : "removed"}.`,
+			error: (cause) => cause.message,
+		}),
 		gcTime: 0,
 	});
 	const action = image ? `Change ${kind}` : `Upload ${kind}`;
 	return (
-		<div>
-			<SettingsRow title={kind === "logo" ? "Logo" : label} description="Recommended size is 256 × 256 px.">
+		<SettingsRow
+			title={kind === "logo" ? "Logo" : label}
+			description="Recommended size is 256 × 256 px."
+		>
 			<div className="flex items-center gap-3">
 				<input
 					ref={picker}
@@ -122,9 +131,16 @@ export function PictureEditor({
 						aria-busy={update.isPending}
 					>
 						{kind === "logo" ? (
-							<WorkspaceAvatar workspace={{ name, logo: image }} className="size-11 text-body" />
+							<WorkspaceAvatar
+								workspace={{ name, logo: image }}
+								className="size-11 text-[15px]"
+							/>
 						) : (
-							<Avatar name={name} image={image} className="size-11 text-body" />
+							<Avatar
+								name={name}
+								image={image}
+								className="size-11 text-[15px]"
+							/>
 						)}
 						<span className="absolute -right-0.5 -bottom-0.5 grid size-5 place-items-center rounded-full bg-popover text-muted-foreground shadow-(--float) group-hover:text-foreground">
 							<CameraIcon size={12} />
@@ -133,12 +149,6 @@ export function PictureEditor({
 					<TooltipContent>{action}</TooltipContent>
 				</Tooltip>
 			</div>
-			</SettingsRow>
-			{update.isError && (
-				<p role="alert" className="pb-4 text-destructive">
-					{update.error.message}
-				</p>
-			)}
-		</div>
+		</SettingsRow>
 	);
 }
