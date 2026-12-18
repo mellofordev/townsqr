@@ -47,24 +47,28 @@ export function AuthForm({
 	const destination = inviteCode
 		? `/join?inviteCode=${encodeURIComponent(inviteCode)}`
 		: "/";
+	function signIn(form?: FormData) {
+		if (!form)
+			return authClient.signIn.social({
+				provider: "google",
+				callbackURL: destination,
+				requestSignUp: signup,
+			});
+		const email = String(form.get("email") ?? "").trim();
+		const password = String(form.get("password") ?? "");
+		if (signup)
+			return authClient.signUp.email({
+				email,
+				password,
+				name: String(form.get("name")).trim(),
+			});
+		return authClient.signIn.email({ email, password });
+	}
+
 	async function authenticate(form?: FormData) {
 		setPending(form ? "email" : "google");
 		try {
-			const email = String(form?.get("email") ?? "").trim();
-			const password = String(form?.get("password") ?? "");
-			const result = !form
-				? await authClient.signIn.social({
-						provider: "google",
-						callbackURL: destination,
-						requestSignUp: signup,
-					})
-				: signup
-					? await authClient.signUp.email({
-							email,
-							password,
-							name: String(form.get("name")).trim(),
-						})
-					: await authClient.signIn.email({ email, password });
+			const result = await signIn(form);
 			if (result.error)
 				throw new Error(result.error.message || "Please try again.");
 			if (form) window.location.assign(destination);

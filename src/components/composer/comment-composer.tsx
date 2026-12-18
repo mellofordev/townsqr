@@ -25,6 +25,7 @@ export function CommentComposer({
 	inline?: boolean;
 }) {
 	const nested = parent.id !== root.id;
+	const label = nested ? "Write a reply" : "Write a comment";
 	const draft = useComposer(workspace, onSent);
 	const { send, disabled } = draft;
 	return (
@@ -57,14 +58,8 @@ export function CommentComposer({
 				draft={draft}
 				channelId={parent.channelId}
 				field={field}
-				label={nested ? "Write a reply" : "Write a comment"}
-				placeholder={
-					inline
-						? `Reply to ${parent.authorName}…`
-						: nested
-							? "Write a reply…"
-							: "Write a comment…"
-				}
+				label={label}
+				placeholder={inline ? `Reply to ${parent.authorName}…` : `${label}…`}
 				onEscape={nested && !send.isPending ? cancel : undefined}
 				actions={
 					<>

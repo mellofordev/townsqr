@@ -25,7 +25,11 @@
 				"noFloatingPromises": "error",
 				"noMisusedPromises": "error"
 			},
-			"style": { "noNonNullAssertion": "error", "useImportType": "error" },
+			"style": {
+				"noNonNullAssertion": "error",
+				"useImportType": "error",
+				"noNestedTernary": "error"
+			},
 			"suspicious": { "noExplicitAny": "error", "noTsIgnore": "error" },
 			"a11y": {
 				"noLabelWithoutControl": {
@@ -45,5 +49,164 @@
 			}
 		}
 	},
-	"javascript": { "formatter": { "quoteStyle": "double" } }
+	"javascript": { "formatter": { "quoteStyle": "double" } },
+	"overrides": [
+		{
+			"includes": ["src/routes/**/*.tsx"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noRestrictedElements": {
+							"level": "error",
+							"options": {
+								"elements": {
+									"select": "Use NativeSelect from #/components/ui.",
+									"button": "Use Button from #/components/ui.",
+									"input": "Use Input from #/components/ui.",
+									"textarea": "Use Textarea from #/components/ui."
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": [
+				"src/routes/**/*.tsx",
+				"src/components/**",
+				"src/hooks/**",
+				"src/store/**",
+				"src/lib/**",
+				"!src/components/ui/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["@base-ui/react", "@base-ui/react/**"],
+										"message": "Import a shadcn component from #/components/ui or extend it there."
+									},
+									{
+										"group": [
+											"#/server/**",
+											"#/db/**",
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"cloudflare:workers",
+											"**/server/**",
+											"**/db/**"
+										],
+										"message": "Use a TanStack Start server function for data access."
+									},
+									{
+										"group": ["#/routes/**", "#/routeTree.gen*"],
+										"message": "Keep page composition in the route and pass data to shared components."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/components/ui/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"#/server/**",
+											"#/db/**",
+											"#/routes/**",
+											"#/functions/**",
+											"#/store/**",
+											"#/hooks/**"
+										],
+										"message": "Keep UI primitives independent of application state and data access."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/types/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"react",
+											"react/**",
+											"@tanstack/react-query",
+											"@tanstack/react-store",
+											"@tanstack/react-router",
+											"#/components/**",
+											"#/hooks/**",
+											"#/routes/**",
+											"#/store/**",
+											"@base-ui/react/**",
+											"#/server/**",
+											"#/db/**",
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"cloudflare:workers"
+										],
+										"message": "Shared schemas and types must work on both client and server."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/functions/**", "src/server/**", "src/db/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"react",
+											"react/**",
+											"@tanstack/react-query",
+											"@tanstack/react-store",
+											"@tanstack/react-router",
+											"#/components/**",
+											"#/hooks/**",
+											"#/routes/**",
+											"#/store/**",
+											"@base-ui/react/**"
+										],
+										"message": "Keep backend code independent of the React tree."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		}
+	]
 }

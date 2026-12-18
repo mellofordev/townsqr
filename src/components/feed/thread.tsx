@@ -147,6 +147,16 @@ function Branch({
 	);
 }
 
+function visibleReplies(entry: Conversation, depth: number): Reply[] {
+	if (depth >= maxIndent) return [];
+	if (depth + 1 < maxIndent)
+		return entry.replies.map((reply) => ({ entry: reply }));
+	return entry.replies.flatMap((reply) => [
+		{ entry: reply },
+		...descendants(reply),
+	]);
+}
+
 function Comment({
 	entry,
 	depth,
@@ -161,15 +171,7 @@ function Comment({
 	const body = entry.body;
 	const deleted = body === null;
 	const composer = deleted ? null : thread.composer(entry);
-	const replies: Reply[] =
-		depth >= maxIndent
-			? []
-			: depth + 1 < maxIndent
-				? entry.replies.map((reply) => ({ entry: reply }))
-				: entry.replies.flatMap((reply) => [
-						{ entry: reply },
-						...descendants(reply),
-					]);
+	const replies = visibleReplies(entry, depth);
 	const branches = (composer ? 1 : 0) + replies.length;
 	return (
 		<article

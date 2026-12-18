@@ -106,6 +106,63 @@ function Chat({
 		beforeLoad.current = null;
 	}, [earlier.isPending]);
 
+	function renderHistory() {
+		if (history.isPending)
+			return (
+				<p className="m-auto text-sm text-muted-foreground">
+					Loading messages…
+				</p>
+			);
+		if (history.isError)
+			return (
+				<Button
+					className="m-auto"
+					variant="outline"
+					onClick={() => void history.refetch()}
+				>
+					Couldn’t load messages. Try again
+				</Button>
+			);
+		if (messages.length === 0)
+			return (
+				<div className="m-auto flex max-w-full flex-col items-center gap-1 text-center">
+					<Avatar
+						name={person.name}
+						image={person.image}
+						className="mb-2 size-14 text-lg"
+					/>
+					<h2 className="max-w-full truncate text-lg font-semibold tracking-tight">
+						{self ? "Yourself" : person.name}
+					</h2>
+					<p className="text-sm text-muted-foreground">
+						{self
+							? "Save notes and links here. Only you can see them."
+							: "This conversation is private to the two of you."}
+					</p>
+				</div>
+			);
+		return (
+			<>
+				{before !== undefined && (
+					<Button
+						className="mx-auto mb-3 text-muted-foreground"
+						variant="ghost"
+						size="sm"
+						loading={earlier.isPending}
+						onClick={() => {
+							const view = log.current;
+							if (view) beforeLoad.current = view.scrollHeight - view.scrollTop;
+							earlier.mutate(before);
+						}}
+					>
+						Load earlier messages
+					</Button>
+				)}
+				<MessageRows messages={messages} person={person} />
+			</>
+		);
+	}
+
 	return (
 		<>
 			<div
@@ -123,55 +180,7 @@ function Chat({
 				}}
 			>
 				<div className="mx-auto flex min-h-full max-w-3xl flex-col justify-end px-4 pt-4 pb-5 sm:px-6">
-					{history.isPending ? (
-						<p className="m-auto text-sm text-muted-foreground">
-							Loading messages…
-						</p>
-					) : history.isError ? (
-						<Button
-							className="m-auto"
-							variant="outline"
-							onClick={() => void history.refetch()}
-						>
-							Couldn’t load messages. Try again
-						</Button>
-					) : messages.length === 0 ? (
-						<div className="m-auto flex max-w-full flex-col items-center gap-1 text-center">
-							<Avatar
-								name={person.name}
-								image={person.image}
-								className="mb-2 size-14 text-lg"
-							/>
-							<h2 className="max-w-full truncate text-lg font-semibold tracking-tight">
-								{self ? "Yourself" : person.name}
-							</h2>
-							<p className="text-sm text-muted-foreground">
-								{self
-									? "Save notes and links here. Only you can see them."
-									: "This conversation is private to the two of you."}
-							</p>
-						</div>
-					) : (
-						<>
-							{before !== undefined && (
-								<Button
-									className="mx-auto mb-3 text-muted-foreground"
-									variant="ghost"
-									size="sm"
-									loading={earlier.isPending}
-									onClick={() => {
-										const view = log.current;
-										if (view)
-											beforeLoad.current = view.scrollHeight - view.scrollTop;
-										earlier.mutate(before);
-									}}
-								>
-									Load earlier messages
-								</Button>
-							)}
-							<MessageRows messages={messages} person={person} />
-						</>
-					)}
+					{renderHistory()}
 				</div>
 			</div>
 			<div className="relative mx-auto w-full max-w-3xl shrink-0 px-3 pb-4 sm:px-6 sm:pb-6">

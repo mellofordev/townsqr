@@ -6,12 +6,12 @@ import {
 	postConcept,
 } from "#/db/schema/workspace.ts";
 import { organizationMember } from "#/db/schema.ts";
-import { conceptKey } from "#/lib/ontology.ts";
 import { visiblePost } from "#/server/authorization/workspace.ts";
 import { openWorkspace } from "#/server/context.ts";
 import { authorProfiles } from "#/server/people.ts";
 import { knowledgeQuery } from "#/types/knowledge.ts";
 import { channelId, postId } from "#/types/model.ts";
+import { conceptKey } from "#/types/ontology.ts";
 
 // Return an evidence-backed neighborhood, never an unfiltered directory of
 // entities. Each result is a post with typed links to its author, channel,

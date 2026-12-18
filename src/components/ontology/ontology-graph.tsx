@@ -75,11 +75,10 @@ export function connectionLabel(edge: Connection) {
 
 function position(index: number, count: number) {
 	if (count === 2) return { x: index ? 76 : 24, y: 50 };
-	if (count === 3)
-		return {
-			x: index === 0 ? 50 : index === 1 ? 22 : 78,
-			y: index === 0 ? 18 : 76,
-		};
+	if (count === 3) {
+		if (index === 0) return { x: 50, y: 18 };
+		return { x: index === 1 ? 22 : 78, y: 76 };
+	}
 	if (index === 0) return { x: 50, y: 50 };
 	const angle = ((index - 1) * 2 * Math.PI) / (count - 1) - Math.PI / 2;
 	return { x: 50 + Math.cos(angle) * 48, y: 50 + Math.sin(angle) * 48 };

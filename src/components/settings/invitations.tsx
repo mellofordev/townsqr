@@ -29,37 +29,38 @@ import { mutationToast } from "#/lib/mutation-toast.ts";
 import type { WorkspaceAccessData as Access } from "#/types/access.ts";
 import type { WorkspaceId } from "#/types/model.ts";
 
+const inviteActions = {
+	enable: {
+		title: "Enable a shared invite link?",
+		description: "Anyone with the new link or code can join as a member.",
+		success: "Shared invite link enabled.",
+		label: "Enable link",
+	},
+	reset: {
+		title: "Reset the shared link?",
+		description:
+			"The old link and code will stop working. Share the new link with anyone who still needs it.",
+		success: "Shared invite link reset.",
+		label: "Reset link",
+	},
+	disable: {
+		title: "Disable the shared link?",
+		description:
+			"The shared link and code will stop working. Individual invitations will still work.",
+		success: "Shared invite link disabled.",
+		label: "Disable link",
+	},
+};
+
 export function SharedInvite({
 	workspace,
 	confirm,
 	code,
 }: AccessActions & { code: string | null }) {
-	function update(action: "reset" | "enable" | "disable") {
-		const reset = action === "reset";
-		const enable = action === "enable";
-		const label = reset
-			? "Reset link"
-			: enable
-				? "Enable link"
-				: "Disable link";
+	function update(action: keyof typeof inviteActions) {
 		confirm({
-			title: enable
-				? "Enable a shared invite link?"
-				: reset
-					? "Reset the shared link?"
-					: "Disable the shared link?",
-			description: enable
-				? "Anyone with the new link or code can join as a member."
-				: reset
-					? "The old link and code will stop working. Share the new link with anyone who still needs it."
-					: "The shared link and code will stop working. Individual invitations will still work.",
-			label,
-			destructive: !enable,
-			success: enable
-				? "Shared invite link enabled."
-				: reset
-					? "Shared invite link reset."
-					: "Shared invite link disabled.",
+			...inviteActions[action],
+			destructive: action !== "enable",
 			run: () =>
 				changeSharedInvite({ data: { organizationId: workspace.id, action } }),
 		});

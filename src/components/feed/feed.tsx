@@ -19,6 +19,14 @@ type FeedProps = WorkspaceView & {
 	onNewPost: () => void;
 };
 
+function emptyFeedHint(workspace: WorkspaceView["workspace"]) {
+	if (workspace.channels.length)
+		return "Be the first to share something with the team.";
+	return workspace.canManageWorkspace
+		? "Use the + beside Channels to create one."
+		: "A workspace admin can create a channel.";
+}
+
 export function Feed({
 	workspace,
 	channel,
@@ -80,11 +88,7 @@ export function Feed({
 								{workspace.channels.length ? "No posts yet" : "No channels yet"}
 							</h2>
 							<p className="text-sm text-muted-foreground">
-								{workspace.channels.length
-									? "Be the first to share something with the team."
-									: workspace.canManageWorkspace
-										? "Use the + beside Channels to create one."
-										: "A workspace admin can create a channel."}
+								{emptyFeedHint(workspace)}
 							</p>
 							{workspace.channels.length > 0 && (
 								<Button onClick={onNewPost} className="mt-3">

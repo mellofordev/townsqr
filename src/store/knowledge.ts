@@ -1,4 +1,5 @@
-import { infiniteQueryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import type { z } from "zod";
 import { searchKnowledge } from "#/functions/knowledge.ts";
 import { workspaceKeys } from "#/store/query-keys.ts";
@@ -26,4 +27,18 @@ export function knowledgeOptions(workspace: Workspace, filters: Filters) {
 		getNextPageParam: (page) => page.before,
 		gcTime: 0,
 	});
+}
+
+// A permissions update can arrive before the query refetch finishes.
+export function useKnowledge(workspace: Workspace, filters: Filters) {
+	const result = useInfiniteQuery(knowledgeOptions(workspace, filters));
+	const sources = useMemo(() => {
+		const visible = new Set(workspace.channels.map((channel) => channel.id));
+		return (
+			result.data?.pages
+				.flatMap((page) => page.sources)
+				.filter((source) => visible.has(source.inChannel.id)) ?? []
+		);
+	}, [workspace.channels, result.data]);
+	return { result, sources };
 }

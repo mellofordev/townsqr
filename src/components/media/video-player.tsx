@@ -12,6 +12,22 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+const playbackIcons = {
+	Replay: ArrowCounterClockwiseIcon,
+	Pause: PauseIcon,
+	Play: PlayIcon,
+};
+
+function playbackLabel(ended: boolean, playing: boolean) {
+	if (ended) return "Replay";
+	return playing ? "Pause" : "Play";
+}
+
+function volumeIcon(volume: number) {
+	if (volume === 0) return SpeakerSlashIcon;
+	return volume < 0.5 ? SpeakerLowIcon : SpeakerHighIcon;
+}
+
 const rates = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
 
@@ -118,7 +134,6 @@ export function VideoPlayer({ src, name, rect, active }: PlayerProps) {
 	const canExpand =
 		document.fullscreenEnabled ||
 		"webkitEnterFullscreen" in HTMLVideoElement.prototype;
-	const replay = ended ? "Replay" : playing ? "Pause" : "Play";
 
 	function show() {
 		window.clearTimeout(hide.current);
@@ -301,17 +316,9 @@ export function VideoPlayer({ src, name, rect, active }: PlayerProps) {
 	const width = Math.min(rect.width, Math.max(300, height * frameRatio));
 	const level = volume === 0 ? "Unmute" : "Mute";
 	const Expand = full ? ArrowsInSimpleIcon : ArrowsOutSimpleIcon;
-	const Sound =
-		volume === 0
-			? SpeakerSlashIcon
-			: volume < 0.5
-				? SpeakerLowIcon
-				: SpeakerHighIcon;
-	const Playback = ended
-		? ArrowCounterClockwiseIcon
-		: playing
-			? PauseIcon
-			: PlayIcon;
+	const Sound = volumeIcon(volume);
+	const replay = playbackLabel(ended, playing);
+	const Playback = playbackIcons[replay];
 	return (
 		<>
 			{active && !ratio && <Loading />}

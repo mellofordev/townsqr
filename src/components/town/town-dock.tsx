@@ -28,6 +28,13 @@ import { type Call, CallContext } from "#/store/call.ts";
 import type { Participant, VideoSource } from "#/types/realtime.ts";
 import type { Workspace } from "#/types/workspace.ts";
 
+function townStatus(call: Call) {
+	if (!call.self) return "Connecting…";
+	if (call.video?.local.screen) return "Sharing screen";
+	if (call.peers.length === 1) return "Waiting for others";
+	return `${call.peers.length} in Town`;
+}
+
 export function TownDock({ workspace }: { workspace: Workspace }) {
 	const call = useContext(CallContext);
 	if (!call?.channel) return null;
@@ -61,13 +68,7 @@ export function TownDock({ workspace }: { workspace: Workspace }) {
 						className="truncate text-xs text-muted-foreground"
 						aria-live="polite"
 					>
-						{!call.self
-							? "Connecting…"
-							: call.video?.local.screen
-								? "Sharing screen"
-								: call.peers.length === 1
-									? "Waiting for others"
-									: `${call.peers.length} in Town`}
+						{townStatus(call)}
 					</p>
 				</div>
 				{call.self ? (
@@ -253,11 +254,9 @@ function Stage({ call, large = false }: { call: Call; large?: boolean }) {
 			)}
 			<div
 				className={cn(
-					!large
-						? "contents"
-						: screens.length
-							? "flex gap-2 overflow-x-auto"
-							: "grid min-h-0 auto-rows-fr gap-2",
+					!large && "contents",
+					large && screens.length > 0 && "flex gap-2 overflow-x-auto",
+					large && !screens.length && "grid min-h-0 auto-rows-fr gap-2",
 					large && !screens.length && call.peers.length > 1 && "sm:grid-cols-2",
 					large &&
 						!screens.length &&
@@ -274,9 +273,10 @@ function Stage({ call, large = false }: { call: Call; large?: boolean }) {
 						className={
 							large && !screens.length
 								? "min-h-0"
-								: video || large
-									? "aspect-video h-[min(20dvh,9rem)] shrink-0"
-									: "shrink-0"
+								: cn(
+										"shrink-0",
+										(video || large) && "aspect-video h-[min(20dvh,9rem)]",
+									)
 						}
 						audioOnly={!large && !video}
 					/>
@@ -301,18 +301,13 @@ function Tile({
 }) {
 	const local = peer.id === call.self;
 	const screen = source === "screen";
-	const track = local
-		? call.video?.local[source]
-		: peer[source]
-			? call.video?.remote.get(peer.id)?.[source]
-			: undefined;
-	const label = screen
-		? local
-			? "Your screen"
-			: `${peer.name}’s screen`
-		: local
-			? "You"
-			: peer.name;
+	const remoteTrack = peer[source]
+		? call.video?.remote.get(peer.id)?.[source]
+		: undefined;
+	const track = local ? call.video?.local[source] : remoteTrack;
+	const name = local ? "You" : peer.name;
+	const screenName = local ? "Your screen" : `${peer.name}’s screen`;
+	const label = screen ? screenName : name;
 	const muted = !screen && (local ? call.muted : peer.muted);
 	return (
 		<div

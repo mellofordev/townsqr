@@ -17,6 +17,26 @@ type TownAction =
 	| { mode: "composer"; town?: LiveTown | null }
 	| { mode: "header" | "message"; town: LiveTown };
 
+const townVariants = {
+	message: "default",
+	header: "outline",
+	composer: "ghost",
+} as const;
+
+function townAction(name: string, here: boolean, full: boolean, live: boolean) {
+	if (here) return { label: "Open Town", hint: "Show your Town" };
+	if (full) return { label: "Town full", hint: "This Town is full." };
+	if (live)
+		return {
+			label: "Join Town",
+			hint: `Join #${name} with your microphone on`,
+		};
+	return {
+		label: "Start Town",
+		hint: `Post a Town invitation to #${name} with your microphone on. Your draft stays here.`,
+	};
+}
+
 export function TownButton({
 	channel,
 	town,
@@ -33,22 +53,11 @@ export function TownButton({
 	const here = call.channel?.id === channel.id;
 	const other = call.channel && !here;
 	const full = !here && town && town.count >= callLimit;
-	const label = here
-		? "Open Town"
-		: full
-			? "Town full"
-			: town
-				? "Join Town"
-				: "Start Town";
+	const action = townAction(channel.name, here, !!full, !!town);
+	const { label } = action;
 	const hint = other
 		? `Leave the Town in #${call.channel?.name} first.`
-		: here
-			? "Show your Town"
-			: full
-				? "This Town is full."
-				: town
-					? `Join #${channel.name} with your microphone on`
-					: `Post a Town invitation to #${channel.name} with your microphone on. Your draft stays here.`;
+		: action.hint;
 	return (
 		<Tooltip>
 			<TooltipTrigger
@@ -56,13 +65,7 @@ export function TownButton({
 					<Button
 						type="button"
 						size="sm"
-						variant={
-							mode === "message"
-								? "default"
-								: mode === "header"
-									? "outline"
-									: "ghost"
-						}
+						variant={townVariants[mode]}
 						className={cn(
 							mode === "composer" && "text-foreground",
 							mode === "header" && "text-emerald-700 dark:text-emerald-400",

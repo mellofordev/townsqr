@@ -29,6 +29,12 @@ import {
 } from "#/types/model.ts";
 import type { Channel } from "#/types/workspace.ts";
 
+const mentionStatus = {
+	pending: "Looking up people…",
+	error: "Couldn’t load people.",
+	success: "No matching people",
+};
+
 type Suggestion = { start: number; end: number; term: string };
 
 export function MessageEditor({
@@ -268,11 +274,7 @@ export function MessageEditor({
 						</div>
 						{!options.length && (
 							<output className="px-2 py-1.5 text-muted-foreground">
-								{people.isPending
-									? "Looking up people…"
-									: people.isError
-										? "Couldn’t load people."
-										: "No matching people"}
+								{mentionStatus[people.status]}
 							</output>
 						)}
 					</PopoverContent>

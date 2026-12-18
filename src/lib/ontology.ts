@@ -1,8 +1,4 @@
-import { type Concept, conceptKind } from "#/types/ontology.ts";
-
-export function conceptKey(value: string) {
-	return value.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
-}
+import { type Concept, conceptKey, conceptKind } from "#/types/ontology.ts";
 
 export function* conceptSpans(body: string) {
 	for (const match of body.matchAll(/\[\[([a-z]+):([^[\]\r\n]{1,80})\]\]/gi)) {

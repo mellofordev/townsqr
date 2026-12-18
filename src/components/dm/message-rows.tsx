@@ -66,7 +66,9 @@ export const MessageRows = memo(function MessageRows({
 						className={cn(
 							"mt-1 block text-[11px] text-muted-foreground",
 							next && "mb-3",
-							right ? "pr-1 text-right" : self ? "pl-1" : "pl-9",
+							right && "pr-1 text-right",
+							self && "pl-1",
+							!right && !self && "pl-9",
 						)}
 					>
 						{date.toLocaleTimeString(undefined, {

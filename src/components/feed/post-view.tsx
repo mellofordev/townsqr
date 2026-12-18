@@ -11,6 +11,12 @@ import type { PostId } from "#/types/model.ts";
 import type { Conversation } from "#/types/posts.ts";
 import type { WorkspaceView } from "#/types/workspace.ts";
 
+const unavailableMessage = {
+	pending: "Loading post…",
+	error: "Could not load this post.",
+	success: "This post is no longer available.",
+};
+
 export function PostView({
 	workspace,
 	channel,
@@ -96,11 +102,7 @@ export function PostView({
 	if (!ready)
 		return (
 			<div className="m-auto grid justify-items-center gap-4 text-sm text-muted-foreground">
-				{result.isPending
-					? "Loading post…"
-					: result.isError
-						? "Could not load this post."
-						: "This post is no longer available."}
+				{unavailableMessage[result.status]}
 				{result.isError && (
 					<Button variant="outline" onClick={() => void result.refetch()}>
 						Try again
