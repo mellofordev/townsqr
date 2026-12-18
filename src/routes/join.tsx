@@ -1,11 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import { authSessionQueryOptions } from "#/lib/auth-session.ts";
-import { acceptOrganizationInvite } from "#/lib/invites.ts";
-import { inviteSearch } from "#/lib/model.ts";
+import { acceptOrganizationInvite } from "#/functions/invites.ts";
+import { authSessionQueryOptions } from "#/store/auth.ts";
+import { inviteSearch, joinWorkspace } from "#/types/access.ts";
 
 export const Route = createFileRoute("/join")({
 	validateSearch: inviteSearch,
@@ -21,8 +22,18 @@ function JoinWorkspace() {
 	const { inviteCode } = Route.useSearch();
 	const join = useMutation({
 		mutationFn: (code: string) =>
-			acceptOrganizationInvite({ data: { inviteCode: code } }),
+			acceptOrganizationInvite({
+				data: joinWorkspace.parse({ inviteCode: code }),
+			}),
 		onSuccess: () => window.location.assign("/"),
+		onError: () => {
+			toast.error(
+				"Check the invite code and sign in with the email address that was invited.",
+				{
+					id: "join-workspace",
+				},
+			);
+		},
 	});
 	return (
 		<main className="grid min-h-svh place-items-center p-5">
@@ -49,13 +60,8 @@ function JoinWorkspace() {
 						autoComplete="off"
 					/>
 				</div>
-				{join.isError && (
-					<p role="alert" className="text-sm text-destructive">
-						Could not join. Check your invite code and try again.
-					</p>
-				)}
-				<Button type="submit" size="lg" disabled={join.isPending}>
-					{join.isPending ? "Joining…" : "Join workspace"}
+				<Button type="submit" size="lg" loading={join.isPending}>
+					Join workspace
 				</Button>
 				<Link
 					to="/"

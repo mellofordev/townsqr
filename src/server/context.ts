@@ -1,15 +1,14 @@
 import { and, eq } from "drizzle-orm";
-
 import { getCoreDb, getWorkspaceDb } from "#/db/index.ts";
 import {
 	activeWorkspace,
 	organization,
 	organizationMember,
 } from "#/db/schema.ts";
-import type { auth } from "#/lib/auth.ts";
-import { type WorkspaceId, workspaceId } from "#/lib/model.ts";
+import type { auth } from "#/server/auth.ts";
 import { type AppEnv, getEnv } from "#/server/env.ts";
 import { appError } from "#/server/errors.ts";
+import { type WorkspaceId, workspaceId } from "#/types/model.ts";
 
 export type AuthSession = Awaited<ReturnType<typeof auth.api.getSession>>;
 export type CoreDatabase = ReturnType<typeof getCoreDb>;
@@ -23,7 +22,7 @@ export interface RequestContext {
 export async function createRequestContext(): Promise<RequestContext> {
 	const [{ getRequest }, { auth }] = await Promise.all([
 		import("@tanstack/react-start/server"),
-		import("#/lib/auth.ts"),
+		import("#/server/auth.ts"),
 	]);
 
 	const request = getRequest();
@@ -71,6 +70,7 @@ export async function getWorkspaceContext(
 			id: organization.id,
 			databaseBinding: organization.databaseBinding,
 			inviteCode: organization.inviteCode,
+			sharedInvitesEnabled: organization.sharedInvitesEnabled,
 			memberId: organizationMember.id,
 			memberRole: organizationMember.role,
 			name: organization.name,

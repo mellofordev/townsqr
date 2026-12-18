@@ -81,6 +81,19 @@ function DropdownMenuCheckboxItem({
 	);
 }
 
+function DropdownMenuRadioItem({
+	className,
+	...props
+}: MenuPrimitive.RadioItem.Props) {
+	return (
+		<MenuPrimitive.RadioItem
+			data-slot="dropdown-menu-radio-item"
+			className={cn(itemStyles, className)}
+			{...props}
+		/>
+	);
+}
+
 export {
 	DropdownMenuSubTrigger,
 	DropdownMenu,
@@ -88,4 +101,21 @@ export {
 	DropdownMenuCheckboxItem,
 	DropdownMenuTrigger,
 	DropdownMenuItem,
+	DropdownMenuRadioItem,
 };
+
+export const DropdownMenuSub = MenuPrimitive.SubmenuRoot;
+export const DropdownMenuRadioGroup = MenuPrimitive.RadioGroup;
+
+export function DropdownMenuSeparator({
+	className,
+	...props
+}: MenuPrimitive.Separator.Props) {
+	return (
+		<MenuPrimitive.Separator
+			data-slot="dropdown-menu-separator"
+			className={cn("-mx-1 my-1 h-px bg-border", className)}
+			{...props}
+		/>
+	);
+}

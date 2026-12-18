@@ -1,10 +1,10 @@
-import { Link } from "@tanstack/react-router";
 import * as React from "react";
+import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { authClient } from "#/lib/auth-client.ts";
-import { useAuthProviders } from "#/lib/auth-session.ts";
+import { useAuthProviders } from "#/store/auth.ts";
 
 function GoogleIcon() {
 	return (
@@ -43,117 +43,109 @@ export function AuthForm({
 }) {
 	const signup = mode === "signup";
 	const { data: providers } = useAuthProviders();
-	const [pending, setPending] = React.useState(false);
-	const [error, setError] = React.useState("");
+	const [pending, setPending] = React.useState<"email" | "google">();
 	const destination = inviteCode
 		? `/join?inviteCode=${encodeURIComponent(inviteCode)}`
 		: "/";
+	function signIn(form?: FormData) {
+		if (!form)
+			return authClient.signIn.social({
+				provider: "google",
+				callbackURL: destination,
+				requestSignUp: signup,
+			});
+		const email = String(form.get("email") ?? "").trim();
+		const password = String(form.get("password") ?? "");
+		if (signup)
+			return authClient.signUp.email({
+				email,
+				password,
+				name: String(form.get("name")).trim(),
+			});
+		return authClient.signIn.email({ email, password });
+	}
+
 	async function authenticate(form?: FormData) {
-		setPending(true);
-		setError("");
+		setPending(form ? "email" : "google");
 		try {
-			const email = String(form?.get("email") ?? "").trim();
-			const password = String(form?.get("password") ?? "");
-			const result = !form
-				? await authClient.signIn.social({
-						provider: "google",
-						callbackURL: destination,
-						requestSignUp: signup,
-					})
-				: signup
-					? await authClient.signUp.email({
-							email,
-							password,
-							name: String(form.get("name")).trim(),
-						})
-					: await authClient.signIn.email({ email, password });
+			const result = await signIn(form);
 			if (result.error)
 				throw new Error(result.error.message || "Please try again.");
 			if (form) window.location.assign(destination);
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : "Could not sign in.");
-			setPending(false);
+			toast.error(
+				cause instanceof Error ? cause.message : "Could not sign in.",
+				{ id: "auth" },
+			);
+			setPending(undefined);
 		}
 	}
 	return (
-		<main className="grid min-h-svh place-items-center px-5 py-10">
-			<section className="w-full max-w-[22rem]">
-				<h1 className="mb-6 text-xl font-semibold tracking-[-0.02em]">
-					{signup ? "Create your account" : "Sign in to TownSqr"}
-				</h1>
-				{providers.google && (
-					<Button
-						className="mb-5 w-full"
-						size="lg"
-						variant="outline"
-						disabled={pending}
-						onClick={() => void authenticate()}
-					>
-						<GoogleIcon />
-						Continue with Google
-					</Button>
-				)}
-				<form
-					className="grid gap-3.5"
-					onSubmit={(event) => {
-						event.preventDefault();
-						void authenticate(new FormData(event.currentTarget));
-					}}
+		<>
+			{providers.google && (
+				<Button
+					className="mb-5 w-full"
+					size="lg"
+					variant="outline"
+					loading={pending === "google"}
+					disabled={!!pending}
+					onClick={() => void authenticate()}
 				>
-					{signup && (
-						<div className="grid gap-2">
-							<Label htmlFor="name">Name</Label>
-							<Input
-								id="name"
-								name="name"
-								autoComplete="name"
-								required
-								maxLength={80}
-								pattern=".*\S.*"
-							/>
-						</div>
-					)}
+					<GoogleIcon />
+					Continue with Google
+				</Button>
+			)}
+			<form
+				className="grid gap-3.5"
+				onSubmit={(event) => {
+					event.preventDefault();
+					void authenticate(new FormData(event.currentTarget));
+				}}
+			>
+				{signup && (
 					<div className="grid gap-2">
-						<Label htmlFor="email">Email</Label>
+						<Label htmlFor="name">Name</Label>
 						<Input
-							id="email"
-							name="email"
-							type="email"
-							autoComplete="email"
+							id="name"
+							name="name"
+							autoComplete="name"
 							required
+							maxLength={80}
+							pattern=".*\S.*"
 						/>
 					</div>
-					<div className="grid gap-2">
-						<Label htmlFor="password">Password</Label>
-						<Input
-							id="password"
-							name="password"
-							type="password"
-							autoComplete={signup ? "new-password" : "current-password"}
-							required
-							minLength={8}
-						/>
-					</div>
-					{error && (
-						<p role="alert" className="text-sm text-destructive">
-							{error}
-						</p>
-					)}
-					<Button type="submit" size="lg" className="mt-1" disabled={pending}>
-						{pending ? "Please wait…" : signup ? "Create account" : "Sign in"}
-					</Button>
-				</form>
-				<p className="mt-6 text-center text-sm text-muted-foreground">
-					{signup ? "Already have an account? " : "New to TownSqr? "}
-					<Link
-						className="font-medium text-foreground hover:underline"
-						to={signup ? "/login" : "/signup"}
-						search={{ inviteCode }}
-					>
-						{signup ? "Sign in" : "Sign up"}
-					</Link>
-				</p>
-			</section>
-		</main>
+				)}
+				<div className="grid gap-2">
+					<Label htmlFor="email">Email</Label>
+					<Input
+						id="email"
+						name="email"
+						type="email"
+						autoComplete="email"
+						required
+					/>
+				</div>
+				<div className="grid gap-2">
+					<Label htmlFor="password">Password</Label>
+					<Input
+						id="password"
+						name="password"
+						type="password"
+						autoComplete={signup ? "new-password" : "current-password"}
+						required
+						minLength={8}
+					/>
+				</div>
+				<Button
+					type="submit"
+					size="lg"
+					className="mt-1"
+					disabled={!!pending}
+					loading={pending === "email"}
+				>
+					{signup ? "Create account" : "Sign in"}
+				</Button>
+			</form>
+		</>
 	);
 }

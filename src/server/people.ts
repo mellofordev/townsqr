@@ -2,14 +2,18 @@ import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
 import { organizationMember, user } from "#/db/schema.ts";
 import { avatarFor } from "#/lib/avatar.ts";
-import { type ChannelId, type Mention, maxMentions } from "#/lib/model.ts";
-import { visibleChannel } from "#/server/authorization/workspace.ts";
+import {
+	assertCanManageWorkspace,
+	visibleChannel,
+} from "#/server/authorization/workspace.ts";
 import type {
 	CoreDatabase,
 	WorkspaceContext,
 	WorkspaceScope,
 } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
+import type { ChannelId } from "#/types/model.ts";
+import { type Mention, maxMentions } from "#/types/posts.ts";
 
 // Only the server uses account IDs. Views receive workspace-scoped member
 // IDs and avatar URLs. Use one SQL parameter even for long conversations.
@@ -129,5 +133,29 @@ export async function workspacePeople(
 	return people.map(({ image, ...person }) => ({
 		...person,
 		...avatarFor(person.memberId, image),
+	}));
+}
+
+// Only the manager-facing settings screens may request members' emails.
+export async function workspaceRoster(
+	core: CoreDatabase,
+	workspace: WorkspaceContext,
+) {
+	assertCanManageWorkspace(workspace.memberRole);
+	const members = await core
+		.select({
+			id: organizationMember.id,
+			name: user.name,
+			email: user.email,
+			image: user.image,
+			role: organizationMember.role,
+		})
+		.from(organizationMember)
+		.innerJoin(user, eq(user.id, organizationMember.userId))
+		.where(eq(organizationMember.organizationId, workspace.id))
+		.orderBy(asc(user.name), asc(user.email));
+	return members.map(({ image, ...member }) => ({
+		...member,
+		...avatarFor(member.id, image),
 	}));
 }

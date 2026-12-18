@@ -8,12 +8,13 @@ import {
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Attachments, PendingFiles } from "#/components/attachments.tsx";
-import { FileGallery } from "#/components/file-gallery.tsx";
-import type { MediaItem } from "#/lib/attachments.ts";
-import { channelId, postId, workspaceId } from "#/lib/model.ts";
+import { Attachments } from "#/components/media/attachments.tsx";
+import { FileGallery } from "#/components/media/file-gallery.tsx";
+import { PendingFiles } from "#/components/media/pending-files.tsx";
+import type { MediaItem } from "#/types/attachments.ts";
+import { channelId, postId, workspaceId } from "#/types/model.ts";
 
-vi.mock("#/components/media-viewer.tsx", () => ({
+vi.mock("#/components/media/media-viewer.tsx", () => ({
 	default: ({
 		items,
 		index,
@@ -168,4 +169,63 @@ test("draft previews share the gallery, exclude documents and release local URLs
 	unmount();
 	expect(revoke).toHaveBeenCalledWith("blob:mountains.png");
 	expect(revoke).toHaveBeenCalledTimes(2);
+});
+
+test("Files drops revoked media from an open viewer when another channel still has files", async () => {
+	vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+	const sources = ["general", "other", "latest"].map((slug, i) => ({
+		id: postId.parse(i + 1),
+		threadId: postId.parse(i + 1),
+		replyTo: null,
+		body: "Photo",
+		href: `/channels/${slug}?post=${i + 1}`,
+		authoredBy: { name: "Jo", memberId: "jo" },
+		createdAt: new Date(),
+		attachments: [
+			{
+				id: `document${i}`,
+				name: `${slug}.png`,
+				preview: "image/png" as const,
+				size: 24,
+			},
+		],
+		inChannel: { id: channelId.parse(slug), slug, name: slug },
+		mentions: [],
+		taggedPeople: [],
+	}));
+	function Gallery() {
+		const [visible, setVisible] = useState(sources.slice(0, 2));
+		return (
+			<>
+				<button type="button" onClick={() => setVisible(sources)}>
+					New upload
+				</button>
+				<button type="button" onClick={() => setVisible(sources.slice(1))}>
+					Refresh permissions
+				</button>
+				<FileGallery
+					workspaceId={workspaceId.parse("team")}
+					sources={visible}
+				/>
+			</>
+		);
+	}
+	const router = createRouter({
+		routeTree: createRootRoute({ component: Gallery }),
+		history: createMemoryHistory({ initialEntries: ["/files"] }),
+	});
+	render(<RouterProvider router={router} />);
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Open general.png" }),
+	);
+	await screen.findByText("Viewing general.png of 2");
+	fireEvent.click(screen.getByText("New upload"));
+	expect(screen.getByTitle("latest.png")).toBeTruthy();
+	expect(screen.getByText("Viewing general.png of 2")).toBeTruthy();
+	fireEvent.click(screen.getByText("Refresh permissions"));
+	expect(screen.queryByTitle("general.png")).toBeNull();
+	expect(screen.getByTitle("other.png")).toBeTruthy();
+	expect(screen.queryByText(/Viewing/)).toBeNull();
+	fireEvent.click(screen.getByText("New upload"));
+	expect(screen.queryByText(/Viewing/)).toBeNull();
 });

@@ -10,30 +10,26 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignupRouteImport } from './routes/signup'
-import { Route as OntologyRouteImport } from './routes/ontology'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as JoinRouteImport } from './routes/join'
-import { Route as FilesRouteImport } from './routes/files'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as SettingsWorkspaceRouteImport } from './routes/settings/workspace'
-import { Route as SettingsAccountRouteImport } from './routes/settings/account'
-import { Route as ChannelsChannelIdRouteImport } from './routes/channels/$channelId'
+import { Route as WorkspaceRouteImport } from './routes/_workspace'
+import { Route as WorkspaceIndexRouteImport } from './routes/_workspace/index'
 import { Route as ApiWorkspaceLogoRouteImport } from './routes/api/workspace-logo'
 import { Route as ApiAvatarRouteImport } from './routes/api/avatar'
 import { Route as ApiAttachmentsRouteImport } from './routes/api/attachments'
-import { Route as ChatDmIndexRouteImport } from './routes/chat/dm/index'
-import { Route as SettingsChannelsChannelIdRouteImport } from './routes/settings/channels/$channelId'
+import { Route as WorkspaceOntologyRouteImport } from './routes/_workspace/ontology'
+import { Route as WorkspaceFilesRouteImport } from './routes/_workspace/files'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as WorkspaceSettingsWorkspaceRouteImport } from './routes/_workspace/settings/workspace'
+import { Route as WorkspaceSettingsAccountRouteImport } from './routes/_workspace/settings/account'
+import { Route as WorkspaceChannelsChannelSlugRouteImport } from './routes/_workspace/channels/$channelSlug'
+import { Route as WorkspaceChatDmIndexRouteImport } from './routes/_workspace/chat/dm/index'
+import { Route as WorkspaceSettingsChannelsChannelIdRouteImport } from './routes/_workspace/settings/channels/$channelId'
 
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OntologyRoute = OntologyRouteImport.update({
-  id: '/ontology',
-  path: '/ontology',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -51,30 +47,14 @@ const JoinRoute = JoinRouteImport.update({
   path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FilesRoute = FilesRouteImport.update({
-  id: '/files',
-  path: '/files',
+const WorkspaceRoute = WorkspaceRouteImport.update({
+  id: '/_workspace',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
+const WorkspaceIndexRoute = WorkspaceIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsWorkspaceRoute = SettingsWorkspaceRouteImport.update({
-  id: '/settings/workspace',
-  path: '/settings/workspace',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsAccountRoute = SettingsAccountRouteImport.update({
-  id: '/settings/account',
-  path: '/settings/account',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ChannelsChannelIdRoute = ChannelsChannelIdRouteImport.update({
-  id: '/channels/$channelId',
-  path: '/channels/$channelId',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => WorkspaceRoute,
 } as any)
 const ApiWorkspaceLogoRoute = ApiWorkspaceLogoRouteImport.update({
   id: '/api/workspace-logo',
@@ -91,92 +71,121 @@ const ApiAttachmentsRoute = ApiAttachmentsRouteImport.update({
   path: '/api/attachments',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ChatDmIndexRoute = ChatDmIndexRouteImport.update({
-  id: '/chat/dm/',
-  path: '/chat/dm/',
-  getParentRoute: () => rootRouteImport,
+const WorkspaceOntologyRoute = WorkspaceOntologyRouteImport.update({
+  id: '/ontology',
+  path: '/ontology',
+  getParentRoute: () => WorkspaceRoute,
 } as any)
-const SettingsChannelsChannelIdRoute =
-  SettingsChannelsChannelIdRouteImport.update({
-    id: '/settings/channels/$channelId',
-    path: '/settings/channels/$channelId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const WorkspaceFilesRoute = WorkspaceFilesRouteImport.update({
+  id: '/files',
+  path: '/files',
+  getParentRoute: () => WorkspaceRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkspaceSettingsWorkspaceRoute =
+  WorkspaceSettingsWorkspaceRouteImport.update({
+    id: '/settings/workspace',
+    path: '/settings/workspace',
+    getParentRoute: () => WorkspaceRoute,
+  } as any)
+const WorkspaceSettingsAccountRoute =
+  WorkspaceSettingsAccountRouteImport.update({
+    id: '/settings/account',
+    path: '/settings/account',
+    getParentRoute: () => WorkspaceRoute,
+  } as any)
+const WorkspaceChannelsChannelSlugRoute =
+  WorkspaceChannelsChannelSlugRouteImport.update({
+    id: '/channels/$channelSlug',
+    path: '/channels/$channelSlug',
+    getParentRoute: () => WorkspaceRoute,
+  } as any)
+const WorkspaceChatDmIndexRoute = WorkspaceChatDmIndexRouteImport.update({
+  id: '/chat/dm/',
+  path: '/chat/dm/',
+  getParentRoute: () => WorkspaceRoute,
+} as any)
+const WorkspaceSettingsChannelsChannelIdRoute =
+  WorkspaceSettingsChannelsChannelIdRouteImport.update({
+    id: '/settings/channels/$channelId',
+    path: '/settings/channels/$channelId',
+    getParentRoute: () => WorkspaceRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/files': typeof FilesRoute
+  '/': typeof WorkspaceIndexRoute
   '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
-  '/ontology': typeof OntologyRoute
   '/signup': typeof SignupRoute
+  '/files': typeof WorkspaceFilesRoute
+  '/ontology': typeof WorkspaceOntologyRoute
   '/api/attachments': typeof ApiAttachmentsRoute
   '/api/avatar': typeof ApiAvatarRoute
   '/api/workspace-logo': typeof ApiWorkspaceLogoRoute
-  '/channels/$channelId': typeof ChannelsChannelIdRoute
-  '/settings/account': typeof SettingsAccountRoute
-  '/settings/workspace': typeof SettingsWorkspaceRoute
+  '/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRoute
+  '/settings/account': typeof WorkspaceSettingsAccountRoute
+  '/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/settings/channels/$channelId': typeof SettingsChannelsChannelIdRoute
-  '/chat/dm/': typeof ChatDmIndexRoute
+  '/settings/channels/$channelId': typeof WorkspaceSettingsChannelsChannelIdRoute
+  '/chat/dm/': typeof WorkspaceChatDmIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/files': typeof FilesRoute
   '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
-  '/ontology': typeof OntologyRoute
   '/signup': typeof SignupRoute
+  '/files': typeof WorkspaceFilesRoute
+  '/ontology': typeof WorkspaceOntologyRoute
   '/api/attachments': typeof ApiAttachmentsRoute
   '/api/avatar': typeof ApiAvatarRoute
   '/api/workspace-logo': typeof ApiWorkspaceLogoRoute
-  '/channels/$channelId': typeof ChannelsChannelIdRoute
-  '/settings/account': typeof SettingsAccountRoute
-  '/settings/workspace': typeof SettingsWorkspaceRoute
+  '/': typeof WorkspaceIndexRoute
+  '/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRoute
+  '/settings/account': typeof WorkspaceSettingsAccountRoute
+  '/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/settings/channels/$channelId': typeof SettingsChannelsChannelIdRoute
-  '/chat/dm': typeof ChatDmIndexRoute
+  '/settings/channels/$channelId': typeof WorkspaceSettingsChannelsChannelIdRoute
+  '/chat/dm': typeof WorkspaceChatDmIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/files': typeof FilesRoute
+  '/_workspace': typeof WorkspaceRouteWithChildren
   '/join': typeof JoinRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
-  '/ontology': typeof OntologyRoute
   '/signup': typeof SignupRoute
+  '/_workspace/files': typeof WorkspaceFilesRoute
+  '/_workspace/ontology': typeof WorkspaceOntologyRoute
   '/api/attachments': typeof ApiAttachmentsRoute
   '/api/avatar': typeof ApiAvatarRoute
   '/api/workspace-logo': typeof ApiWorkspaceLogoRoute
-  '/channels/$channelId': typeof ChannelsChannelIdRoute
-  '/settings/account': typeof SettingsAccountRoute
-  '/settings/workspace': typeof SettingsWorkspaceRoute
+  '/_workspace/': typeof WorkspaceIndexRoute
+  '/_workspace/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRoute
+  '/_workspace/settings/account': typeof WorkspaceSettingsAccountRoute
+  '/_workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/settings/channels/$channelId': typeof SettingsChannelsChannelIdRoute
-  '/chat/dm/': typeof ChatDmIndexRoute
+  '/_workspace/settings/channels/$channelId': typeof WorkspaceSettingsChannelsChannelIdRoute
+  '/_workspace/chat/dm/': typeof WorkspaceChatDmIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/files'
     | '/join'
     | '/login'
     | '/onboarding'
-    | '/ontology'
     | '/signup'
+    | '/files'
+    | '/ontology'
     | '/api/attachments'
     | '/api/avatar'
     | '/api/workspace-logo'
-    | '/channels/$channelId'
+    | '/channels/$channelSlug'
     | '/settings/account'
     | '/settings/workspace'
     | '/api/auth/$'
@@ -184,17 +193,17 @@ export interface FileRouteTypes {
     | '/chat/dm/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
-    | '/files'
     | '/join'
     | '/login'
     | '/onboarding'
-    | '/ontology'
     | '/signup'
+    | '/files'
+    | '/ontology'
     | '/api/attachments'
     | '/api/avatar'
     | '/api/workspace-logo'
-    | '/channels/$channelId'
+    | '/'
+    | '/channels/$channelSlug'
     | '/settings/account'
     | '/settings/workspace'
     | '/api/auth/$'
@@ -202,41 +211,35 @@ export interface FileRouteTypes {
     | '/chat/dm'
   id:
     | '__root__'
-    | '/'
-    | '/files'
+    | '/_workspace'
     | '/join'
     | '/login'
     | '/onboarding'
-    | '/ontology'
     | '/signup'
+    | '/_workspace/files'
+    | '/_workspace/ontology'
     | '/api/attachments'
     | '/api/avatar'
     | '/api/workspace-logo'
-    | '/channels/$channelId'
-    | '/settings/account'
-    | '/settings/workspace'
+    | '/_workspace/'
+    | '/_workspace/channels/$channelSlug'
+    | '/_workspace/settings/account'
+    | '/_workspace/settings/workspace'
     | '/api/auth/$'
-    | '/settings/channels/$channelId'
-    | '/chat/dm/'
+    | '/_workspace/settings/channels/$channelId'
+    | '/_workspace/chat/dm/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  FilesRoute: typeof FilesRoute
+  WorkspaceRoute: typeof WorkspaceRouteWithChildren
   JoinRoute: typeof JoinRoute
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
-  OntologyRoute: typeof OntologyRoute
   SignupRoute: typeof SignupRoute
   ApiAttachmentsRoute: typeof ApiAttachmentsRoute
   ApiAvatarRoute: typeof ApiAvatarRoute
   ApiWorkspaceLogoRoute: typeof ApiWorkspaceLogoRoute
-  ChannelsChannelIdRoute: typeof ChannelsChannelIdRoute
-  SettingsAccountRoute: typeof SettingsAccountRoute
-  SettingsWorkspaceRoute: typeof SettingsWorkspaceRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
-  SettingsChannelsChannelIdRoute: typeof SettingsChannelsChannelIdRoute
-  ChatDmIndexRoute: typeof ChatDmIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -246,13 +249,6 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ontology': {
-      id: '/ontology'
-      path: '/ontology'
-      fullPath: '/ontology'
-      preLoaderRoute: typeof OntologyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -276,40 +272,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/files': {
-      id: '/files'
-      path: '/files'
-      fullPath: '/files'
-      preLoaderRoute: typeof FilesRouteImport
+    '/_workspace': {
+      id: '/_workspace'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof WorkspaceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
+    '/_workspace/': {
+      id: '/_workspace/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/workspace': {
-      id: '/settings/workspace'
-      path: '/settings/workspace'
-      fullPath: '/settings/workspace'
-      preLoaderRoute: typeof SettingsWorkspaceRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/account': {
-      id: '/settings/account'
-      path: '/settings/account'
-      fullPath: '/settings/account'
-      preLoaderRoute: typeof SettingsAccountRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/channels/$channelId': {
-      id: '/channels/$channelId'
-      path: '/channels/$channelId'
-      fullPath: '/channels/$channelId'
-      preLoaderRoute: typeof ChannelsChannelIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof WorkspaceIndexRouteImport
+      parentRoute: typeof WorkspaceRoute
     }
     '/api/workspace-logo': {
       id: '/api/workspace-logo'
@@ -332,19 +307,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAttachmentsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/chat/dm/': {
-      id: '/chat/dm/'
-      path: '/chat/dm'
-      fullPath: '/chat/dm/'
-      preLoaderRoute: typeof ChatDmIndexRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_workspace/ontology': {
+      id: '/_workspace/ontology'
+      path: '/ontology'
+      fullPath: '/ontology'
+      preLoaderRoute: typeof WorkspaceOntologyRouteImport
+      parentRoute: typeof WorkspaceRoute
     }
-    '/settings/channels/$channelId': {
-      id: '/settings/channels/$channelId'
-      path: '/settings/channels/$channelId'
-      fullPath: '/settings/channels/$channelId'
-      preLoaderRoute: typeof SettingsChannelsChannelIdRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_workspace/files': {
+      id: '/_workspace/files'
+      path: '/files'
+      fullPath: '/files'
+      preLoaderRoute: typeof WorkspaceFilesRouteImport
+      parentRoute: typeof WorkspaceRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -353,26 +328,81 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_workspace/settings/workspace': {
+      id: '/_workspace/settings/workspace'
+      path: '/settings/workspace'
+      fullPath: '/settings/workspace'
+      preLoaderRoute: typeof WorkspaceSettingsWorkspaceRouteImport
+      parentRoute: typeof WorkspaceRoute
+    }
+    '/_workspace/settings/account': {
+      id: '/_workspace/settings/account'
+      path: '/settings/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof WorkspaceSettingsAccountRouteImport
+      parentRoute: typeof WorkspaceRoute
+    }
+    '/_workspace/channels/$channelSlug': {
+      id: '/_workspace/channels/$channelSlug'
+      path: '/channels/$channelSlug'
+      fullPath: '/channels/$channelSlug'
+      preLoaderRoute: typeof WorkspaceChannelsChannelSlugRouteImport
+      parentRoute: typeof WorkspaceRoute
+    }
+    '/_workspace/chat/dm/': {
+      id: '/_workspace/chat/dm/'
+      path: '/chat/dm'
+      fullPath: '/chat/dm/'
+      preLoaderRoute: typeof WorkspaceChatDmIndexRouteImport
+      parentRoute: typeof WorkspaceRoute
+    }
+    '/_workspace/settings/channels/$channelId': {
+      id: '/_workspace/settings/channels/$channelId'
+      path: '/settings/channels/$channelId'
+      fullPath: '/settings/channels/$channelId'
+      preLoaderRoute: typeof WorkspaceSettingsChannelsChannelIdRouteImport
+      parentRoute: typeof WorkspaceRoute
+    }
   }
 }
 
+interface WorkspaceRouteChildren {
+  WorkspaceFilesRoute: typeof WorkspaceFilesRoute
+  WorkspaceOntologyRoute: typeof WorkspaceOntologyRoute
+  WorkspaceIndexRoute: typeof WorkspaceIndexRoute
+  WorkspaceChannelsChannelSlugRoute: typeof WorkspaceChannelsChannelSlugRoute
+  WorkspaceSettingsAccountRoute: typeof WorkspaceSettingsAccountRoute
+  WorkspaceSettingsWorkspaceRoute: typeof WorkspaceSettingsWorkspaceRoute
+  WorkspaceSettingsChannelsChannelIdRoute: typeof WorkspaceSettingsChannelsChannelIdRoute
+  WorkspaceChatDmIndexRoute: typeof WorkspaceChatDmIndexRoute
+}
+
+const WorkspaceRouteChildren: WorkspaceRouteChildren = {
+  WorkspaceFilesRoute: WorkspaceFilesRoute,
+  WorkspaceOntologyRoute: WorkspaceOntologyRoute,
+  WorkspaceIndexRoute: WorkspaceIndexRoute,
+  WorkspaceChannelsChannelSlugRoute: WorkspaceChannelsChannelSlugRoute,
+  WorkspaceSettingsAccountRoute: WorkspaceSettingsAccountRoute,
+  WorkspaceSettingsWorkspaceRoute: WorkspaceSettingsWorkspaceRoute,
+  WorkspaceSettingsChannelsChannelIdRoute:
+    WorkspaceSettingsChannelsChannelIdRoute,
+  WorkspaceChatDmIndexRoute: WorkspaceChatDmIndexRoute,
+}
+
+const WorkspaceRouteWithChildren = WorkspaceRoute._addFileChildren(
+  WorkspaceRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  FilesRoute: FilesRoute,
+  WorkspaceRoute: WorkspaceRouteWithChildren,
   JoinRoute: JoinRoute,
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
-  OntologyRoute: OntologyRoute,
   SignupRoute: SignupRoute,
   ApiAttachmentsRoute: ApiAttachmentsRoute,
   ApiAvatarRoute: ApiAvatarRoute,
   ApiWorkspaceLogoRoute: ApiWorkspaceLogoRoute,
-  ChannelsChannelIdRoute: ChannelsChannelIdRoute,
-  SettingsAccountRoute: SettingsAccountRoute,
-  SettingsWorkspaceRoute: SettingsWorkspaceRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
-  SettingsChannelsChannelIdRoute: SettingsChannelsChannelIdRoute,
-  ChatDmIndexRoute: ChatDmIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

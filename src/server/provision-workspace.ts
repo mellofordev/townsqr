@@ -6,13 +6,13 @@ import {
 	workspaceIdentity,
 } from "#/db/schema/workspace.ts";
 import { organization, organizationMember } from "#/db/schema.ts";
-import type { newWorkspace } from "#/lib/model.ts";
 import {
 	type RequestContext,
 	requireSession,
 	selectWorkspace,
 } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
+import type { newWorkspace } from "#/types/workspace.ts";
 
 type WorkspaceSetup = z.infer<typeof newWorkspace>;
 

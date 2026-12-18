@@ -6,17 +6,17 @@ import {
 	Outlet,
 	Scripts,
 } from "@tanstack/react-router";
-import { Toaster } from "#/components/ui/toast.tsx";
+import { Toaster } from "#/components/ui/sonner.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
-import { CallContext, useCall } from "#/hooks/use-call.ts";
 import { useKeyboardInput } from "#/hooks/use-keyboard-input.ts";
+import { themeScript, UiProvider, useDarkMode } from "#/store/ui.tsx";
 import appCss from "../styles.css?url";
 
-interface MyRouterContext {
+interface RouterContext {
 	queryClient: QueryClient;
 }
 
-export const Route = createRootRouteWithContext<MyRouterContext>()({
+export const Route = createRootRouteWithContext<RouterContext>()({
 	head: () => ({
 		meta: [
 			{
@@ -45,16 +45,28 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 
 function RootLayout() {
 	useKeyboardInput();
-	const call = useCall();
 	return (
 		<IconContext value={{ "aria-hidden": true, size: "1em" }}>
 			<TooltipProvider>
-				<CallContext value={call}>
+				<UiProvider>
 					<Outlet />
-				</CallContext>
-				<Toaster />
+					<AppToaster />
+				</UiProvider>
 			</TooltipProvider>
 		</IconContext>
+	);
+}
+
+function AppToaster() {
+	const { dark } = useDarkMode();
+	return (
+		<Toaster
+			theme={dark ? "dark" : "light"}
+			position="bottom-center"
+			closeButton
+			duration={3500}
+			mobileOffset={{ bottom: "max(16px, env(safe-area-inset-bottom))" }}
+		/>
 	);
 }
 
@@ -62,7 +74,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 	return (
 		<html lang="en" suppressHydrationWarning>
 			<head>
-				<script>{`try { if (localStorage.getItem("townsqr-theme") === "dark") document.documentElement.classList.add("dark") } catch {}`}</script>
+				<script>{themeScript}</script>
 				<HeadContent />
 			</head>
 			<body>

@@ -15,16 +15,14 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import { deletePost } from "#/lib/feed.ts";
-import type { Post } from "#/lib/posts.ts";
-import { invalidatePosts } from "#/lib/query-keys.ts";
+import { deleteChannel } from "#/functions/channels.ts";
+import { deletePost } from "#/functions/feed.ts";
+import { mutationToast } from "#/lib/mutation-toast.ts";
 import { cn } from "#/lib/utils.ts";
-import {
-	type Channel,
-	deleteChannel,
-	type Workspace,
-	workspaceOptions,
-} from "#/lib/workspace.ts";
+import { invalidatePosts } from "#/store/query-keys.ts";
+import { invalidateWorkspace } from "#/store/workspace.ts";
+import type { Post } from "#/types/posts.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
 type Target =
 	| { kind: "channel"; channel: Channel }
@@ -41,6 +39,15 @@ export function DeleteAction({
 	const trigger = useRef<HTMLButtonElement>(null);
 	const client = useQueryClient();
 	const remove = useMutation({
+		...mutationToast<void>({
+			loading: `Deleting ${target.kind}…`,
+			success: {
+				channel: "Channel deleted.",
+				post: "Post deleted.",
+				comment: "Comment deleted.",
+			}[target.kind],
+			error: `Could not delete this ${target.kind}. Refresh and try again.`,
+		}),
 		mutationFn: async () => {
 			const organizationId = workspace.id;
 			if (target.kind === "channel") {
@@ -55,10 +62,7 @@ export function DeleteAction({
 			setConfirming(false);
 			await Promise.all([
 				invalidatePosts(client, workspace.user.id, workspace.id),
-				target.kind === "channel" &&
-					client.invalidateQueries({
-						queryKey: workspaceOptions(workspace.user.id).queryKey,
-					}),
+				target.kind === "channel" && invalidateWorkspace(client, workspace),
 			]);
 		},
 	});
@@ -131,11 +135,6 @@ export function DeleteAction({
 							{target.post.body}
 						</p>
 					)}
-					{remove.isError && (
-						<p role="alert" className="text-sm text-destructive">
-							Could not delete this {target.kind}. Refresh and try again.
-						</p>
-					)}
 					<div className="flex justify-end gap-2">
 						<Button
 							variant="outline"
@@ -146,10 +145,10 @@ export function DeleteAction({
 						</Button>
 						<Button
 							variant="destructive"
-							disabled={remove.isPending}
+							loading={remove.isPending}
 							onClick={() => remove.mutate()}
 						>
-							{remove.isPending ? "Deleting…" : `Delete ${target.kind}`}
+							Delete {target.kind}
 						</Button>
 					</div>
 				</DialogContent>

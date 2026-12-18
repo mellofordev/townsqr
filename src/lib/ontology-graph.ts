@@ -1,17 +1,6 @@
-import { z } from "zod";
-import type { KnowledgeSource } from "#/lib/knowledge.ts";
-import { channelId, type PostId } from "#/lib/model.ts";
-import { conceptKey, conceptKind } from "#/lib/ontology.ts";
-
-export const entityRef = z.union([
-	z.object({
-		kind: conceptKind,
-		key: z.string().transform(conceptKey).pipe(z.string().min(1).max(120)),
-	}),
-	z.object({ kind: z.literal("channel"), key: channelId }),
-	z.object({ kind: z.literal("person"), key: z.string().min(1).max(128) }),
-]);
-export type EntityRef = z.infer<typeof entityRef>;
+import type { KnowledgeSource } from "#/types/knowledge.ts";
+import type { PostId } from "#/types/model.ts";
+import type { EntityRef } from "#/types/ontology.ts";
 
 export function entityFilter(ref?: EntityRef) {
 	if (!ref) return {};
@@ -110,4 +99,31 @@ export function connectionsFor(nodes: Entity[]) {
 		}
 	}
 	return edges;
+}
+
+export function graphLimit(space: number) {
+	if (space < 355) return 5;
+	return space < 410 ? 7 : 9;
+}
+
+export function projectGraph(
+	sources: KnowledgeSource[],
+	focus: EntityRef | undefined,
+	limit: number,
+) {
+	const entities = entitiesFor(sources);
+	const center = focus && entities.find((node) => node.id === entityId(focus));
+	// Keep the overview readable even for heavily tagged posts. The full
+	// index remains navigable and each selection runs a fresh scoped query.
+	const anchor =
+		center ??
+		entities.find((node) => node.ref.kind === "project") ??
+		entities[0];
+	const nodes = anchor
+		? [
+				anchor,
+				...entities.filter((node) => node !== anchor).slice(0, limit - 1),
+			]
+		: [];
+	return { entities, center, nodes, edges: connectionsFor(nodes) };
 }

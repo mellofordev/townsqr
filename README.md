@@ -63,7 +63,7 @@ Visit [localhost:3000](http://localhost:3000). Use email and password locally. S
 - `bun run db:migrate` applies pending migrations to every configured **local** D1 binding.
 - `bun run db:capacity` lists free local workspace bindings.
 - `bun run check` checks formatting, imports and lint rules in application code, scripts, tests and TypeScript configuration files. Use `bun run check --write` to apply safe fixes.
-- `bun run test` checks workspace isolation, nested replies, reactions, pagination, tooltip timing and capacity management with disposable databases.
+- `bun run test` runs both Vitest projects. Use `bun run test --project app` for the UI, router and unit tests or `bun run test --project d1` for the Worker integrations with disposable databases.
 - `bun run typecheck` and `bun run build` check TypeScript and build the Worker.
 - `bun run verify` runs the Biome checks, TypeScript, the full test suite and the production build in order.
 
@@ -71,14 +71,18 @@ To add local capacity, copy a workspace entry in [wrangler.jsonc](wrangler.jsonc
 
 ## Where shared code lives
 
+Read the [structure guide](docs/structure.md) for the route, state, validation and UI conventions.
+
 | When changing | Start here |
 | --- | --- |
-| IDs, message drafts and targets | [Model schemas](src/lib/model.ts) validate input and provide branded TypeScript IDs. Derive types from these schemas with `z.infer`. |
-| Workspace pages | [Route guards](src/lib/route-guards.ts) return `{ workspace }`. Loaders can add page data alongside it. [Workspace](src/lib/workspace.ts) derives the view types from the server response. |
+| IDs and validation | [Shared schemas](src/types) define the [IDs](src/types/model.ts), [post drafts](src/types/posts.ts) and [invite and permission inputs](src/types/access.ts). |
+| Workspace pages | The [workspace layout](src/routes/_workspace.tsx) checks the session, subscribes to the workspace and owns its connections. Write each page in [its route](src/routes/_workspace). |
+| Data access | [Server functions](src/functions) validate input before calling the server. [Workspace types](src/types/workspace.ts) follow the return type of the workspace summary. |
+| UI and preferences | [shadcn primitives](src/components/ui) provide controls. The [UI store](src/store/ui.tsx) owns theme and sidebar state. |
 | Posts and replies | [Post models](src/lib/posts.ts) group reactions and build threads. [Post writes](src/server/post-write.ts) check the destination during the insert for messages, replies and Town invitations. |
 | Profile data | [People](src/server/people.ts) resolves workspace memberships for feed and search results. Account IDs stay on the server. |
-| Cached reads | [Query keys](src/lib/query-keys.ts) scope results by account and workspace. Use `invalidatePosts` after post changes so the feed, Ontology and Files stay in sync. |
-| Town and live updates | [Realtime schemas](src/lib/realtime.ts) define browser commands and events. [Room socket](src/lib/room-socket.ts) handles heartbeat and cleanup. [Room protocol](src/server/room-protocol.ts) validates private Worker requests and stored socket state. |
+| Cached reads | [Query keys](src/store/query-keys.ts) scope results by account and workspace. Use `invalidatePosts` after post changes so the feed, Ontology and Files stay in sync. |
+| Town and live updates | [Realtime schemas](src/types/realtime.ts) define browser commands and events. [Room socket](src/lib/room-socket.ts) handles heartbeat and cleanup. [Room protocol](src/server/room-protocol.ts) validates private Worker requests and stored socket state. |
 
 ## Google sign-in
 

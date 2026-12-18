@@ -45,9 +45,10 @@ function Button({
 	disabled,
 	children,
 	...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & {
-	loading?: boolean;
-}) {
+}: ButtonPrimitive.Props &
+	VariantProps<typeof buttonVariants> & {
+		loading?: boolean;
+	}) {
 	return (
 		<ButtonPrimitive
 			data-slot="button"

@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
-import { authSessionQueryOptions } from "#/lib/auth-session.ts";
-import { workspaceOptions } from "#/lib/workspace.ts";
+import { authSessionQueryOptions } from "#/store/auth.ts";
+import { workspaceOptions } from "#/store/workspace.ts";
 
 type RouteRequest = { context: { queryClient: QueryClient } };
 

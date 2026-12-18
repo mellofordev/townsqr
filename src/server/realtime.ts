@@ -1,11 +1,11 @@
 import { getCoreDb } from "#/db/index.ts";
 import { avatarFor } from "#/lib/avatar.ts";
-import { channelId, type WorkspaceId, workspaceId } from "#/lib/model.ts";
-import { townSnapshot } from "#/lib/realtime.ts";
 import { canManageWorkspace } from "#/server/authorization/workspace.ts";
 import type { WorkspaceContext } from "#/server/context.ts";
 import { type AppEnv, getEnv } from "#/server/env.ts";
 import type { Change, Viewer } from "#/server/room-protocol.ts";
+import { channelId, type WorkspaceId, workspaceId } from "#/types/model.ts";
+import { townSnapshot } from "#/types/realtime.ts";
 
 type Placement = Pick<WorkspaceContext, "id" | "databaseBinding">;
 
@@ -64,7 +64,7 @@ export async function upgrade(request: Request, env: AppEnv) {
 	if (!env.WORKSPACE_ROOMS) return new Response(null, { status: 503 });
 
 	const [{ auth }, { getWorkspaceContext }] = await Promise.all([
-		import("#/lib/auth.ts"),
+		import("#/server/auth.ts"),
 		import("#/server/context.ts"),
 	]);
 	const login = await auth.api.getSession({ headers: request.headers });

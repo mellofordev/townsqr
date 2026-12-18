@@ -4,16 +4,16 @@ A workspace is the company boundary. Each workspace has one D1 database for dura
 
 ## Follow a post through the system
 
-1. The existing composer calls the authenticated [feed handler](../src/lib/feed.ts). The server derives the user and D1 binding from the session and membership. An insert selects its destination only if the channel is visible. A reply inherits its parent’s channel and thread.
+1. The existing composer calls the authenticated [feed handler](../src/functions/feed.ts). The server derives the user and D1 binding from the session and membership. An insert selects its destination only if the channel is visible. A reply inherits its parent’s channel and thread.
 2. A tagged post and all its concept references commit together in a [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch). The second statement captures the inserted ID once and skips an unauthorized insert. An untagged post needs just one write.
 3. Only after commit does the Worker notify [WorkspaceRoom](../src/server/workspace-room.ts). The room checks the channel audience and sends a content-free `feed.changed` to eligible feed and channel sockets. Replies, deletions and reactions follow the same path. A failed notification leaves the write successful.
-4. [useRoom](../src/hooks/use-room.ts) coalesces bursts and invalidates the signed-in user’s workspace queries. D1 reads apply current permissions and return viewer-specific reaction state. Reconnection forces a fresh read. Visible tabs reconcile about every two minutes, or every ten seconds while disconnected. These notifications are disposable and have no replay guarantee.
+4. [useRoom](../src/store/room.ts) coalesces bursts and invalidates the signed-in user’s workspace queries. D1 reads apply current permissions and return viewer-specific reaction state. Reconnection forces a fresh read. Visible tabs reconcile about every two minutes, or every ten seconds while disconnected. These notifications are disposable and have no replay guarantee.
 
 The Worker accepts same-origin WebSocket upgrades at `/api/realtime?workspace=<id>&channel=<id>`. Omitting the channel subscribes to the workspace feed. The Worker verifies the session and membership and creates a fresh internal request. Only the Worker binding can reach the room’s change endpoint. Channel access changes and deletion cause the room to disconnect affected viewers and refresh the workspace.
 
 ## Direct messages
 
-The [DM handlers](../src/lib/direct-messages.ts) derive one participant from the session and verify the other against current workspace membership. The ordered pair of membership IDs identifies the private conversation in the workspace’s `direct_message` table. **Yourself** uses the same membership twice. A replacement membership cannot inherit earlier conversations. A client-generated ID makes retries safe if the response gets lost.
+The [DM handlers](../src/functions/direct-messages.ts) derive one participant from the session and verify the other against current workspace membership. The ordered pair of membership IDs identifies the private conversation in the workspace’s `direct_message` table. **Yourself** uses the same membership twice. A replacement membership cannot inherit earlier conversations. A client-generated ID makes retries safe if the response gets lost.
 
 After commit, the room sends a content-free `dm.changed` event only to the participants’ workspace sockets. Each inbox reads the latest preview for each current contact. The open conversation reads messages in pages of 50. Reconnecting refreshes the inbox and conversation. Channel search, the feed and Ontology only read posts.
 
@@ -23,7 +23,7 @@ A Town is a channel conversation for up to six people with audio, optional camer
 
 ## What the ontology represents
 
-The [Ontology page](../src/routes/ontology.tsx) builds a [graph](../src/lib/ontology-graph.ts) from the posts and replies the viewer can read. The graph connects entities that appear in the same source. It distinguishes authors from tagged people and uses the indexed `post_concept` table for projects, teams, decisions and topics. Select a line to see the posts behind it. Selecting a node runs a fresh search for that entity across accessible channels.
+The [Ontology page](../src/routes/_workspace/ontology.tsx) builds a [graph](../src/lib/ontology-graph.ts) from the posts and replies the viewer can read. The graph connects entities that appear in the same source. It distinguishes authors from tagged people and uses the indexed `post_concept` table for projects, teams, decisions and topics. Select a line to see the posts behind it. Selecting a node runs a fresh search for that entity across accessible channels.
 
 | Source | Relationship | Target |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ For example, publish `[[team:Design]] chose [[decision:Use navy]] for [[project:
 
 [Reference parsing](../src/lib/ontology.ts) normalizes Unicode, whitespace and case. Identity is scoped by workspace, kind and normalized key. Each source retains its own label. Unknown kinds remain plain text. Existing untagged messages are searchable by text. The migration creates no inferred links or historical backfill.
 
-[searchKnowledge](../src/lib/knowledge.ts) accepts a workspace plus optional term, concept, tag type, channel, member, thread and pagination cursor. The server selects visible, nondeleted posts before assembling author and concept links. Each page has up to 20 sources with timestamp, original body, thread, parent and a URL including a comment anchor when applicable. Post IDs are workspace-local. Use the workspace and post ID as the durable citation key because channel slugs can change.
+[searchKnowledge](../src/functions/knowledge.ts) accepts a workspace plus optional term, concept, tag type, channel, member, thread and pagination cursor. The server selects visible, nondeleted posts before assembling author and concept links. Each page has up to 20 sources with timestamp, original body, thread, parent and a URL including a comment anchor when applicable. Post IDs are workspace-local. Use the workspace and post ID as the durable citation key because channel slugs can change.
 
 Channel grants apply at read time. Soft deletion removes references in the same batch while preserving surviving replies. Hard deletion cascades. Text matching currently scans visible messages using SQLite substring matching. For larger datasets, add a text or vector index as a source of candidate IDs, recheck access in D1, then hydrate only the permitted sources. When adding explicit ownership or supersession, require the source ID, responsible actor, validity dates and a review state. Keep conflicting claims distinguishable.
 

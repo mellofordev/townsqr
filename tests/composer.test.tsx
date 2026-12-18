@@ -8,13 +8,15 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { CommentComposer, NewPostDialog } from "#/components/composer.tsx";
-import { findPeople, publish, publishWithFiles } from "#/lib/feed.ts";
-import { channelId, postId, workspaceId } from "#/lib/model.ts";
-import type { Post } from "#/lib/posts.ts";
-import type { Channel, Workspace } from "#/lib/workspace.ts";
+import { CommentComposer } from "#/components/composer/comment-composer.tsx";
+import { NewPostDialog } from "#/components/composer/new-post-dialog.tsx";
+import { Toaster } from "#/components/ui/sonner.tsx";
+import { findPeople, publish, publishWithFiles } from "#/functions/feed.ts";
+import { channelId, postId, workspaceId } from "#/types/model.ts";
+import type { Post } from "#/types/posts.ts";
+import type { Channel, Workspace } from "#/types/workspace.ts";
 
-vi.mock("#/lib/feed.ts", () => ({
+vi.mock("#/functions/feed.ts", () => ({
 	publish: vi.fn(),
 	findPeople: vi.fn(),
 	publishWithFiles: vi.fn(),
@@ -59,6 +61,7 @@ function compose(channel: Channel | null) {
 				onOpenChange={vi.fn()}
 				onPosted={onPosted}
 			/>
+			<Toaster theme="light" />
 		</QueryClientProvider>,
 	);
 	return onPosted;
@@ -117,7 +120,9 @@ test("channel posts stay in that channel and keep their draft if posting fails",
 	expect(screen.queryByLabelText("Post to channel")).toBeNull();
 	fireEvent.change(field, { target: { value: "Draft" } });
 	fireEvent.keyDown(field, { key: "Enter", metaKey: true });
-	expect(await screen.findByRole("alert")).toBeTruthy();
+	expect(
+		(await screen.findByText(/Could not send/)).closest('[data-type="error"]'),
+	).toBeTruthy();
 	expect(field).toHaveProperty("value", "Draft");
 	expect(onPosted).not.toHaveBeenCalled();
 	expect(publish).toHaveBeenCalledWith({
@@ -153,6 +158,7 @@ function comment() {
 				cancel={vi.fn()}
 				onSent={onSent}
 			/>
+			<Toaster theme="light" />
 		</QueryClientProvider>,
 	);
 	return {
@@ -175,7 +181,9 @@ test("a file-only comment can be retried without losing pasted files", async () 
 	});
 	fireEvent.click(screen.getByLabelText("Remove notes.md"));
 	fireEvent.click(send);
-	expect(await screen.findByRole("alert")).toBeTruthy();
+	expect(
+		(await screen.findByText(/Could not send/)).closest('[data-type="error"]'),
+	).toBeTruthy();
 	expect(screen.getByLabelText("Remove photo.png")).toBeTruthy();
 	fireEvent.click(send);
 	await waitFor(() => expect(onSent).toHaveBeenCalledWith(2));
@@ -214,19 +222,23 @@ test("long comments support mentions without an expand button", async () => {
 	});
 });
 
-test("rejects excess attachments and oversized pastes without changing the draft", () => {
+test("rejects excess attachments and oversized pastes without changing the draft", async () => {
 	const { field } = comment();
 	fireEvent.change(field, { target: { value: "Keep this text" } });
 	fireEvent.paste(field, {
 		clipboardData: { files: [], getData: () => "a".repeat(20_000) },
 	});
-	expect(screen.getByRole("alert").textContent).toContain("20,000");
+	expect(
+		(await screen.findByText(/20,000/)).closest('[data-type="error"]'),
+	).toBeTruthy();
 	const file = new File(["bytes"], "keep.txt");
 	fireEvent.change(screen.getByLabelText("Choose files"), {
 		target: { files: [file] },
 	});
 	fireEvent.drop(field, { dataTransfer: { files: Array(5).fill(file) } });
-	expect(screen.getByRole("alert").textContent).toContain("5 files");
+	expect(
+		(await screen.findByText(/5 files/)).closest('[data-type="error"]'),
+	).toBeTruthy();
 	expect(field).toHaveProperty("value", "Keep this text");
 	expect(screen.getAllByLabelText("Remove keep.txt")).toHaveLength(1);
 	expect(publishWithFiles).not.toHaveBeenCalled();

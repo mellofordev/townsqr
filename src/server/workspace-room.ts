@@ -9,17 +9,8 @@ import type {
 import { eq } from "drizzle-orm";
 import { getWorkspaceDb } from "#/db/index.ts";
 import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
-import { type ChannelId, postId as postIdSchema } from "#/lib/model.ts";
-import {
-	type Command,
-	callLimit,
-	command,
-	decodeFrame,
-	type RoomEvent,
-	signalLimit,
-	type TownSnapshot,
-} from "#/lib/realtime.ts";
 import { townAccess } from "#/server/authorization/call.ts";
+import { canManageWorkspace } from "#/server/authorization/workspace.ts";
 import type { AppEnv } from "#/server/env.ts";
 import { insertPost } from "#/server/post-write.ts";
 import {
@@ -30,8 +21,17 @@ import {
 	type Viewer,
 	viewer as viewerSchema,
 } from "#/server/room-protocol.ts";
-
 import { townIceServers } from "#/server/turn.ts";
+import { type ChannelId, postId as postIdSchema } from "#/types/model.ts";
+import {
+	type Command,
+	callLimit,
+	command,
+	decodeFrame,
+	type RoomEvent,
+	signalLimit,
+	type TownSnapshot,
+} from "#/types/realtime.ts";
 
 declare const WebSocketPair: typeof Pair;
 declare const WebSocketRequestResponsePair: typeof AutoResponse;
@@ -160,6 +160,31 @@ export class WorkspaceRoom {
 			const revoked =
 				deleted ||
 				(allowed && !viewer.manager && !allowed.has(viewer.memberId));
+			if (
+				change.type === "workspace.changed" &&
+				viewer.memberId === change.removedMember
+			) {
+				send(ws, { type: "workspace.removed" });
+				this.disconnect(ws, 4003);
+				continue;
+			}
+			if (
+				change.type === "workspace.changed" &&
+				viewer.memberId === change.roleChanged
+			) {
+				// Keep a call open if this member can still use its channel.
+				// Workspace-only observers reconnect to refresh their manager flag.
+				const access = viewer.channelId && (await townAccess(this.env, viewer));
+				if (ws.readyState !== 1) continue;
+				send(ws, { type: "workspace.changed" });
+				if (access)
+					save(ws, {
+						...read(ws),
+						manager: canManageWorkspace(access.membership.memberRole),
+					});
+				else this.disconnect(ws, 4003);
+				continue;
+			}
 			if (
 				viewer.expiresAt <= Date.now() ||
 				(revoked && viewer.channelId === id)

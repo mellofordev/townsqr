@@ -1,21 +1,11 @@
-import { z } from "zod";
-import { attachment } from "#/lib/attachments.ts";
+import type { PostId } from "#/types/model.ts";
 import {
-	channelId,
-	type Emoji,
-	emoji,
-	mention,
-	type PostId,
-	postId,
-} from "#/lib/model.ts";
-import { liveTown, type TownSnapshot } from "#/lib/realtime.ts";
-
-const townStatus = z.discriminatedUnion("status", [
-	z.object({ status: z.literal("unavailable") }),
-	z.object({ status: z.literal("ended") }),
-	z.object({ status: z.literal("live"), count: liveTown.shape.count }),
-]);
-export type TownStatus = z.infer<typeof townStatus>;
+	type Conversation,
+	type Post,
+	postRow,
+	type TownStatus,
+} from "#/types/posts.ts";
+import type { TownSnapshot } from "#/types/realtime.ts";
 
 export function townStatusFor(
 	counts: TownSnapshot | null,
@@ -25,33 +15,6 @@ export function townStatusFor(
 	const count = counts[id];
 	return count ? { status: "live", count } : { status: "ended" };
 }
-
-const row = z.object({
-	id: postId,
-	channelId,
-	parentId: postId.nullable(),
-	body: z.string().nullable(),
-	town: townStatus.optional(),
-	attachments: attachment.array(),
-	mentions: mention.array(),
-	canDelete: z.boolean(),
-	authorName: z.string(),
-	authorImage: z.string().optional(),
-	createdAt: z.date(),
-	emoji: emoji.nullable(),
-	count: z.int().nonnegative(),
-	mine: z.boolean(),
-});
-
-type Row = z.infer<typeof row>;
-export type Post = Omit<Row, "emoji" | "mine" | "count"> & {
-	reactions: (Pick<Row, "count" | "mine"> & { emoji: Emoji })[];
-};
-
-export type Conversation = Post & {
-	replies: Conversation[];
-	commentCount: number;
-};
 
 // The database assigns increasing IDs, so a parent always precedes its children.
 export function conversations(posts: Post[]) {
@@ -74,7 +37,7 @@ export function conversations(posts: Post[]) {
 }
 
 export function collectPosts(messages: unknown) {
-	const rows = row.array().parse(messages);
+	const rows = postRow.array().parse(messages);
 	const posts = new Map<PostId, Post>();
 	for (const { emoji, mine, count, ...message } of rows) {
 		let entry = posts.get(message.id);

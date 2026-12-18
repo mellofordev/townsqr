@@ -1,7 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { organization } from "#/db/schema.ts";
-import { workspaceId } from "#/lib/model.ts";
 import { assertCanManageWorkspace } from "#/server/authorization/workspace.ts";
 import {
 	createRequestContext,
@@ -10,6 +9,7 @@ import {
 } from "#/server/context.ts";
 import { notify } from "#/server/realtime.ts";
 import { readThumbnail, replaceThumbnail } from "#/server/thumbnail.ts";
+import { workspaceId } from "#/types/model.ts";
 
 async function readLogo(file: FormDataEntryValue | null) {
 	if (

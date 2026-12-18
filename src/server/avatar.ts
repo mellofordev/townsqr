@@ -8,7 +8,6 @@ import {
 	requireSession,
 } from "#/server/context.ts";
 import { notify } from "#/server/realtime.ts";
-
 import { readThumbnail, replaceThumbnail } from "#/server/thumbnail.ts";
 
 export async function saveAvatar(data: FormData) {
