@@ -1,3 +1,4 @@
+import { IconContext } from "@phosphor-icons/react";
 import type { QueryClient } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,
@@ -43,9 +44,11 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 function RootLayout() {
 	useKeyboardInput();
 	return (
-		<TooltipProvider>
-			<Outlet />
-		</TooltipProvider>
+		<IconContext value={{ "aria-hidden": true, size: "1em" }}>
+			<TooltipProvider>
+				<Outlet />
+			</TooltipProvider>
+		</IconContext>
 	);
 }
 

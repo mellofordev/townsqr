@@ -15,8 +15,10 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as FilesRouteImport } from './routes/files'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SettingsAccountRouteImport } from './routes/settings/account'
 import { Route as ChannelsChannelIdRouteImport } from './routes/channels/$channelId'
 import { Route as ChatDmIndexRouteImport } from './routes/chat/dm/index'
+import { Route as SettingsChannelsChannelIdRouteImport } from './routes/settings/channels/$channelId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const SignupRoute = SignupRouteImport.update({
@@ -49,6 +51,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAccountRoute = SettingsAccountRouteImport.update({
+  id: '/settings/account',
+  path: '/settings/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChannelsChannelIdRoute = ChannelsChannelIdRouteImport.update({
   id: '/channels/$channelId',
   path: '/channels/$channelId',
@@ -59,6 +66,12 @@ const ChatDmIndexRoute = ChatDmIndexRouteImport.update({
   path: '/chat/dm/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsChannelsChannelIdRoute =
+  SettingsChannelsChannelIdRouteImport.update({
+    id: '/settings/channels/$channelId',
+    path: '/settings/channels/$channelId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -73,7 +86,9 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/signup': typeof SignupRoute
   '/channels/$channelId': typeof ChannelsChannelIdRoute
+  '/settings/account': typeof SettingsAccountRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/settings/channels/$channelId': typeof SettingsChannelsChannelIdRoute
   '/chat/dm/': typeof ChatDmIndexRoute
 }
 export interface FileRoutesByTo {
@@ -84,7 +99,9 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/signup': typeof SignupRoute
   '/channels/$channelId': typeof ChannelsChannelIdRoute
+  '/settings/account': typeof SettingsAccountRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/settings/channels/$channelId': typeof SettingsChannelsChannelIdRoute
   '/chat/dm': typeof ChatDmIndexRoute
 }
 export interface FileRoutesById {
@@ -96,7 +113,9 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/signup': typeof SignupRoute
   '/channels/$channelId': typeof ChannelsChannelIdRoute
+  '/settings/account': typeof SettingsAccountRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/settings/channels/$channelId': typeof SettingsChannelsChannelIdRoute
   '/chat/dm/': typeof ChatDmIndexRoute
 }
 export interface FileRouteTypes {
@@ -109,7 +128,9 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/signup'
     | '/channels/$channelId'
+    | '/settings/account'
     | '/api/auth/$'
+    | '/settings/channels/$channelId'
     | '/chat/dm/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -120,7 +141,9 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/signup'
     | '/channels/$channelId'
+    | '/settings/account'
     | '/api/auth/$'
+    | '/settings/channels/$channelId'
     | '/chat/dm'
   id:
     | '__root__'
@@ -131,7 +154,9 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/signup'
     | '/channels/$channelId'
+    | '/settings/account'
     | '/api/auth/$'
+    | '/settings/channels/$channelId'
     | '/chat/dm/'
   fileRoutesById: FileRoutesById
 }
@@ -143,7 +168,9 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   SignupRoute: typeof SignupRoute
   ChannelsChannelIdRoute: typeof ChannelsChannelIdRoute
+  SettingsAccountRoute: typeof SettingsAccountRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  SettingsChannelsChannelIdRoute: typeof SettingsChannelsChannelIdRoute
   ChatDmIndexRoute: typeof ChatDmIndexRoute
 }
 
@@ -191,6 +218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/account': {
+      id: '/settings/account'
+      path: '/settings/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof SettingsAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/channels/$channelId': {
       id: '/channels/$channelId'
       path: '/channels/$channelId'
@@ -203,6 +237,13 @@ declare module '@tanstack/react-router' {
       path: '/chat/dm'
       fullPath: '/chat/dm/'
       preLoaderRoute: typeof ChatDmIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/channels/$channelId': {
+      id: '/settings/channels/$channelId'
+      path: '/settings/channels/$channelId'
+      fullPath: '/settings/channels/$channelId'
+      preLoaderRoute: typeof SettingsChannelsChannelIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -223,7 +264,9 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   SignupRoute: SignupRoute,
   ChannelsChannelIdRoute: ChannelsChannelIdRoute,
+  SettingsAccountRoute: SettingsAccountRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  SettingsChannelsChannelIdRoute: SettingsChannelsChannelIdRoute,
   ChatDmIndexRoute: ChatDmIndexRoute,
 }
 export const routeTree = rootRouteImport

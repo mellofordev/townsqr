@@ -1,5 +1,5 @@
+import { DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Ellipsis, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -28,7 +28,7 @@ type Target =
 	| { kind: "channel"; channel: Channel }
 	| { kind: "post" | "comment"; post: Post };
 
-export function DeleteMenu({
+export function DeleteAction({
 	workspace,
 	target,
 }: {
@@ -63,43 +63,47 @@ export function DeleteMenu({
 		},
 	});
 	const channel = target.kind === "channel";
-	const label = channel
-		? "Channel"
-		: target.kind === "post"
-			? "Post"
-			: "Comment";
+	function confirm() {
+		remove.reset();
+		setConfirming(true);
+	}
 
 	return (
 		<>
-			<DropdownMenu>
-				<DropdownMenuTrigger
-					render={
-						<Button
-							ref={trigger}
-							variant="ghost"
-							size="icon-sm"
-							className={cn(
-								"relative z-10 text-muted-foreground [&_svg]:size-4",
-								target.kind === "comment" && "size-6",
-							)}
-							aria-label={`${label} actions`}
-						/>
-					}
-				>
-					<Ellipsis />
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end" className="min-w-40">
-					<DropdownMenuItem
-						className="text-destructive data-highlighted:bg-destructive/10"
-						onClick={() => {
-							remove.reset();
-							setConfirming(true);
-						}}
+			{channel ? (
+				<Button ref={trigger} variant="destructive" onClick={confirm}>
+					<TrashIcon /> Delete channel
+				</Button>
+			) : (
+				<DropdownMenu>
+					<DropdownMenuTrigger
+						render={
+							<Button
+								ref={trigger}
+								variant="ghost"
+								size="icon-sm"
+								className={cn(
+									"relative z-10 text-muted-foreground [&_svg]:size-4",
+									target.kind === "comment" && "size-6",
+								)}
+								aria-label={
+									target.kind === "post" ? "Post actions" : "Comment actions"
+								}
+							/>
+						}
 					>
-						<Trash2 /> Delete {target.kind}
-					</DropdownMenuItem>
-				</DropdownMenuContent>
-			</DropdownMenu>
+						<DotsThreeIcon weight="bold" />
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end" className="min-w-40">
+						<DropdownMenuItem
+							className="text-destructive data-highlighted:bg-destructive/10"
+							onClick={confirm}
+						>
+							<TrashIcon /> Delete {target.kind}
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
+			)}
 			<Dialog
 				open={confirming}
 				onOpenChange={(open) => {

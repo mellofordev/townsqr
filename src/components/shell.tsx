@@ -1,15 +1,14 @@
+import {
+	ChatCircleDotsIcon,
+	CheckIcon,
+	FolderSimpleIcon,
+	HouseIcon,
+	PlusIcon,
+	SidebarSimpleIcon,
+} from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
-	Check,
-	Files,
-	House,
-	MessageCircle,
-	PanelLeft,
-	Plus,
-} from "lucide-react";
-import {
-	type ComponentProps,
 	type ReactNode,
 	type RefObject,
 	useEffect,
@@ -41,7 +40,13 @@ import {
 import { cn } from "#/lib/utils.ts";
 import { switchWorkspace, type Workspace } from "#/lib/workspace.ts";
 
-export type Section = "home" | "dms" | "files";
+const sections = [
+	{ id: "home", label: "Home", to: "/", icon: HouseIcon },
+	{ id: "dms", label: "DMs", to: "/chat/dm", icon: ChatCircleDotsIcon },
+	{ id: "files", label: "Files", to: "/files", icon: FolderSimpleIcon },
+] as const;
+
+export type Section = (typeof sections)[number]["id"] | "settings";
 
 type ShellProps = {
 	workspace: Workspace;
@@ -101,7 +106,7 @@ export function WorkspaceShell({
 										/>
 									}
 								>
-									<PanelLeft />
+									<SidebarSimpleIcon />
 								</SheetTrigger>
 								<SheetContent
 									side="left"
@@ -129,7 +134,7 @@ export function WorkspaceShell({
 											/>
 										}
 									>
-										<PanelLeft />
+										<SidebarSimpleIcon />
 									</TooltipTrigger>
 									<TooltipContent side="bottom">
 										{collapsed ? "Show sidebar" : "Hide sidebar"}
@@ -180,12 +185,6 @@ function useHeaderBlur(panel: RefObject<HTMLElement | null>) {
 	});
 }
 
-const sections = [
-	{ id: "home", label: "Home", to: "/", icon: House },
-	{ id: "dms", label: "DMs", to: "/chat/dm", icon: MessageCircle },
-	{ id: "files", label: "Files", to: "/files", icon: Files },
-] as const;
-
 function Rail({
 	workspace,
 	section,
@@ -208,13 +207,10 @@ function Rail({
 					{sections.map((item) => (
 						<RailLink
 							key={item.id}
-							to={item.to}
-							label={item.label}
+							item={item}
 							active={section === item.id}
 							onClick={close}
-						>
-							<item.icon />
-						</RailLink>
+						/>
 					))}
 				</div>
 				<div className="mt-auto flex h-10 items-center">
@@ -226,27 +222,35 @@ function Rail({
 }
 
 function RailLink({
-	label,
+	item: { label, to, icon: Icon },
 	active,
-	children,
-	...props
-}: ComponentProps<typeof Link> & { label: string; active: boolean }) {
+	onClick,
+}: {
+	item: (typeof sections)[number];
+	active: boolean;
+	onClick?: () => void;
+}) {
 	return (
 		<Tooltip>
 			<TooltipTrigger
 				render={
 					<Link
-						{...props}
+						to={to}
+						onClick={onClick}
 						aria-label={label}
-						data-active={active || undefined}
 						aria-current={active ? "page" : undefined}
 						activeProps={{}}
 						activeOptions={{ exact: true }}
-						className="ui-press grid size-9 place-items-center rounded-lg text-foreground/60 outline-none hover:bg-(--workspace-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-active:bg-(--workspace-selected) data-active:text-foreground [&_svg]:size-[18px]"
+						className={cn(
+							"ui-press grid size-9 place-items-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+							active
+								? "text-foreground"
+								: "text-foreground/60 hover:bg-(--workspace-hover) hover:text-foreground",
+						)}
 					/>
 				}
 			>
-				{children as ReactNode}
+				<Icon size={22} weight={active ? "fill" : "regular"} />
 			</TooltipTrigger>
 			<TooltipContent side="right" sideOffset={8}>
 				{label}
@@ -303,11 +307,11 @@ function WorkspaceSwitcher({ workspace }: { workspace: Workspace }) {
 							{item.name.slice(0, 1).toUpperCase()}
 						</span>
 						<span className="truncate">{item.name}</span>
-						{item.id === workspace.id && <Check className="ml-auto" />}
+						{item.id === workspace.id && <CheckIcon className="ml-auto" />}
 					</DropdownMenuItem>
 				))}
 				<DropdownMenuItem render={<Link to="/join" />}>
-					<Plus />
+					<PlusIcon />
 					Join workspace
 				</DropdownMenuItem>
 				{change.isError && (

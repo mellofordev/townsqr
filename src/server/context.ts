@@ -70,6 +70,7 @@ export async function getWorkspaceContext(
 			id: organization.id,
 			databaseBinding: organization.databaseBinding,
 			inviteCode: organization.inviteCode,
+			memberId: organizationMember.id,
 			memberRole: organizationMember.role,
 			name: organization.name,
 		})

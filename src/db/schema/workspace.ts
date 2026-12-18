@@ -9,6 +9,7 @@ import {
 	text,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { kinds } from "../../lib/ontology.ts";
 import { timestampNow } from "./timestamps.ts";
 
 // A physical database can be claimed by exactly one organization.
@@ -32,6 +33,9 @@ export const organizationChannel = sqliteTable(
 			}),
 		name: text("name").notNull(),
 		slug: text("slug").notNull(),
+		restricted: integer("restricted", { mode: "boolean" })
+			.notNull()
+			.default(false),
 		createdByUserId: text("created_by_user_id").notNull(),
 		createdAt: timestampNow("created_at"),
 		updatedAt: timestampNow("updated_at"),
@@ -41,6 +45,21 @@ export const organizationChannel = sqliteTable(
 			table.organizationId,
 			table.slug,
 		),
+	],
+);
+
+// Use membership IDs so leaving and rejoining does not restore a private grant.
+export const channelMember = sqliteTable(
+	"channel_member",
+	{
+		channelId: text("channel_id")
+			.notNull()
+			.references(() => organizationChannel.id, { onDelete: "cascade" }),
+		memberId: text("member_id").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.memberId, table.channelId] }),
+		index("channel_member_channel_idx").on(table.channelId),
 	],
 );
 
@@ -131,5 +150,23 @@ export const reaction = sqliteTable(
 	},
 	(table) => [
 		primaryKey({ columns: [table.postId, table.emoji, table.userId] }),
+	],
+);
+
+// Each edge is backed by one source post. Never store a global description or
+// count that would mix facts with different channel visibility.
+export const postConcept = sqliteTable(
+	"post_concept",
+	{
+		postId: integer("post_id")
+			.notNull()
+			.references(() => post.id, { onDelete: "cascade" }),
+		kind: text("kind", { enum: kinds }).notNull(),
+		key: text("key").notNull(),
+		label: text("label").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.postId, table.kind, table.key] }),
+		index("post_concept_lookup").on(table.kind, table.key, table.postId),
 	],
 );

@@ -13,7 +13,12 @@ import {
 	sql,
 } from "drizzle-orm";
 import { z } from "zod";
-import { organizationChannel, post, reaction } from "#/db/schema/workspace.ts";
+import {
+	organizationChannel,
+	post,
+	postConcept,
+	reaction,
+} from "#/db/schema/workspace.ts";
 import { user as account } from "#/db/schema.ts";
 import {
 	channelId,
@@ -25,8 +30,14 @@ import {
 	reactionChange,
 	workspaceId,
 } from "#/lib/model.ts";
+import { references } from "#/lib/ontology.ts";
+import {
+	visibleChannel,
+	visiblePost,
+} from "#/server/authorization/workspace.ts";
 import { openWorkspace } from "#/server/context.ts";
 import { appError } from "#/server/errors.ts";
+import { notify } from "#/server/realtime.ts";
 
 const pageSize = 20;
 
@@ -93,13 +104,17 @@ function collectPosts(rows: Row[]) {
 export const getFeed = createServerFn({ method: "GET" })
 	.validator(feedPage)
 	.handler(async ({ data }) => {
-		const { db, user, core } = await openWorkspace(data.organizationId);
+		const { db, user, core, workspace } = await openWorkspace(
+			data.organizationId,
+		);
+		const allowed = visiblePost(workspace);
 		const roots = await db
 			.select({ id: post.id })
 			.from(post)
 			.where(
 				and(
 					isNull(post.rootId),
+					allowed,
 					data.postId ? eq(post.id, data.postId) : undefined,
 					data.channelId ? eq(post.channelId, data.channelId) : undefined,
 					data.before ? lt(post.id, data.before) : undefined,
@@ -128,7 +143,7 @@ export const getFeed = createServerFn({ method: "GET" })
 			})
 			.from(post)
 			.leftJoin(reaction, eq(reaction.postId, post.id))
-			.where(or(inArray(post.id, ids), inArray(post.rootId, ids)))
+			.where(and(allowed, or(inArray(post.id, ids), inArray(post.rootId, ids))))
 			.groupBy(post.id, reaction.emoji)
 			.orderBy(asc(post.id), asc(reaction.emoji));
 		// Resolve current display names in one lookup, keeping account IDs private.
@@ -158,44 +173,72 @@ export const getFeed = createServerFn({ method: "GET" })
 export const publish = createServerFn({ method: "POST" })
 	.validator(newPost)
 	.handler(async ({ data }) => {
-		const { db, user } = await openWorkspace(data.organizationId);
+		const { db, user, workspace } = await openWorkspace(data.organizationId);
 		const { target, body } = data;
-		const author = { authorId: user.id, authorName: user.name, body };
-		if (target.kind === "channel") {
-			const channel = await db
-				.select({ id: organizationChannel.id })
-				.from(organizationChannel)
-				.where(eq(organizationChannel.id, target.channelId))
-				.get();
-			if (!channel)
+		const concepts = references(body);
+		// Check permissions and inherit the parent's channel in the write itself.
+		const author = sql`${user.id}, ${user.name}, ${body}, ${post.createdAt.default}`;
+		const write = db
+			.insert(post)
+			.select(
+				target.kind === "channel"
+					? sql`
+			select null, id, null, null, ${author} from ${organizationChannel}
+			where id = ${target.channelId} and ${visibleChannel(workspace) ?? sql`1`}
+		`
+					: sql`
+			select null, channel_id, id, coalesce(root_id, id), ${author}
+			from ${post} where id = ${target.parentId} and body <> '' and ${visiblePost(workspace)}
+		`,
+			)
+			.returning({ id: post.id, channelId: post.channelId });
+		// Capture the source id once, before inserting any edges. A denied
+		// insert changes zero rows and must not link to a previous post.
+		const [created] = concepts.length
+			? (
+					await db.batch([
+						write,
+						db.insert(postConcept).select(sql`
+				with source as materialized (select last_insert_rowid() as id where changes() = 1)
+				select source.id, value ->> 'kind', value ->> 'key', value ->> 'label'
+				from source, json_each(${JSON.stringify(concepts)})
+			`),
+					])
+				)[0]
+			: await write;
+		if (!created) {
+			if (target.kind === "channel")
 				throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
-			const [created] = await db
-				.insert(post)
-				.values({ ...author, channelId: channel.id })
-				.returning({ id: post.id });
-			return postId.parse(created.id);
+			throw appError("POST_NOT_FOUND", 404, "Post not found.");
 		}
-		// Check the parent and inherit its channel in the same write. It may
-		// have been deleted while the reply composer was open.
-		const created = await db.get<{ id: number }>(sql`
-			insert into ${post} (channel_id, parent_id, root_id, author_id, author_name, body)
-			select channel_id, id, coalesce(root_id, id), ${user.id}, ${user.name}, ${body}
-			from ${post} where id = ${target.parentId} and body <> ''
-			returning id
-		`);
-		if (!created) throw appError("POST_NOT_FOUND", 404, "Post not found.");
+		await notify(workspace, {
+			type: "feed.changed",
+			channelId: created.channelId,
+		});
 		return postId.parse(created.id);
 	});
 
 export const deletePost = createServerFn({ method: "POST" })
 	.validator(z.object({ organizationId: workspaceId, postId }))
 	.handler(async ({ data }) => {
-		const { db, user } = await openWorkspace(data.organizationId);
-		const owned = and(eq(post.id, data.postId), eq(post.authorId, user.id));
+		const { db, user, workspace } = await openWorkspace(data.organizationId);
+		const owned = and(
+			eq(post.id, data.postId),
+			eq(post.authorId, user.id),
+			visiblePost(workspace),
+		);
 		// Empty bodies are reserved for deleted parents (newPost rejects them).
 		// Keep only the links needed by surviving replies. Deleting a parent
 		// directly would cascade to other people's comments.
-		const [, [removed]] = await db.batch([
+		const [, , [removed]] = await db.batch([
+			db
+				.delete(postConcept)
+				.where(
+					inArray(
+						postConcept.postId,
+						db.select({ id: post.id }).from(post).where(owned),
+					),
+				),
 			db
 				.delete(reaction)
 				.where(
@@ -208,12 +251,13 @@ export const deletePost = createServerFn({ method: "POST" })
 				.update(post)
 				.set({ body: "", authorId: "", authorName: "" })
 				.where(owned)
-				.returning({ id: post.id }),
+				.returning({ channelId: post.channelId }),
 			// Prune the leaf and walk up through deleted, now childless parents.
 			db.delete(post).where(sql`id in (
 				with recursive empty_branch(id, parent_id) as (
 					select id, parent_id from post
 					where id = ${data.postId} and body = ''
+						and ${visiblePost(workspace)}
 						and not exists (select 1 from post where parent_id = ${data.postId})
 					union all
 					select p.id, p.parent_id from post p
@@ -226,33 +270,39 @@ export const deletePost = createServerFn({ method: "POST" })
 			)`),
 		]);
 		if (!removed) throw appError("POST_NOT_FOUND", 404, "Post unavailable.");
+		await notify(workspace, {
+			type: "feed.changed",
+			channelId: removed.channelId,
+		});
 	});
 
 export const setReaction = createServerFn({ method: "POST" })
 	.validator(reactionChange)
 	.handler(async ({ data }) => {
-		const { db, user } = await openWorkspace(data.organizationId);
+		const { db, user, workspace } = await openWorkspace(data.organizationId);
 		const { postId, emoji, active } = data;
-		if (active) {
-			const message = await db.get(sql`
-				insert into ${reaction} (post_id, user_id, emoji)
-				select id, ${user.id}, ${emoji} from ${post}
-				where id = ${postId} and body <> ''
-				on conflict do update set emoji = excluded.emoji
-				returning post_id
-			`);
-			if (!message) throw appError("POST_NOT_FOUND", 404, "Post not found.");
-		} else {
-			await db
-				.delete(reaction)
-				.where(
-					and(
-						eq(reaction.postId, postId),
-						eq(reaction.userId, user.id),
-						eq(reaction.emoji, emoji),
-					),
-				);
-		}
+		const accessible = sql`select id from ${post}
+			where id = ${postId} and body <> '' and ${visiblePost(workspace)}`;
+		const change = active
+			? sql`
+			insert into ${reaction} (post_id, user_id, emoji)
+			select id, ${user.id}, ${emoji} from ${post}
+			where id = ${postId} and body <> '' and ${visiblePost(workspace)}
+			on conflict do update set emoji = excluded.emoji
+		`
+			: sql`
+			delete from ${reaction} where post_id in (${accessible})
+			and user_id = ${user.id} and emoji = ${emoji}
+		`;
+		const changed = await db.get<{ channel_id: string }>(sql`
+			${change} returning (select channel_id from ${post} where id = ${postId}) as channel_id
+		`);
+		if (changed)
+			await notify(workspace, {
+				type: "feed.changed",
+				channelId: changed.channel_id,
+			});
+		else if (active) throw appError("POST_NOT_FOUND", 404, "Post not found.");
 	});
 
 const firstPage: PostId | null = null;
@@ -268,6 +318,5 @@ export function feedOptions(
 				data: { organizationId, channelId, postId, before: pageParam },
 			}),
 		getNextPageParam: (last) => last.before,
-		refetchInterval: 10_000,
 	});
 }

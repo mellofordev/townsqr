@@ -1,5 +1,5 @@
+import { FolderSimpleIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Files } from "lucide-react";
 import { ComingSoon, WorkspaceShell } from "#/components/shell.tsx";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 
@@ -16,7 +16,10 @@ function FilesPage() {
 			section="files"
 			title={<h1 className="truncate px-1 text-md font-medium">Files</h1>}
 		>
-			<ComingSoon icon={<Files />} title="File sharing is on the way">
+			<ComingSoon
+				icon={<FolderSimpleIcon />}
+				title="File sharing is on the way"
+			>
 				Files shared across your workspace will be collected here.
 			</ComingSoon>
 		</WorkspaceShell>

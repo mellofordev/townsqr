@@ -1,6 +1,11 @@
+import {
+	ChatCircleIcon,
+	ChatsIcon,
+	LockSimpleIcon,
+	PlusIcon,
+} from "@phosphor-icons/react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { MessageCircle, MessagesSquare, Plus } from "lucide-react";
 import {
 	Fragment,
 	type ReactNode,
@@ -11,7 +16,8 @@ import {
 } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { CommentComposer } from "#/components/composer.tsx";
-import { DeleteMenu } from "#/components/delete-menu.tsx";
+import { DeleteAction } from "#/components/delete-menu.tsx";
+import { PostText } from "#/components/knowledge.tsx";
 import { ReactionPicker, Reactions } from "#/components/reactions.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -63,8 +69,14 @@ export function Feed({
 		...options({ workspace, channel }),
 		enabled: !postId,
 	});
+	// The updated channel list can arrive before a cached feed has refreshed.
+	const channels = new Map(workspace.channels.map((item) => [item.id, item]));
 	const entries =
-		feed.data?.pages.flatMap((page) => conversations(page.posts)) ?? [];
+		feed.data?.pages.flatMap((page) =>
+			conversations(page.posts).filter((entry) =>
+				channels.has(entry.channelId),
+			),
+		) ?? [];
 	const navigate = useNavigate();
 	return (
 		<>
@@ -98,9 +110,9 @@ export function Feed({
 					)}
 					{feed.isSuccess && !entries.length && (
 						<div className="grid flex-1 content-center justify-items-center gap-1.5 px-6 py-16 text-center">
-							<MessagesSquare
+							<ChatsIcon
 								className="mb-2 size-8 text-muted-foreground/60"
-								strokeWidth={1.5}
+								weight="light"
 							/>
 							<h2 className="text-body font-semibold tracking-[-0.01em]">
 								{workspace.channels.length ? "No posts yet" : "No channels yet"}
@@ -114,7 +126,7 @@ export function Feed({
 							</p>
 							{workspace.channels.length > 0 && (
 								<Button onClick={onNewPost} className="mt-3">
-									<Plus />
+									<PlusIcon />
 									Create first post
 								</Button>
 							)}
@@ -132,13 +144,7 @@ export function Feed({
 							<FeedPost
 								workspace={workspace}
 								entry={entry}
-								source={
-									!channel
-										? workspace.channels.find(
-												(item) => item.id === entry.channelId,
-											)
-										: undefined
-								}
+								source={channel ? undefined : channels.get(entry.channelId)}
 								display={display}
 								onReply={(parent) =>
 									void navigate({
@@ -185,6 +191,7 @@ function PostView({
 	const result = useInfiniteQuery(options({ workspace, channel }, postId));
 	const posts = result.data?.pages[0]?.posts;
 	const root = posts ? conversations(posts)[0] : preview;
+	const source = workspace.channels.find((item) => item.id === root?.channelId);
 	const initialTarget = useLocation({
 		select: (location) => location.state.commentOn,
 	});
@@ -195,7 +202,12 @@ function PostView({
 	const inlineField = useRef<HTMLTextAreaElement>(null);
 	const scroller = useRef<HTMLElement>(null);
 	const [sentId, setSentId] = useState<PostId>();
-	const ready = !!root;
+	const ready = !!root && !!source;
+	const hash = useLocation({ select: (location) => location.hash });
+	useEffect(() => {
+		if (ready && /^comment-\d+$/.test(hash))
+			document.getElementById(hash)?.scrollIntoView({ block: "center" });
+	}, [ready, hash]);
 	const target = replyId ? posts?.find((p) => p.id === replyId) : undefined;
 	useEffect(() => {
 		if (ready && initialTarget === postId)
@@ -210,7 +222,7 @@ function PostView({
 				?.querySelector(`[data-comment="${sentId}"]`)
 				?.scrollIntoView({ block: "nearest" });
 	}, [sentId]);
-	if (!root)
+	if (!ready)
 		return (
 			<div className="m-auto grid justify-items-center gap-4 text-sm text-muted-foreground">
 				{result.isPending
@@ -260,13 +272,7 @@ function PostView({
 				className="ui-post-view ui-scroller min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
 			>
 				<div className="feed-column min-h-full pb-8">
-					<PostDetail
-						entry={root}
-						source={workspace.channels.find(
-							(item) => item.id === root.channelId,
-						)}
-						thread={thread}
-					/>
+					<PostDetail entry={root} source={source} thread={thread} />
 				</div>
 			</section>
 			<div className="feed-column shrink-0 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -362,7 +368,15 @@ function ChannelLink({ channel }: { channel: Channel }) {
 			params={{ channelId: channel.slug }}
 			className="ui-control relative z-10 min-w-0 truncate rounded-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
 		>
-			#{channel.name}
+			{channel.restricted ? (
+				<>
+					<LockSimpleIcon className="mr-1 inline size-3.5 align-[-2px]" />
+					<span className="sr-only">Restricted channel </span>
+				</>
+			) : (
+				"#"
+			)}
+			{channel.name}
 		</Link>
 	);
 }
@@ -381,12 +395,12 @@ function ActionBar({ workspace, entry, onReply }: EntryProps) {
 							variant="ghost"
 							size="sm"
 							aria-label={`${label}${count ? `, ${count} ${count === 1 ? unit[0] : unit[1]}` : ""}`}
-							className="h-8 gap-1.5 px-2 font-normal text-muted-foreground tabular-nums [&_svg]:size-[18px]"
+							className="h-8 gap-1.5 px-2 font-normal text-muted-foreground tabular-nums"
 							onClick={() => onReply(entry)}
 						/>
 					}
 				>
-					<MessageCircle />
+					<ChatCircleIcon className="size-4.5" />
 					{count > 0 && count}
 				</TooltipTrigger>
 				<TooltipContent>{label}</TooltipContent>
@@ -395,7 +409,7 @@ function ActionBar({ workspace, entry, onReply }: EntryProps) {
 				compact
 				entry={entry}
 				workspace={workspace}
-				className="size-8 [&_svg]:size-[18px]"
+				className="size-8"
 			/>
 			<Reactions entry={entry} workspace={workspace} />
 		</div>
@@ -409,7 +423,8 @@ function FeedPost({
 	display,
 	onReply,
 }: EntryProps & { source?: Channel; display: FeedDisplay }) {
-	const deleted = entry.body === null;
+	const body = entry.body;
+	const deleted = body === null;
 	const open = {
 		to: ".",
 		search: { post: entry.id },
@@ -459,8 +474,8 @@ function FeedPost({
 									/>
 								</span>
 								{entry.canDelete && (
-									<span className="ui-reveal -my-1 ml-auto">
-										<DeleteMenu
+									<span className="ui-reveal relative z-10 -my-1 ml-auto">
+										<DeleteAction
 											workspace={workspace}
 											target={{ kind: "post", post: entry }}
 										/>
@@ -469,12 +484,12 @@ function FeedPost({
 							</header>
 							<Link
 								{...open}
-								className="mt-0.5 block rounded-sm outline-none before:absolute before:inset-0 before:rounded-xl focus-visible:before:ring-2 focus-visible:before:ring-ring/50"
-							>
-								<p className="whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]">
-									{entry.body}
-								</p>
-							</Link>
+								aria-label={`Open post by ${entry.authorName}`}
+								className="absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+							/>
+							<p className="mt-0.5 whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]">
+								<PostText workspace={workspace} body={body} />
+							</p>
 						</div>
 						<div className="relative z-10 mt-1.5 w-fit">
 							<ActionBar
@@ -526,7 +541,7 @@ function PostDetail({
 						</div>
 						{entry.canDelete && (
 							<span className="ui-reveal">
-								<DeleteMenu
+								<DeleteAction
 									workspace={thread.workspace}
 									target={{ kind: "post", post: entry }}
 								/>
@@ -534,7 +549,7 @@ function PostDetail({
 						)}
 					</header>
 					<p className="mt-3 whitespace-pre-wrap text-[17px] leading-[1.55] [overflow-wrap:anywhere]">
-						{entry.body}
+						<PostText workspace={thread.workspace} body={entry.body} />
 					</p>
 					<p className="mt-3 mb-2 text-sm text-muted-foreground tabular-nums">
 						<time
@@ -630,7 +645,8 @@ function Comment({
 	parentName?: string;
 	thread: Thread;
 }) {
-	const deleted = entry.body === null;
+	const body = entry.body;
+	const deleted = body === null;
 	const composer = deleted ? null : thread.composer(entry);
 	const replies: Reply[] =
 		depth >= maxIndent
@@ -643,7 +659,11 @@ function Comment({
 					]);
 	const branches = (composer ? 1 : 0) + replies.length;
 	return (
-		<article data-comment={entry.id}>
+		<article
+			id={`comment-${entry.id}`}
+			className="scroll-mt-16"
+			data-comment={entry.id}
+		>
 			<div className="flex gap-3 max-sm:gap-2.5">
 				<div className="flex w-8 shrink-0 flex-col items-center">
 					{deleted ? (
@@ -682,7 +702,7 @@ function Comment({
 								</span>
 								{entry.canDelete && (
 									<span className="ui-reveal ml-auto">
-										<DeleteMenu
+										<DeleteAction
 											workspace={thread.workspace}
 											target={{ kind: "comment", post: entry }}
 										/>
@@ -690,7 +710,7 @@ function Comment({
 								)}
 							</header>
 							<p className="-mt-1 whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]">
-								{entry.body}
+								<PostText workspace={thread.workspace} body={body} />
 							</p>
 							<div className="mt-1">
 								<ActionBar

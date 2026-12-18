@@ -22,7 +22,7 @@ async function advance(ms: number) {
 	await act(() => vi.advanceTimersByTimeAsync(ms));
 }
 
-test("quick passes stay quiet and each toolbar icon gets its own hover delay", async () => {
+test("quick passes stay quiet and adjacent tooltips share the initial hover delay", async () => {
 	vi.useFakeTimers();
 	render(
 		<TooltipProvider>
@@ -40,19 +40,25 @@ test("quick passes stay quiet and each toolbar icon gets its own hover delay", a
 	hover(home);
 	await advance(100);
 	fireEvent.mouseLeave(home);
-	await advance(400);
+	await advance(500);
 	expect(screen.queryByText("Home")).toBeNull();
 
 	hover(home);
-	await advance(399);
+	await advance(499);
 	expect(screen.queryByText("Home")).toBeNull();
 	await advance(1);
 	expect(screen.getByText("Home")).toBeTruthy();
 
 	fireEvent.mouseLeave(home, { relatedTarget: chat });
 	hover(chat);
-	await advance(399);
-	expect(screen.queryByText("Chat")).toBeNull();
 	await advance(1);
 	expect(screen.getByText("Chat")).toBeTruthy();
+
+	fireEvent.mouseLeave(chat);
+	await advance(500);
+	hover(home);
+	await advance(499);
+	expect(screen.queryByText("Home")).toBeNull();
+	await advance(1);
+	expect(screen.getByText("Home")).toBeTruthy();
 });

@@ -5,11 +5,22 @@ TownSqr is a workspace feed built with TanStack Start, Cloudflare Workers, Bette
 ## Using TownSqr
 
 1. Create an account and name a workspace, or join one with an invite link or code. New workspaces start with `#general`.
-2. Owners and admins can create channels with **+** and share an invite from **Invite people**. Anyone with the code can join as a member. Every member can read and post in all channels.
+2. Owners and admins can create channels with **+** and share an invite from **Invite people**. Anyone with the code can join as a member. Channels are open to all workspace members by default.
 3. **Feed** shows the newest posts across the workspace. Pick a destination in the composer or open a channel to post there. Use **Cmd+Enter** or **Ctrl+Enter** to send.
 4. Choose **Comment** on a post or **Reply** on any comment. The smile button adds emoji reactions. Select a reaction again to remove your own.
 
-The feed checks for new activity every 10 seconds while visible. A page contains up to 20 top-level posts with all their replies. Use the workspace menu to switch between joined workspaces.
+Owners and admins can open the **…** menu next to a channel name. **Manage channel** opens the General tab for renaming or deleting a channel. Renaming can change the link. Deletion requires confirmation. **Manage access** opens the Access tab. A restricted channel is visible to owners, admins and selected workspace members. Reopening it shares its history with the whole workspace.
+
+Open your profile menu and choose **Account settings** to change your display name, switch themes or sign out of this or other sessions. Accounts with a password can change it here.
+
+The feed uses a workspace WebSocket for live updates and refreshes on reconnect. A page contains up to 20 top-level posts with all their replies. Use the workspace menu to switch between joined workspaces.
+
+## Huddles and knowledge
+
+- Open a channel and select **Huddle** to start or join an audio call with up to six people. Leaving the channel ends your participation. Use localhost or HTTPS. This version uses direct WebRTC audio and may need a TURN relay on restrictive networks.
+- In a post or reply, write `[[project:Atlas]]`, `[[team:Design]]`, `[[decision:Use navy]]` or `[[topic:Onboarding]]`. Click the reference to see related sources across channels you can read. **Knowledge** also searches ordinary posts and comments.
+
+See [Live collaboration and company knowledge](docs/realtime-and-knowledge.md) for the data model, local checks and proposed provider bridge for Codex, Claude Code and other agents.
 
 ## Local development
 

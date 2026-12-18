@@ -1,21 +1,22 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-	ArrowUp,
-	Check,
-	ChevronDown,
-	Hash,
-	Maximize2,
-	Minimize2,
-	Reply,
-	X,
-} from "lucide-react";
+	ArrowBendUpLeftIcon,
+	ArrowsInSimpleIcon,
+	ArrowsOutSimpleIcon,
+	ArrowUpIcon,
+	CaretDownIcon,
+	CheckIcon,
+	XIcon,
+} from "@phosphor-icons/react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
 	type ChangeEvent,
 	type KeyboardEvent,
 	type RefObject,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
+import { ChannelIcon } from "#/components/channel-icon.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog.tsx";
 import {
@@ -29,9 +30,9 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { isKeyboardInput } from "#/hooks/use-keyboard-input.ts";
 import { type Post, publish } from "#/lib/feed.ts";
 import { maxBodyLength, type PostId, type PostTarget } from "#/lib/model.ts";
-import { cn } from "#/lib/utils.ts";
 import type { Channel, Workspace } from "#/lib/workspace.ts";
 
 function useComposer(workspace: Workspace, onSent: (id: PostId) => void) {
@@ -77,6 +78,45 @@ function SendError() {
 	);
 }
 
+// Keep the larger layout while resizing so the draft never scales with the frame.
+function prepareResize(dialog: HTMLDivElement, expanded: boolean) {
+	dialog.removeAttribute("data-expanded");
+	const small = dialog.getBoundingClientRect();
+	dialog.setAttribute("data-expanded", "");
+	const large = dialog.getBoundingClientRect();
+	dialog.toggleAttribute("data-expanded", expanded);
+	if (!small.width || !large.height) return;
+
+	const dx = small.left - large.left;
+	const top = small.top - large.top;
+	const bottom = small.bottom - large.bottom;
+	dialog
+		.querySelector<HTMLElement>(".ui-composer-frame")
+		?.style.setProperty(
+			"--compact-frame",
+			`translateY(${top}px) scale(${small.width / large.width}, ${small.height / large.height})`,
+		);
+	for (const part of dialog.querySelectorAll<HTMLElement>(
+		"[data-corner], [role=alert]",
+	)) {
+		const corner = part.dataset.corner ?? "bottom-left";
+		const x = corner.endsWith("right") ? -dx : dx;
+		const y = corner.startsWith("top") ? top : bottom;
+		part.style.setProperty("--compact-offset", `${x}px ${y}px`);
+		if (part instanceof HTMLTextAreaElement) {
+			part.style.setProperty(
+				"--compact-clip",
+				`inset(0 ${large.width - small.width}px ${large.height - small.height}px 0)`,
+			);
+		}
+	}
+
+	// Establish the starting positions before enabling transitions.
+	dialog.dataset.resizing = "start";
+	dialog.getBoundingClientRect();
+	dialog.dataset.resizing = "active";
+}
+
 export function NewPostDialog({
 	workspace,
 	channel,
@@ -91,7 +131,39 @@ export function NewPostDialog({
 	onPosted: () => void;
 }) {
 	const field = useRef<HTMLTextAreaElement>(null);
+	const dialog = useRef<HTMLDivElement>(null);
 	const [expanded, setExpanded] = useState(false);
+
+	function toggleSize() {
+		const popup = dialog.current;
+		if (
+			popup &&
+			!isKeyboardInput() &&
+			window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches
+		) {
+			// Reversing an active transition only needs to change the destination.
+			if (!popup.dataset.resizing) prepareResize(popup, expanded);
+		} else if (popup) {
+			delete popup.dataset.resizing;
+		}
+		setExpanded(!expanded);
+	}
+
+	useLayoutEffect(() => {
+		const popup = dialog.current;
+		if (!popup?.dataset.resizing) return;
+		const resize = popup
+			.querySelector(".ui-composer-frame")
+			?.getAnimations()[0];
+		function finish() {
+			// A reversal cancels the previous transition and takes over cleanup.
+			if (popup?.hasAttribute("data-expanded") === expanded)
+				delete popup.dataset.resizing;
+		}
+		if (resize) void resize.finished.then(finish, finish);
+		else finish();
+	}, [expanded]);
+
 	const [selected, setSelected] = useState(
 		() =>
 			workspace.channels.find((c) => c.slug === "general")?.id ??
@@ -120,12 +192,11 @@ export function NewPostDialog({
 			<DialogContent
 				initialFocus={field}
 				showCloseButton={false}
-				className={cn(
-					"top-[12dvh] max-h-[80dvh] translate-y-0 gap-0 p-0 sm:max-w-[min(40rem,100%-2rem)]",
-					expanded &&
-						"top-[5dvh] max-h-[90dvh] sm:max-w-[min(56rem,100%-2rem)]",
-				)}
+				ref={dialog}
+				data-expanded={expanded ? "" : undefined}
+				className="ui-composer top-(--composer-top) max-h-(--composer-limit) translate-y-0 gap-0 p-0 sm:max-w-[min(var(--composer-width),100%-2rem)] data-resizing:overflow-visible data-resizing:bg-transparent data-resizing:shadow-none"
 			>
+				<div className="ui-composer-frame pointer-events-none absolute inset-0 -z-10 origin-top rounded-[inherit] bg-popover shadow-(--float)" />
 				<form
 					className="flex max-h-[inherit] min-w-0 flex-col gap-3 p-3 sm:p-4"
 					onSubmit={(event) => {
@@ -135,43 +206,55 @@ export function NewPostDialog({
 					}}
 				>
 					<div className="flex items-center gap-1">
-						<DialogTitle className="mr-auto pl-1 text-md">New post</DialogTitle>
+						<DialogTitle
+							data-corner="top-left"
+							className="mr-auto pl-1 text-md"
+						>
+							New post
+						</DialogTitle>
 						<Tooltip>
 							<TooltipTrigger
 								render={
 									<Button
 										type="button"
+										data-corner="top-right"
 										aria-label={expandLabel}
 										size="icon-sm"
 										variant="ghost"
-										onClick={() => setExpanded(!expanded)}
+										onClick={toggleSize}
 									/>
 								}
 							>
-								{expanded ? <Minimize2 /> : <Maximize2 />}
+								<span className="ui-composer-icon grid" aria-hidden="true">
+									<ArrowsOutSimpleIcon
+										className={expanded ? "opacity-0" : undefined}
+									/>
+									<ArrowsInSimpleIcon
+										className={expanded ? undefined : "opacity-0"}
+									/>
+								</span>
 							</TooltipTrigger>
 							<TooltipContent>{expandLabel}</TooltipContent>
 						</Tooltip>
 						<Button
 							type="button"
+							data-corner="top-right"
 							aria-label="Close"
 							variant="ghost"
 							size="icon-sm"
 							disabled={send.isPending}
 							onClick={() => onOpenChange(false)}
 						>
-							<X />
+							<XIcon />
 						</Button>
 					</div>
 					<textarea
 						{...fieldProps}
 						ref={field}
+						data-corner="top-left"
 						aria-label="Write a post"
 						placeholder="Share an update…"
-						className={cn(
-							"min-h-16 w-full resize-none overscroll-y-contain bg-transparent px-1 text-base leading-relaxed outline-none placeholder:text-muted-foreground/70 sm:text-body",
-							expanded ? "h-[58dvh]" : "h-[clamp(6rem,18dvh,10rem)]",
-						)}
+						className="h-(--composer-height) min-h-16 w-full resize-none overscroll-y-contain bg-transparent px-1 text-base leading-relaxed outline-none placeholder:text-muted-foreground/70 sm:text-body"
 					/>
 					{send.isError && <SendError />}
 					{!destination && (
@@ -181,8 +264,14 @@ export function NewPostDialog({
 					)}
 					<div className="flex min-w-0 items-center justify-between gap-3">
 						{channel ? (
-							<span className="flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-muted px-3 text-sm font-medium">
-								<Hash className="size-3.5 shrink-0 text-muted-foreground" />
+							<span
+								data-corner="bottom-left"
+								className="flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-muted px-3 text-sm font-medium"
+							>
+								<ChannelIcon
+									channel={channel}
+									className="size-3.5 shrink-0 text-muted-foreground"
+								/>
 								<span className="truncate">{channel.name}</span>
 							</span>
 						) : (
@@ -190,6 +279,7 @@ export function NewPostDialog({
 								<DropdownMenuTrigger
 									render={
 										<Button
+											data-corner="bottom-left"
 											variant="secondary"
 											size="sm"
 											type="button"
@@ -198,11 +288,14 @@ export function NewPostDialog({
 										/>
 									}
 								>
-									<Hash className="size-3.5 text-muted-foreground" />
+									<ChannelIcon
+										channel={destination}
+										className="size-3.5 text-muted-foreground"
+									/>
 									<span className="truncate">
 										{destination?.name ?? "Choose channel"}
 									</span>
-									<ChevronDown className="size-3.5 text-muted-foreground" />
+									<CaretDownIcon className="size-3.5 text-muted-foreground" />
 								</DropdownMenuTrigger>
 								<DropdownMenuContent
 									className="w-56 max-w-[85vw]"
@@ -213,10 +306,10 @@ export function NewPostDialog({
 											key={item.id}
 											onClick={() => setSelected(item.id)}
 										>
-											<Hash />
+											<ChannelIcon channel={item} />
 											<span className="truncate">{item.name}</span>
 											{destination?.id === item.id && (
-												<Check className="ml-auto" />
+												<CheckIcon className="ml-auto" />
 											)}
 										</DropdownMenuItem>
 									))}
@@ -224,6 +317,7 @@ export function NewPostDialog({
 							</DropdownMenu>
 						)}
 						<Button
+							data-corner="bottom-right"
 							type="submit"
 							className="min-w-16 px-3.5"
 							disabled={disabled || !destination}
@@ -266,7 +360,7 @@ export function CommentComposer({
 		>
 			{nested && !inline && (
 				<div className="flex min-w-0 items-center gap-1.5 pl-2 text-xs text-muted-foreground">
-					<Reply className="size-3.5 shrink-0" />
+					<ArrowBendUpLeftIcon className="size-3.5 shrink-0" />
 					<span className="truncate">Replying to {parent.authorName}</span>
 					<Button
 						variant="ghost"
@@ -276,7 +370,7 @@ export function CommentComposer({
 						aria-label="Cancel reply"
 						onClick={cancel}
 					>
-						<X />
+						<XIcon />
 					</Button>
 				</div>
 			)}
@@ -313,7 +407,7 @@ export function CommentComposer({
 						className="text-muted-foreground"
 						onClick={cancel}
 					>
-						<X />
+						<XIcon />
 					</Button>
 				)}
 				<Button
@@ -322,7 +416,7 @@ export function CommentComposer({
 					disabled={disabled}
 					aria-label={nested ? "Send reply" : "Send comment"}
 				>
-					<ArrowUp />
+					<ArrowUpIcon />
 				</Button>
 			</div>
 			{send.isError && <SendError />}

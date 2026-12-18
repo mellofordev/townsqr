@@ -1,11 +1,15 @@
 import { env } from "cloudflare:workers";
-import type { D1Database } from "@cloudflare/workers-types";
+import type {
+	D1Database,
+	DurableObjectNamespace,
+} from "@cloudflare/workers-types";
 import type { WorkspaceBinding } from "#/db/bindings.ts";
 
 export interface AppEnv {
 	BETTER_AUTH_SECRET?: string;
 	BETTER_AUTH_URL?: string;
 	CORE_DB: D1Database;
+	WORKSPACE_ROOMS?: DurableObjectNamespace;
 	[key: WorkspaceBinding]: D1Database;
 	GOOGLE_CLIENT_ID?: string;
 	GOOGLE_CLIENT_SECRET?: string;

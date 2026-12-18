@@ -15,8 +15,18 @@ import type { Channel, Workspace } from "#/lib/workspace.ts";
 
 vi.mock("#/lib/feed.ts", () => ({ publish: vi.fn() }));
 
-const design = { id: channelId.parse("d"), name: "Design", slug: "design" };
-const general = { id: channelId.parse("g"), name: "General", slug: "general" };
+const design = {
+	id: channelId.parse("d"),
+	name: "Design",
+	slug: "design",
+	restricted: true,
+};
+const general = {
+	id: channelId.parse("g"),
+	name: "General",
+	slug: "general",
+	restricted: false,
+};
 const workspace: Workspace = {
 	id: workspaceId.parse("studio"),
 	name: "Studio",
@@ -49,13 +59,36 @@ function compose(channel: Channel | null) {
 	return onPosted;
 }
 
+test("expanding and restoring the composer preserves the draft and channel", async () => {
+	compose(null);
+	const field = await screen.findByLabelText("Write a post");
+	fireEvent.change(field, { target: { value: "Draft" } });
+	fireEvent.click(screen.getByLabelText("Post to channel"));
+	fireEvent.click(await screen.findByRole("menuitem", { name: /Design$/ }));
+
+	for (const label of ["Expand composer", "Restore size"]) {
+		fireEvent.click(screen.getByRole("button", { name: label }));
+		expect(screen.getByLabelText("Write a post")).toBe(field);
+		expect(field).toHaveProperty("value", "Draft");
+		expect(screen.getByLabelText("Post to channel").textContent).toContain(
+			"Design",
+		);
+	}
+	expect(screen.getByRole("button", { name: "Expand composer" })).toBeTruthy();
+	expect(publish).not.toHaveBeenCalled();
+});
+
 test("Feed lets the author choose the post destination before submitting", async () => {
 	vi.mocked(publish).mockResolvedValue(postId.parse(7));
 	const onPosted = compose(null);
 	const destination = await screen.findByLabelText("Post to channel");
 	expect(destination.textContent).toContain("General");
 	fireEvent.click(destination);
-	fireEvent.click(await screen.findByRole("menuitem", { name: "Design" }));
+	fireEvent.click(
+		await screen.findByRole("menuitem", {
+			name: /^Restricted channel\s*Design$/,
+		}),
+	);
 	const submit = screen.getByRole("button", { name: "Post" });
 	expect(submit.hasAttribute("disabled")).toBe(true);
 	fireEvent.change(screen.getByLabelText("Write a post"), {

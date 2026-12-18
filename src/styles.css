@@ -10,6 +10,7 @@
 
 :root {
   --ui-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ui-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ui-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ui-feedback: 100ms;
   --ui-press: 140ms;
@@ -231,26 +232,33 @@
     }
   }
 
+  /* Keep the edge outside the button box, as on primary buttons. */
   .ui-frosted {
     background-color: rgb(255 255 255 / 68%);
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
-    box-shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 1px 2px -1px rgb(0 0 0 / 8%);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 5%),
+      0 1px 3px rgb(0 0 0 / 8%),
+      0 1px 2px -1px rgb(0 0 0 / 8%);
   }
 
   .dark .ui-frosted {
     background-color: rgb(255 255 255 / 6%);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 12%);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .ui-frosted:hover:not(:disabled) {
-      box-shadow: 0 4px 8px -2px rgb(0 0 0 / 10%), 0 1px 3px rgb(0 0 0 / 8%);
+      box-shadow:
+        0 0 0 1px rgb(0 0 0 / 5%),
+        0 4px 8px -2px rgb(0 0 0 / 10%),
+        0 1px 3px rgb(0 0 0 / 8%);
     }
 
     .dark .ui-frosted:hover:not(:disabled) {
       background-color: rgb(255 255 255 / 10%);
-      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 17%);
     }
   }
 
@@ -364,7 +372,7 @@
     transform: rotate(90deg);
   }
 
-  .ui-copy-icon > svg {
+  :is(.ui-copy-icon, .ui-composer-icon) > svg {
     grid-area: 1 / 1;
     transition: opacity var(--ui-press) var(--ui-ease-out);
   }
@@ -395,6 +403,40 @@
     --enter: var(--ui-dialog);
     --exit: 160ms;
     transform-origin: center;
+  }
+
+  .ui-composer {
+    --composer-top: 12dvh;
+    --composer-limit: 80dvh;
+    --composer-width: 40rem;
+    --composer-height: clamp(6rem, 18dvh, 10rem);
+  }
+
+  .ui-composer:is([data-expanded], [data-resizing]) {
+    --composer-top: 5dvh;
+    --composer-limit: 90dvh;
+    --composer-width: 56rem;
+    --composer-height: 58dvh;
+  }
+
+  .ui-composer:not([data-resizing]) .ui-composer-frame {
+    visibility: hidden;
+  }
+
+  .ui-composer[data-resizing] textarea {
+    clip-path: inset(0);
+  }
+
+  .ui-composer[data-resizing]:not([data-expanded]) {
+    .ui-composer-frame { transform: var(--compact-frame); }
+    :is([data-corner], [role="alert"]) { translate: var(--compact-offset); }
+    textarea { clip-path: var(--compact-clip); }
+  }
+
+  .ui-composer[data-resizing="active"] :is(.ui-composer-frame, [data-corner], [role="alert"]) {
+    transition-property: transform, translate, clip-path;
+    transition-duration: var(--ui-dialog);
+    transition-timing-function: var(--ui-ease-in-out);
   }
 
   .ui-sheet {
@@ -449,7 +491,7 @@
   }
 
   .ui-popup[data-instant],
-  :root[data-keyboard] :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop, .ui-press, .ui-control, .ui-row, .ui-channel-list, .ui-switch-thumb, .ui-disclosure, .ui-copy-icon > svg) {
+  :root[data-keyboard] :is(.ui-popup, .ui-dialog, .ui-sheet, .ui-backdrop, .ui-press, .ui-control, .ui-row, .ui-channel-list, .ui-switch-thumb, .ui-disclosure, .ui-copy-icon > svg, .ui-composer-icon > svg) {
     transition: none;
   }
 }

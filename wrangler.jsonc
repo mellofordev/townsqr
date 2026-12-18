@@ -5,7 +5,15 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
-  "main": "@tanstack/react-start/server-entry",
+  "main": "src/worker.ts",
+  "durable_objects": {
+    "bindings": [
+      { "name": "WORKSPACE_ROOMS", "class_name": "WorkspaceRoom" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["WorkspaceRoom"] }
+  ],
   "d1_databases": [
     {
       "binding": "CORE_DB",

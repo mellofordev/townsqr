@@ -3,6 +3,7 @@ import { Miniflare } from "miniflare";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getCoreDb, getWorkspaceDb } from "#/db/index.ts";
 import { organization, organizationMember } from "#/db/schema.ts";
+import { getAccountInfo } from "#/lib/account.ts";
 import { getAuthProviders } from "#/lib/auth-session.ts";
 import { acceptOrganizationInvite } from "#/lib/invites.ts";
 import {
@@ -16,8 +17,11 @@ import {
 	createChannel,
 	deleteChannel,
 	createWorkspace,
+	getChannelAccess,
 	getWorkspaceSummary,
+	renameChannel,
 	switchWorkspace,
+	updateChannelAccess,
 } from "#/lib/workspace.ts";
 import { createRequestContext } from "#/server/context.ts";
 import type { AppEnv } from "#/server/env.ts";
@@ -157,6 +161,16 @@ async function login(name: string, action = "sign-up") {
 function setup(name: string) {
 	return createWorkspace({ data: { name } });
 }
+
+test("account settings require a session and expose only sign-in methods and the join date", async () => {
+	await expect(getAccountInfo()).rejects.toMatchObject({ status: 401 });
+	await login("profile");
+	expect(await getAccountInfo()).toEqual({
+		hasGoogle: false,
+		hasPassword: true,
+		createdAt: expect.any(Date),
+	});
+});
 
 test("workspace creation is idempotent, joins select a membership, and switching requires membership", async () => {
 	await login("alice");
@@ -496,6 +510,105 @@ test("deletion is author-only, preserving other replies until the last one is re
 	expect((await feed()).map((p) => p.id)).toEqual([other]);
 });
 
+test("channel settings and grants are scoped to managers and current workspace members", async () => {
+	const owner = await login("owner");
+	const { organizationId } = await setup("Studio");
+	await createChannel({ data: { organizationId, name: "Support" } });
+	const studio = await getWorkspaceSummary();
+	expect.assert(studio?.inviteCode);
+	const general = studio.channels.find((channel) => channel.slug === "general");
+	const support = studio.channels.find((channel) => channel.slug === "support");
+	expect.assert(general && support);
+	const channelId = support.id;
+	const data = { organizationId, channelId };
+	const access = () => getChannelAccess({ data });
+	const setAccess = (memberIds: string[] | null) =>
+		updateChannelAccess({ data: { ...data, memberIds } });
+	const rename = (name: string) => renameChannel({ data: { ...data, name } });
+	await expect(rename("General")).rejects.toMatchObject({ status: 409 });
+	await expect(rename("   ")).rejects.toThrow();
+	expect(await rename("  Project   team ")).toEqual({ slug: "project-team" });
+	expect((await getWorkspaceSummary())?.channels).toContainEqual({
+		id: support.id,
+		name: "Project team",
+		slug: "project-team",
+		restricted: false,
+	});
+	const member = await login("member");
+	await setup("Elsewhere");
+	const [other] = await getCoreDb(env)
+		.select()
+		.from(organizationMember)
+		.then((rows) =>
+			rows.filter((row) => row.organizationId !== organizationId),
+		);
+	await expect(access()).rejects.toMatchObject({ status: 404 });
+	await acceptOrganizationInvite({ data: { inviteCode: studio.inviteCode } });
+	await expect(access()).rejects.toMatchObject({ status: 403 });
+	await expect(setAccess([])).rejects.toMatchObject({ status: 403 });
+	await expect(rename("Changed")).rejects.toMatchObject({ status: 403 });
+	const write = () =>
+		publish({
+			data: {
+				organizationId,
+				target: { kind: "channel", channelId },
+				body: "Draft",
+			},
+		});
+	const root = await write();
+	const reply = () =>
+		publish({
+			data: {
+				organizationId,
+				target: { kind: "reply", parentId: root },
+				body: "Reply",
+			},
+		});
+	const react = (active: boolean) =>
+		setReaction({
+			data: { organizationId, postId: root, emoji: "👍", active },
+		});
+	await react(true);
+	const all = () =>
+		getFeed({ data: { organizationId, channelId: null, before: null } });
+	client.cookie = owner;
+	const { members } = await access();
+	expect(members).toHaveLength(2);
+	const selected = members.find((m) => !m.automatic);
+	expect.assert(selected);
+	await expect(setAccess([other.id])).rejects.toMatchObject({ status: 403 });
+	await setAccess([selected.id]);
+	expect(
+		(await access()).members.find((m) => m.id === selected.id)?.selected,
+	).toBe(true);
+	client.cookie = member;
+	expect((await all()).posts[0].id).toBe(root);
+	await reply();
+	client.cookie = owner;
+	await setAccess([]);
+	client.cookie = member;
+	expect((await getWorkspaceSummary())?.channels).toEqual([general]);
+	expect((await all()).posts).toEqual([]);
+	for (const scope of [{ channelId }, { channelId: null, postId: root }]) {
+		expect(
+			(await getFeed({ data: { organizationId, ...scope, before: null } }))
+				.posts,
+		).toEqual([]);
+	}
+	await expect(write()).rejects.toMatchObject({ status: 404 });
+	await expect(reply()).rejects.toMatchObject({ status: 404 });
+	await expect(react(true)).rejects.toMatchObject({ status: 404 });
+	await react(false);
+	await expect(
+		deletePost({ data: { organizationId, postId: root } }),
+	).rejects.toMatchObject({ status: 404 });
+	client.cookie = owner;
+	expect((await all()).posts[0].reactions[0].count).toBe(1);
+	await setAccess(null);
+	client.cookie = member;
+	expect((await all()).posts).toHaveLength(2);
+});
+
 test("only admins and owners can delete channels and deletion is scoped to one channel", async () => {
 	const owner = await login("jules");
 	const { organizationId } = await setup("Studio");
@@ -557,4 +670,222 @@ test("only admins and owners can delete channels and deletion is scoped to one c
 	expect((await getWorkspaceSummary())?.channels).toEqual([]);
 	await createChannel({ data: { organizationId, name: "New channel" } });
 	expect((await getWorkspaceSummary())?.channels).toHaveLength(1);
+});
+
+test("knowledge follows its source across grants, soft deletes, and workspace boundaries", async () => {
+	const { searchKnowledge } = await import("#/lib/knowledge.ts");
+	const owner = await login("knowledge-owner");
+	const { organizationId } = await setup("Research");
+	const team = await getWorkspaceSummary();
+	expect.assert(team?.inviteCode);
+	const channelId = team.channels[0].id;
+	const concept = { kind: "project" as const, key: "ATLAS" };
+	const lookup = () => searchKnowledge({ data: { organizationId, concept } });
+	const write = (body: string) =>
+		publish({
+			data: { organizationId, target: { kind: "channel", channelId }, body },
+		});
+	await write("First untagged post");
+	const root = await write(
+		"Shipping [[project: Atlas ]] by [[team:Design]] [[project:ATLAS]]",
+	);
+	const reply = await publish({
+		data: {
+			organizationId,
+			target: { kind: "reply", parentId: root },
+			body: "[[decision:Use navy]] for [[project:atlas]]",
+		},
+	});
+	expect((await lookup()).sources).toMatchObject([
+		{
+			id: reply,
+			threadId: root,
+			replyTo: root,
+			href: `/channels/general?post=${root}#comment-${reply}`,
+		},
+		{
+			id: root,
+			authoredBy: { name: "knowledge-owner" },
+			inChannel: { id: channelId },
+		},
+	]);
+	const source = (await lookup()).sources[1];
+	expect(source.mentions).toHaveLength(2);
+	expect(source.mentions).toContainEqual({
+		kind: "team",
+		label: "Design",
+		key: "design",
+	});
+	expect(source.authoredBy).not.toHaveProperty("account");
+	expect(
+		(await searchKnowledge({ data: { organizationId, term: "untagged" } }))
+			.sources,
+	).toHaveLength(1);
+	const guest = await login("knowledge-guest");
+	await setup("Another workspace");
+	await expect(lookup()).rejects.toMatchObject({ status: 404 });
+	await acceptOrganizationInvite({ data: { inviteCode: team.inviteCode } });
+	expect((await lookup()).sources).toHaveLength(2);
+	client.cookie = owner;
+	await updateChannelAccess({
+		data: { organizationId, channelId, memberIds: [] },
+	});
+	client.cookie = guest;
+	expect((await lookup()).sources).toEqual([]);
+	await expect(write("[[topic:forbidden]]")).rejects.toMatchObject({
+		status: 404,
+	});
+	client.cookie = owner;
+	expect(
+		(
+			await searchKnowledge({
+				data: { organizationId, concept: { kind: "topic", key: "forbidden" } },
+			})
+		).sources,
+	).toEqual([]);
+	await deletePost({ data: { organizationId, postId: root } });
+	expect((await lookup()).sources.map((s) => s.id)).toEqual([reply]);
+	const edges = () =>
+		env.WORKSPACE_DB_001.prepare(
+			"select count(*) as n from post_concept",
+		).first("n");
+	expect(await edges()).toBe(2);
+	await deleteChannel({ data: { organizationId, channelId } });
+	expect(await edges()).toBe(0);
+});
+
+test("live updates and huddle signals are limited to authorized channels", async () => {
+	const { enableRoom } = await import("./room-worker.ts");
+	const { upgrade } = await import("#/server/realtime.ts");
+	await enableRoom(mf, env);
+	const owner = await login("room-owner");
+	const { organizationId } = await setup("Live");
+	await createChannel({ data: { organizationId, name: "Other" } });
+	const team = await getWorkspaceSummary();
+	expect.assert(team?.inviteCode);
+	const [general, other] = team.channels;
+	const origin = "http://localhost:3000";
+	const open = (cookie: string, channel = general, site = origin) =>
+		upgrade(
+			new Request(
+				`${origin}/api/realtime?workspace=${organizationId}&channel=${channel.id}`,
+				{
+					headers: {
+						cookie,
+						origin: site,
+						Upgrade: "websocket",
+						"X-Viewer": "spoof",
+					},
+				},
+			),
+			env,
+		);
+	const connect = async (cookie: string, channel = general) => {
+		const response = await open(cookie, channel);
+		expect(response.status).toBe(101);
+		const ws = (response as import("miniflare").Response).webSocket;
+		expect.assert(ws);
+		const events: import("#/lib/realtime.ts").RoomEvent[] = [];
+		const closed = vi.fn();
+		ws.addEventListener("close", (event) => closed(event.code));
+		ws.addEventListener("message", (event) =>
+			events.push(JSON.parse(String(event.data))),
+		);
+		ws.accept();
+		const send = (payload: object) => ws.send(JSON.stringify(payload));
+		return { ws, events, send, closed };
+	};
+	expect((await open("")).status).toBe(401);
+	expect((await open(owner, general, "https://not-town.example")).status).toBe(
+		403,
+	);
+	const guest = await login("room-guest");
+	expect((await open(guest)).status).toBe(404);
+	await acceptOrganizationInvite({ data: { inviteCode: team.inviteCode } });
+	const a = await connect(owner);
+	const b = await connect(guest);
+	const outside = await connect(owner, other);
+	const publishPost = () =>
+		publish({
+			data: {
+				organizationId,
+				target: { kind: "channel", channelId: general.id },
+				body: "Text stays in D1",
+			},
+		});
+	const root = await publishPost();
+	const reply = await publish({
+		data: {
+			organizationId,
+			target: { kind: "reply", parentId: root },
+			body: "Synchronized comment",
+		},
+	});
+	for (const active of [true, false]) {
+		await setReaction({
+			data: { organizationId, postId: root, emoji: "👍", active },
+		});
+	}
+	await deletePost({ data: { organizationId, postId: reply } });
+	await vi.waitFor(() =>
+		expect(a.events.filter((event) => event.type === "feed.changed")).toEqual(
+			Array(5).fill({ type: "feed.changed" }),
+		),
+	);
+	expect(outside.events.some((e) => e.type === "feed.changed")).toBe(false);
+	a.send({ type: "join", name: "spoof" });
+	await vi.waitFor(() =>
+		expect(b.events.at(-1)).toMatchObject({
+			type: "huddle",
+			count: 1,
+			peers: [],
+		}),
+	);
+	b.send({ type: "join" });
+	await vi.waitFor(() =>
+		expect(a.events.at(-1)).toMatchObject({ type: "huddle", count: 2 }),
+	);
+	const roster = a.events.at(-1);
+	expect.assert(roster?.type === "huddle");
+	const peer = roster.peers.find((p) => p.name === "room-guest");
+	expect.assert(peer);
+	const signal = { type: "offer", sdp: "test offer" };
+	a.send({ type: "signal", to: peer.id, signal, from: "spoof" });
+	await vi.waitFor(() =>
+		expect(b.events).toContainEqual({
+			type: "signal",
+			from: roster.self,
+			signal,
+		}),
+	);
+	b.send({ type: "mute", muted: true });
+	await vi.waitFor(() =>
+		expect(a.events.at(-1)).toMatchObject({
+			peers: expect.arrayContaining([
+				expect.objectContaining({ id: peer.id, muted: true }),
+			]),
+		}),
+	);
+	expect(outside.events).toEqual([
+		{ type: "huddle", count: 0, self: null, peers: [] },
+	]);
+	a.events.length = 0;
+	client.cookie = owner;
+	await updateChannelAccess({
+		data: { organizationId, channelId: general.id, memberIds: [] },
+	});
+	await vi.waitFor(() => expect(b.closed).toHaveBeenCalledWith(4003));
+	expect((await open(guest)).status).toBe(404);
+	await vi.waitFor(() =>
+		expect(a.events).toContainEqual(
+			expect.objectContaining({
+				type: "huddle",
+				count: 1,
+				peers: [expect.objectContaining({ name: "room-owner" })],
+			}),
+		),
+	);
+	a.send({ type: "feed.changed" });
+	await vi.waitFor(() => expect(a.closed).toHaveBeenCalledWith(1008));
+	outside.ws.close();
 });

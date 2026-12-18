@@ -1,7 +1,35 @@
+import { eq, inArray, or, sql } from "drizzle-orm";
+import {
+	channelMember,
+	organizationChannel,
+	post,
+} from "#/db/schema/workspace.ts";
 import { appError } from "#/server/errors.ts";
 
 export function canManageWorkspace(role: string) {
 	return role === "owner" || role === "admin";
+}
+
+type Membership = { memberId: string; memberRole: string };
+
+export function visibleChannel(workspace: Membership) {
+	if (canManageWorkspace(workspace.memberRole)) return undefined;
+	return or(
+		eq(organizationChannel.restricted, false),
+		inArray(
+			organizationChannel.id,
+			sql`(select channel_id from ${channelMember} where member_id = ${workspace.memberId})`,
+		),
+	);
+}
+
+export function visiblePost(workspace: Membership) {
+	const allowed = visibleChannel(workspace);
+	if (!allowed) return sql`1`;
+	return inArray(
+		post.channelId,
+		sql`(select id from ${organizationChannel} where ${allowed})`,
+	);
 }
 
 export function assertCanManageWorkspace(role: string) {

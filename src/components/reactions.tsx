@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
+import { SmileyIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { SmilePlus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -87,7 +87,7 @@ export function ReactionPicker({
 	);
 	const content = (
 		<>
-			<SmilePlus />
+			<SmileyIcon className={compact ? "size-4.5" : undefined} />
 			{!compact && "React"}
 		</>
 	);

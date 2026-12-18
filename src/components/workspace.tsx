@@ -1,4 +1,18 @@
 import { Collapsible } from "@base-ui/react/collapsible";
+import {
+	ArrowLeftIcon,
+	CaretRightIcon,
+	CheckIcon,
+	CopyIcon,
+	DotsThreeIcon,
+	GearSixIcon,
+	NewspaperIcon,
+	NotePencilIcon,
+	PlusIcon,
+	SlidersHorizontalIcon,
+	UserPlusIcon,
+	UsersIcon,
+} from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	Link,
@@ -7,22 +21,12 @@ import {
 	useNavigate,
 	useRouter,
 } from "@tanstack/react-router";
-import {
-	ArrowLeft,
-	Check,
-	ChevronRight,
-	Copy,
-	Hash,
-	Newspaper,
-	Plus,
-	SlidersHorizontal,
-	SquarePen,
-	UserPlus,
-} from "lucide-react";
 import { useRef, useState } from "react";
+import { ChannelIcon } from "#/components/channel-icon.tsx";
 import { NewPostDialog } from "#/components/composer.tsx";
-import { DeleteMenu } from "#/components/delete-menu.tsx";
 import { Feed, type FeedDisplay } from "#/components/feed.tsx";
+import { Knowledge } from "#/components/knowledge.tsx";
+import { LiveRoom } from "#/components/live-room.tsx";
 import { WorkspaceShell } from "#/components/shell.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -37,6 +41,7 @@ import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
+	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -59,13 +64,12 @@ type View = { workspace: Workspace; channel: Channel | null };
 
 export function WorkspacePage({
 	workspace: initial,
-	channel,
+	channel: initialChannel,
 	postId,
 }: View & { postId?: PostId }) {
 	const { data } = useQuery({
 		...workspaceOptions(initial.user.id),
 		initialData: initial,
-		refetchInterval: 30_000,
 	});
 	const viewport = useRef<HTMLElement>(null);
 	const [composing, setComposing] = useState(false);
@@ -86,8 +90,19 @@ export function WorkspacePage({
 		groupByDay: false,
 	});
 	const workspace = data?.id === initial.id ? data : initial;
-	if (channel && !workspace.channels.some((item) => item.id === channel.id))
-		return <Navigate to="/" replace />;
+	const channel =
+		workspace.channels.find((item) => item.id === initialChannel?.id) ?? null;
+	if (initialChannel && !channel) return <Navigate to="/" replace />;
+	if (channel && channel.slug !== initialChannel?.slug) {
+		return (
+			<Navigate
+				to="/channels/$channelId"
+				params={{ channelId: channel.slug }}
+				search={{ post: postId }}
+				replace
+			/>
+		);
+	}
 	const canPost = workspace.channels.length > 0;
 	return (
 		<WorkspaceShell
@@ -111,12 +126,12 @@ export function WorkspacePage({
 							className="min-w-0 shrink gap-1.5 px-2 text-muted-foreground"
 							onClick={goBack}
 						>
-							<ArrowLeft />
+							<ArrowLeftIcon />
 							<span className="truncate">
 								{channel ? `#${channel.name}` : "Feed"}
 							</span>
 						</Button>
-						<ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />
+						<CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
 						<h1 className="shrink-0 px-1 text-md font-medium">Post</h1>
 					</>
 				)
@@ -124,32 +139,36 @@ export function WorkspacePage({
 			title={
 				<>
 					{channel && (
-						<Hash className="ml-1 size-4 shrink-0 text-muted-foreground" />
+						<ChannelIcon
+							channel={channel}
+							className="ml-1 size-4 shrink-0 text-muted-foreground"
+						/>
 					)}
 					<h1 className="truncate px-1 text-md font-medium">
 						{channel?.name ?? "Feed"}
 					</h1>
 					{channel && workspace.canManageChannels && (
-						<DeleteMenu
-							key={channel.id}
-							workspace={workspace}
-							target={{ kind: "channel", channel }}
-						/>
+						<ChannelMenu channel={channel} />
 					)}
 				</>
 			}
 			actions={
 				<>
+					<LiveRoom
+						key={JSON.stringify([workspace.id, workspace.user.id, channel?.id])}
+						workspace={workspace}
+						channel={channel}
+					/>
 					{!postId && <DisplayMenu display={display} onChange={setDisplay} />}
 					{canPost && (
 						<Button
 							onClick={newPost}
 							size="sm"
 							aria-label="New post"
-							className="ml-1 pr-3 pl-2.5 max-[28rem]:w-7 max-[28rem]:p-0"
+							className="ml-1 pr-3 pl-2.5 max-[28rem]:aspect-square max-[28rem]:p-0"
 						>
-							<SquarePen className="min-[28rem]:hidden" />
-							<Plus className="max-[28rem]:hidden" />
+							<NotePencilIcon className="min-[28rem]:hidden" />
+							<PlusIcon className="max-[28rem]:hidden" />
 							<span className="max-[28rem]:hidden">New post</span>
 						</Button>
 					)}
@@ -161,7 +180,7 @@ export function WorkspacePage({
 				viewport={viewport}
 				postId={postId}
 				onNewPost={newPost}
-				key={workspace.id + (channel?.id ?? "")}
+				key={`feed-${workspace.id}-${channel?.id ?? ""}`}
 				workspace={workspace}
 				channel={channel}
 			/>
@@ -179,6 +198,46 @@ export function WorkspacePage({
 				/>
 			)}
 		</WorkspaceShell>
+	);
+}
+
+export function ChannelMenu({ channel }: { channel: Channel }) {
+	const params = { channelId: channel.id };
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				render={
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						aria-label="Channel actions"
+						className="text-muted-foreground"
+					/>
+				}
+			>
+				<DotsThreeIcon weight="bold" />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="start" className="w-48">
+				<DropdownMenuItem
+					render={<Link to="/settings/channels/$channelId" params={params} />}
+				>
+					<GearSixIcon className="text-muted-foreground" />
+					Manage channel
+				</DropdownMenuItem>
+				<DropdownMenuItem
+					render={
+						<Link
+							to="/settings/channels/$channelId"
+							params={params}
+							search={{ tab: "access" }}
+						/>
+					}
+				>
+					<UsersIcon className="text-muted-foreground" />
+					Manage access
+				</DropdownMenuItem>
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }
 
@@ -206,7 +265,7 @@ function DisplayMenu({
 						/>
 					}
 				>
-					<SlidersHorizontal />
+					<SlidersHorizontalIcon />
 				</TooltipTrigger>
 				<TooltipContent side="bottom">Display options</TooltipContent>
 			</Tooltip>
@@ -219,7 +278,8 @@ function DisplayMenu({
 					checked={display.groupByDay}
 					onCheckedChange={(groupByDay) => onChange({ ...display, groupByDay })}
 				>
-					Group by date {display.groupByDay && <Check className="ml-auto" />}
+					Group by date{" "}
+					{display.groupByDay && <CheckIcon className="ml-auto" />}
 				</DropdownMenuCheckboxItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
@@ -263,7 +323,7 @@ function Navigation({
 								/>
 							}
 						>
-							<SquarePen className="size-4" />
+							<NotePencilIcon className="size-4" />
 						</TooltipTrigger>
 						<TooltipContent side="bottom">New post</TooltipContent>
 					</Tooltip>
@@ -275,9 +335,10 @@ function Navigation({
 				activeOptions={{ exact: true }}
 				onClick={close}
 			>
-				<Newspaper className="size-4" />
+				<NewspaperIcon className="size-4" />
 				Feed
 			</Link>
+			<Knowledge workspace={workspace} className={link(false)} close={close} />
 			<Collapsible.Root
 				defaultOpen
 				className="mt-5 flex min-h-0 flex-1 flex-col"
@@ -285,7 +346,7 @@ function Navigation({
 				<div className="mb-0.5 flex shrink-0 items-center justify-between pr-1">
 					<Collapsible.Trigger className="ui-row flex h-7 min-w-0 flex-1 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-10">
 						Channels
-						<ChevronRight aria-hidden="true" className="ui-disclosure size-3" />
+						<CaretRightIcon className="ui-disclosure size-3" />
 					</Collapsible.Trigger>
 					{workspace.canManageChannels && (
 						<CreateChannel workspace={workspace} close={close} />
@@ -300,7 +361,7 @@ function Navigation({
 							onClick={close}
 							className={link(channel?.id === item.id)}
 						>
-							<Hash />
+							<ChannelIcon channel={item} />
 							<span className="truncate">{item.name}</span>
 						</Link>
 					))}
@@ -363,7 +424,7 @@ function CreateChannel({
 						/>
 					}
 				>
-					<Plus />
+					<PlusIcon />
 				</TooltipTrigger>
 				<TooltipContent>Create channel</TooltipContent>
 			</Tooltip>
@@ -427,15 +488,15 @@ function Invite({ code }: { code: string }) {
 					/>
 				}
 			>
-				<UserPlus />
+				<UserPlusIcon />
 				Invite people
 			</DialogTrigger>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Invite people</DialogTitle>
 					<DialogDescription>
-						Anyone with the link or code can join this workspace and see all
-						channels.
+						Anyone with the link or code can join this workspace. Restricted
+						channels require separate access.
 					</DialogDescription>
 				</DialogHeader>
 				<div className="grid gap-2">
@@ -454,8 +515,8 @@ function Invite({ code }: { code: string }) {
 						className="ui-copy-icon grid"
 						data-copied={copy.isSuccess}
 					>
-						<Copy />
-						<Check />
+						<CopyIcon />
+						<CheckIcon />
 					</span>
 					<span aria-live="polite">
 						{copy.isSuccess ? "Link copied" : "Copy invite link"}

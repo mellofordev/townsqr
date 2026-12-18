@@ -1,5 +1,5 @@
+import { ChatCircleDotsIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { MessageCircle } from "lucide-react";
 import { ComingSoon, WorkspaceShell } from "#/components/shell.tsx";
 import { requireWorkspaceRoute } from "#/lib/route-guards.ts";
 
@@ -35,7 +35,7 @@ function DirectMessages() {
 			}
 		>
 			<ComingSoon
-				icon={<MessageCircle />}
+				icon={<ChatCircleDotsIcon />}
 				title="Direct messages are on the way"
 			>
 				Message teammates one-on-one, outside of channels.
