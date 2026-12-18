@@ -108,6 +108,12 @@ export function useMediaViewer(items: MediaItem[]) {
 		items: MediaItem[];
 		index: number;
 	} | null>(null);
+	// A removal can be a permission change. Dismiss the whole slideshow
+	// before the lightbox renders or preloads an inaccessible slide.
+	if (viewer) {
+		const visible = new Set(items.map((item) => item.url));
+		if (viewer.items.some((item) => !visible.has(item.url))) setViewer(null);
+	}
 	return {
 		open: (index: number) => setViewer({ items, index }),
 		viewer: viewer && (
