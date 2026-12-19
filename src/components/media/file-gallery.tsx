@@ -7,7 +7,7 @@ import {
 	FilePdfIcon,
 	FileTextIcon,
 } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
+import { Link, useHydrated } from "@tanstack/react-router";
 import { MediaPreview, useMediaViewer } from "#/components/media/preview.tsx";
 import { attachmentSource, fileSize } from "#/lib/attachments.ts";
 import type { Attachment } from "#/types/attachments.ts";
@@ -49,6 +49,7 @@ export function FileGallery({
 	workspaceId: WorkspaceId;
 	sources: KnowledgeSource[];
 }) {
+	const hydrated = useHydrated();
 	const files = sources.flatMap((source) =>
 		source.attachments.map((file) => ({
 			file,
@@ -113,7 +114,11 @@ export function FileGallery({
 								params={{ channelSlug: channel.slug }}
 								search={{ post: source.threadId }}
 								hash={source.replyTo ? `comment-${source.id}` : undefined}
-								title={`View message by ${source.authoredBy.name} in #${channel.name} · ${source.createdAt.toLocaleDateString()}`}
+								title={
+									hydrated
+										? `View message by ${source.authoredBy.name} in #${channel.name} · ${source.createdAt.toLocaleDateString()}`
+										: undefined
+								}
 								aria-label={`View ${file.name} in #${channel.name}`}
 								className="ui-control inline-flex max-w-full items-center gap-1 rounded px-0.5 py-0.5 align-top text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 							>

@@ -25,7 +25,6 @@ import {
 	changeSharedInvite,
 	createWorkspaceInvitation,
 } from "#/functions/workspace-admin.ts";
-import { mutationToast } from "#/lib/mutation-toast.ts";
 import type { WorkspaceAccessData as Access } from "#/types/access.ts";
 import { invitationEmail, type SharedInviteAction } from "#/types/access.ts";
 import type { WorkspaceId } from "#/types/model.ts";
@@ -120,13 +119,17 @@ export function NewInvitation({
 }) {
 	const create = useMutation({
 		mutationFn: (email: string) =>
-			createWorkspaceInvitation({ data: { organizationId, email } }),
-		...mutationToast<string>({
-			loading: "Creating invite link…",
-			success: "Individual invite link created.",
-			error:
-				"Could not create the link. Check the email and pending invitations.",
-		}),
+			toast
+				.promise(
+					createWorkspaceInvitation({ data: { organizationId, email } }),
+					{
+						loading: "Creating invite link…",
+						success: "Individual invite link created.",
+						error:
+							"Could not create the link. Check the email and pending invitations.",
+					},
+				)
+				.unwrap(),
 		onSuccess: refresh,
 		onError: () => void refresh(),
 	});

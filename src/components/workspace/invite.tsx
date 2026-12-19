@@ -1,5 +1,6 @@
 import { CopyIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Dialog,
@@ -11,7 +12,6 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import { mutationToast } from "#/lib/mutation-toast.ts";
 
 export function CopyInviteLink({
 	code,
@@ -25,13 +25,16 @@ export function CopyInviteLink({
 			navigator.clipboard.writeText(
 				`${window.location.origin}/join?inviteCode=${encodeURIComponent(code)}`,
 			),
-		...mutationToast<void>({
-			loading: "Copying invite link…",
-			success: "Invite link copied.",
-			error: compact
-				? "Could not copy the link. Check your clipboard permissions."
-				: "Could not copy the link. Select the invite code to copy it manually.",
-		}),
+		onSuccess: () => {
+			toast.success("Invite link copied.");
+		},
+		onError: () => {
+			toast.error(
+				compact
+					? "Could not copy the link. Check your clipboard permissions."
+					: "Could not copy the link. Select the invite code to copy it manually.",
+			);
+		},
 	});
 	return (
 		<Button

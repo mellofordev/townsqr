@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useHydrated } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { conceptSpans } from "#/lib/ontology.ts";
@@ -86,6 +86,7 @@ export function PostText({
 }
 
 export function SourceLink({ source }: { source: KnowledgeSource }) {
+	const hydrated = useHydrated();
 	const { authoredBy, inChannel, id, threadId, replyTo } = source;
 	return (
 		<Link
@@ -108,10 +109,12 @@ export function SourceLink({ source }: { source: KnowledgeSource }) {
 					className="shrink-0 text-xs text-muted-foreground"
 					dateTime={source.createdAt.toISOString()}
 				>
-					{source.createdAt.toLocaleDateString(undefined, {
-						month: "short",
-						day: "numeric",
-					})}
+					{hydrated
+						? source.createdAt.toLocaleDateString(undefined, {
+								month: "short",
+								day: "numeric",
+							})
+						: source.createdAt.toISOString().slice(0, 10)}
 				</time>
 			</span>
 			<p className="mt-1.5 line-clamp-3 whitespace-pre-wrap [overflow-wrap:anywhere]">

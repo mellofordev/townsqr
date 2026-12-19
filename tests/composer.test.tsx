@@ -7,10 +7,10 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react";
+import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
 import { CommentComposer } from "#/components/composer/comment-composer.tsx";
 import { NewPostDialog } from "#/components/composer/new-post-dialog.tsx";
-import { Toaster } from "#/components/ui/sonner.tsx";
 import { findPeople, publish, publishWithFiles } from "#/functions/feed.ts";
 import { channelId, postId, workspaceId } from "#/types/model.ts";
 import type { Post } from "#/types/posts.ts";

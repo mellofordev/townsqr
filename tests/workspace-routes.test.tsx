@@ -1,10 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-	createMemoryHistory,
-	createRouter,
-	RouterProvider,
-} from "@tanstack/react-router";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import {
 	act,
 	cleanup,
@@ -14,9 +10,9 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
+import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
 import { NameForm } from "#/components/settings/name-form.tsx";
-import { Toaster } from "#/components/ui/sonner.tsx";
 import { getAccountInfo, updateAvatar } from "#/functions/account.ts";
 import { getCurrentSession } from "#/functions/auth-session.ts";
 import {
@@ -28,6 +24,7 @@ import { searchKnowledge } from "#/functions/knowledge.ts";
 import { getWorkspaceSummary } from "#/functions/workspace.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { openRoomSocket } from "#/lib/room-socket.ts";
+import { getRouter } from "#/router.tsx";
 import { routeTree } from "#/routeTree.gen";
 import { workspaceKeys } from "#/store/query-keys.ts";
 import { channelId, postId, workspaceId } from "#/types/model.ts";
@@ -100,17 +97,13 @@ function renderWorkspace(
 		hasGoogle: !hasPassword,
 		hasPassword,
 	});
-	const queryClient = new QueryClient();
-	const router = createRouter({
-		routeTree,
-		context: { queryClient },
+	const router = getRouter();
+	router.update({
+		context: router.options.context,
 		history: createMemoryHistory({ initialEntries: [url] }),
 	});
-	render(
-		<QueryClientProvider client={queryClient}>
-			<RouterProvider router={router} />
-		</QueryClientProvider>,
-	);
+	const { queryClient } = router.options.context;
+	render(<RouterProvider router={router} />);
 	return { workspace, queryClient, router };
 }
 
@@ -226,18 +219,57 @@ test("Files hides a revoked channel even if its previous page is still cached", 
 	expect(searchKnowledge).toHaveBeenCalledTimes(2);
 });
 
-test("sidebar state survives page navigation without another workspace read or socket", async () => {
+test("the sidebar stays mounted across pages without a collapse button", async () => {
 	renderWorkspace("member", { url: "/" });
-	fireEvent.click(await screen.findByRole("button", { name: "Hide sidebar" }));
+	const navigation = await screen.findByRole("navigation", {
+		name: "Channels",
+	});
+	expect(
+		screen.queryByRole("button", { name: /^(show|hide) sidebar$/i }),
+	).toBeNull();
+	expect(screen.getByRole("button", { name: "Open navigation" })).toBeTruthy();
+	const rail = screen.getByRole("navigation", { name: "Sections" });
 	fireEvent.click(screen.getByRole("link", { name: "Ontology" }));
 	await screen.findByRole("heading", { name: "Ontology" });
-	expect(
-		screen
-			.getByRole("button", { name: "Show sidebar" })
-			.getAttribute("aria-expanded"),
-	).toBe("false");
+	expect(screen.getByRole("navigation", { name: "Channels" })).toBe(navigation);
+	expect(screen.getByRole("navigation", { name: "Sections" })).toBe(rail);
+	expect(searchKnowledge).toHaveBeenCalledOnce();
 	expect(getWorkspaceSummary).toHaveBeenCalledOnce();
 	expect(openRoomSocket).toHaveBeenCalledOnce();
+});
+
+test("a late response cannot replace a newer destination or reset channel navigation", async () => {
+	let finish = () => {};
+	const gate = new Promise<void>((resolve) => {
+		finish = resolve;
+	});
+	vi.mocked(searchKnowledge).mockImplementationOnce(async () => {
+		await gate;
+		return {
+			organizationId: workspaceId.parse("studio"),
+			sources: [],
+			before: undefined,
+		};
+	});
+	const { router } = renderWorkspace("member", { url: "/" });
+	const navigation = await screen.findByRole("navigation", {
+		name: "Channels",
+	});
+	const channels = within(navigation).getByRole("button", { name: "Channels" });
+	fireEvent.click(channels);
+	fireEvent.click(screen.getByRole("link", { name: "Ontology" }));
+	await waitFor(() => expect(searchKnowledge).toHaveBeenCalledOnce());
+	fireEvent.click(screen.getByRole("link", { name: "Files" }));
+	await screen.findByRole("heading", { name: "Files" });
+	await act(async () => {
+		finish();
+		await vi.mocked(searchKnowledge).mock.results[0]?.value;
+	});
+	expect(router.state.location.pathname).toBe("/files");
+	expect(screen.getByRole("heading", { name: "Files" })).toBeTruthy();
+	expect(screen.getByRole("navigation", { name: "Channels" })).toBe(navigation);
+	expect(channels.getAttribute("aria-expanded")).toBe("false");
+	expect(screen.queryByRole("status", { name: "Loading page" })).toBeNull();
 });
 
 test.each([
@@ -250,7 +282,10 @@ test.each([
 	vi.stubGlobal(
 		"ResizeObserver",
 		class {
-			observe() {}
+			observe(element: Element) {
+				// Base UI measures the scroll area after layout animations settle.
+				element.getAnimations ??= () => [];
+			}
 			disconnect() {}
 		},
 	);
@@ -615,8 +650,16 @@ test.each([
 			await gate;
 			return { posts: [], before: null };
 		});
-	const { workspace, queryClient } = renderWorkspace("member", { url });
-	await screen.findByText(files ? "Loading files…" : "Loading posts…");
+	// Keep the socket open on another page while the destination loads.
+	const { workspace, queryClient } = renderWorkspace("member", {
+		url: "/settings/account",
+	});
+	await screen.findByRole("heading", { name: "Account" });
+	const main = screen.getByRole("main");
+	fireEvent.click(screen.getByRole("link", { name: files ? "Files" : "Home" }));
+	await waitFor(() =>
+		expect(files ? searchKnowledge : getFeed).toHaveBeenCalledOnce(),
+	);
 	const prefix = workspaceKeys(workspace.user.id, workspace.id)[
 		files ? "knowledge" : "feed"
 	];
@@ -627,10 +670,18 @@ test.each([
 	});
 	// Hold the stale response until the 100 ms socket debounce has elapsed.
 	await act(async () => {
-		await new Promise((resolve) => setTimeout(resolve, 175));
+		await new Promise((resolve) => setTimeout(resolve, 250));
+	});
+	expect(screen.getByRole("main")).toBe(main);
+	expect(screen.getByRole("heading", { name: "Account" })).toBeTruthy();
+	expect(screen.getByRole("status", { name: "Loading page" })).toBeTruthy();
+	await act(async () => {
 		release();
 		await current?.promise;
 	});
+	await screen.findByRole("heading", { name: files ? "Files" : "Feed" });
+	expect(screen.getByRole("main")).toBe(main);
+	expect(screen.queryByRole("status", { name: "Loading page" })).toBeNull();
 	await waitFor(() =>
 		expect(files ? searchKnowledge : getFeed).toHaveBeenCalledTimes(2),
 	);

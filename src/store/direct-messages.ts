@@ -9,7 +9,7 @@ import {
 	getDirectInbox,
 	getDirectMessages,
 } from "#/functions/direct-messages.ts";
-import { workspaceKeys } from "#/store/query-keys.ts";
+import { routeQueryTiming, workspaceKeys } from "#/store/query-keys.ts";
 import type { DirectHistory as History } from "#/types/direct-messages.ts";
 import type { Workspace } from "#/types/workspace.ts";
 
@@ -44,7 +44,7 @@ export function directMessageOptions(
 			});
 			return mergeHistory(client.getQueryData<History>(queryKey), latest);
 		},
-		gcTime: 0,
+		...routeQueryTiming,
 	});
 }
 
@@ -85,6 +85,6 @@ export function inboxOptions(workspace: Workspace) {
 	return queryOptions({
 		queryKey: [...workspaceKeys(workspace.user.id, workspace.id).dms, "inbox"],
 		queryFn: () => getDirectInbox({ data: { organizationId: workspace.id } }),
-		gcTime: 0,
+		...routeQueryTiming,
 	});
 }

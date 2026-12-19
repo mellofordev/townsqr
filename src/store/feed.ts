@@ -1,6 +1,10 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import {
+	infiniteQueryOptions,
+	type QueryClient,
+	queryOptions,
+} from "@tanstack/react-query";
 import { findPeople, getFeed } from "#/functions/feed.ts";
-import { workspaceKeys } from "#/store/query-keys.ts";
+import { routeQueryTiming, workspaceKeys } from "#/store/query-keys.ts";
 import type { ChannelId, PostId } from "#/types/model.ts";
 import type { Workspace, WorkspaceView } from "#/types/workspace.ts";
 
@@ -22,12 +26,24 @@ export function feedOptions({
 			postId,
 		],
 		initialPageParam: firstPage,
+		staleTime: routeQueryTiming.staleTime,
 		queryFn: ({ pageParam }) =>
 			getFeed({
 				data: { organizationId, channelId, postId, before: pageParam },
 			}),
 		getNextPageParam: (last) => last.before,
 	});
+}
+
+export async function preloadFeed(
+	client: QueryClient,
+	view: WorkspaceView & { postId?: PostId },
+) {
+	const options = feedOptions(view);
+	// A long feed can contain many pages. Show cached posts immediately and
+	// let the mounted query refresh them without blocking Back navigation.
+	if (!client.getQueryData(options.queryKey))
+		await client.prefetchInfiniteQuery(options);
 }
 
 export function mentionOptions(

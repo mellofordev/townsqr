@@ -1,26 +1,56 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useHydrated, useSearch } from "@tanstack/react-router";
+import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { inboxOptions } from "#/store/direct-messages.ts";
+import { useWorkspace } from "#/store/workspace.ts";
 import type { Contact } from "#/types/direct-messages.ts";
 
 export function label(person: Contact) {
 	return person.memberId === null ? "Yourself" : person.name;
 }
 
+export function useDirectory() {
+	const workspace = useWorkspace();
+	const to = useSearch({ strict: false, select: (search) => search.to });
+	const directory = useQuery(inboxOptions(workspace));
+	const people = directory.data ?? [];
+	// A search or a newly arrived message should never switch the composer.
+	const current = people.find(
+		(person) => (person.memberId ?? "self") === (to ?? "self"),
+	);
+	return { directory, people, current, to };
+}
+export function DirectNavigation({ close }: { close?: () => void }) {
+	const { people, current } = useDirectory();
+	return (
+		<nav
+			aria-label="Direct messages"
+			className="workspace-nav flex h-full min-h-0 flex-col px-2 pb-2"
+		>
+			<h2 className="mb-2 flex h-14 shrink-0 items-center pl-2 text-[15px] font-semibold tracking-[-0.01em]">
+				Direct messages
+			</h2>
+			{people.length > 0 && (
+				<ContactList people={people} current={current} close={close} />
+			)}
+		</nav>
+	);
+}
+
 export function ContactList({
 	people,
-	search,
-	onSearch,
 	current,
 	close,
 }: {
 	people: Contact[];
-	search: string;
-	onSearch: (value: string) => void;
 	current?: Contact;
 	close?: () => void;
 }) {
+	const hydrated = useHydrated();
+	const [search, setSearch] = useState("");
 	const term = search.trim().toLowerCase();
 	const matches = people
 		.filter((person) =>
@@ -43,7 +73,7 @@ export function ContactList({
 					placeholder="Search people"
 					className="h-8 pl-8 text-sm"
 					value={search}
-					onChange={(event) => onSearch(event.target.value)}
+					onChange={(event) => setSearch(event.target.value)}
 				/>
 			</div>
 			<div className="min-h-0 overflow-y-auto overscroll-contain">
@@ -63,7 +93,7 @@ export function ContactList({
 								<span className="flex-1 truncate font-medium">
 									{label(person)}
 								</span>
-								{person.latest && (
+								{person.latest && hydrated && (
 									<time
 										className="shrink-0 text-[11px] text-muted-foreground"
 										dateTime={person.latest.createdAt.toISOString()}

@@ -13,15 +13,17 @@ import type { Post } from "#/types/posts.ts";
 function Gallery({ items }: { items: MediaItem[] }) {
 	const { open, viewer } = useMediaViewer(items);
 	const single = items.length === 1;
-	const preview = single
-		? "block max-h-[min(22rem,50dvh)] max-w-full object-contain"
-		: "size-full object-cover";
+	const clip = single && items[0]?.type.startsWith("video/");
+	// Attachments have no intrinsic dimensions until the media request finishes.
+	// Reserve the block size before decoding, including when a preview fails.
 	return (
 		<>
 			<div
 				className={cn(
-					"relative z-10 max-w-[min(100%,28rem)] overflow-hidden rounded-xl",
-					single ? "w-fit" : "grid w-full auto-rows-fr grid-cols-6 gap-1",
+					"relative z-10 w-full max-w-[min(100%,28rem)] overflow-hidden rounded-xl",
+					single && "aspect-[3/2] max-h-[min(22rem,50svh)]",
+					clip && "h-[min(22rem,50svh)] w-fit aspect-auto",
+					!single && "grid auto-rows-fr grid-cols-6 gap-1",
 					items.length === 2 ? "aspect-[2/1]" : !single && "aspect-[4/3]",
 				)}
 			>
@@ -36,6 +38,7 @@ function Gallery({ items }: { items: MediaItem[] }) {
 							onClick={() => open(index)}
 							className={cn(
 								"ui-control relative block min-h-0 min-w-0 max-w-full cursor-zoom-in overflow-hidden bg-foreground/[0.04] outline-none hover:brightness-95 focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring",
+								single && "size-full",
 								!single &&
 									(items.length === 5 && index >= 2
 										? "col-span-2"
@@ -44,7 +47,15 @@ function Gallery({ items }: { items: MediaItem[] }) {
 								video && "cursor-pointer",
 							)}
 						>
-							<MediaPreview item={item} className={preview} />
+							<MediaPreview
+								item={item}
+								className={cn(
+									single
+										? "block size-full object-contain"
+										: "size-full object-cover",
+									clip && "w-auto max-w-full aspect-[auto_9/16]",
+								)}
+							/>
 						</button>
 					);
 				})}

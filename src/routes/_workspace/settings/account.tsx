@@ -43,7 +43,7 @@ function AccountPage() {
 	const { dark, setDark } = useDarkMode();
 	const refreshProfile = () => invalidateProfile(client, user.id);
 	return (
-		<SettingsLayout title="Account" workspace={workspace}>
+		<SettingsLayout title="Account">
 			<nav
 				aria-label="Account settings"
 				className="mb-6 flex gap-6 border-b px-4"

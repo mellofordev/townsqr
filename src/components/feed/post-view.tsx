@@ -5,6 +5,7 @@ import { CommentComposer } from "#/components/composer/comment-composer.tsx";
 import { PostDetail, type Thread } from "#/components/feed/thread.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ProgressiveBlur } from "#/components/ui/progressive-blur.tsx";
+import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { conversations } from "#/lib/posts.ts";
 import { feedOptions } from "#/store/feed.ts";
 import type { PostId } from "#/types/model.ts";
@@ -85,19 +86,6 @@ export function PostView({
 		const sent = view.querySelector(`[data-comment="${renderedId}"]`);
 		if (!sent) return;
 		sent.scrollIntoView({ block: "nearest" });
-		// A single preview takes its natural size once the browser decodes it.
-		// Keep the new reply visible unless the reader has scrolled away.
-		const media = sent.querySelector("img, video");
-		if (!media) return;
-		const event = media instanceof HTMLVideoElement ? "loadedmetadata" : "load";
-		const reveal = () => {
-			const top = sent.getBoundingClientRect().top;
-			const viewport = view.getBoundingClientRect();
-			if (top >= viewport.top && top < viewport.bottom)
-				sent.scrollIntoView({ block: "nearest" });
-		};
-		media.addEventListener(event, reveal, { once: true });
-		return () => media.removeEventListener(event, reveal);
 	}, [renderedId]);
 	if (!ready)
 		return (
@@ -139,15 +127,19 @@ export function PostView({
 	};
 	return (
 		<>
-			<section
-				ref={scroller}
-				aria-label="Post and comments"
-				className="ui-post-view ui-scroller min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+			<ScrollArea
+				viewport={
+					<section
+						ref={scroller}
+						aria-label="Post and comments"
+						className="ui-post-view"
+					/>
+				}
 			>
 				<div className="feed-column min-h-full pb-8">
 					<PostDetail entry={root} source={source} thread={thread} />
 				</div>
-			</section>
+			</ScrollArea>
 			<div
 				ref={footer}
 				className="ui-comment-bar absolute inset-x-0 bottom-0 z-20 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"

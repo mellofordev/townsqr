@@ -1,6 +1,7 @@
 import { CameraIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useRef } from "react";
+import { toast } from "sonner";
 import { Avatar, WorkspaceAvatar } from "#/components/avatar.tsx";
 import { SettingsRow } from "#/components/settings/layout.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -9,7 +10,6 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { mutationToast } from "#/lib/mutation-toast.ts";
 
 type Kind = "photo" | "logo";
 
@@ -84,12 +84,13 @@ export function PictureEditor({
 				throw new Error(`Couldn’t update the ${kind}. Try again.`);
 			});
 		},
-		...mutationToast({
-			loading: `Updating ${label.toLowerCase()}…`,
-			success: (file: File | null) =>
-				`${label} ${file ? "updated" : "removed"}.`,
-			error: (cause) => cause.message,
-		}),
+		onMutate: () => toast.loading(`Updating ${label.toLowerCase()}…`),
+		onSuccess: (_, file, id) => {
+			toast.success(`${label} ${file ? "updated" : "removed"}.`, { id });
+		},
+		onError: (cause, _, id) => {
+			toast.error(cause.message, { id });
+		},
 		gcTime: 0,
 	});
 	const action = image ? `Change ${kind}` : `Upload ${kind}`;

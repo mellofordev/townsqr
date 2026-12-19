@@ -1,15 +1,49 @@
-import { UserPlusIcon, XIcon } from "@phosphor-icons/react";
-import { useId, useRef, useState } from "react";
+import { TrashIcon, UserPlusIcon } from "@phosphor-icons/react";
+import { useRef, useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Checkbox } from "#/components/ui/checkbox.tsx";
-import { Input } from "#/components/ui/input.tsx";
+import {
+	Combobox,
+	ComboboxContent,
+	ComboboxEmpty,
+	ComboboxInput,
+	ComboboxItem,
+	ComboboxList,
+	ComboboxTrigger,
+} from "#/components/ui/combobox.tsx";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+} from "#/components/ui/dialog.tsx";
+import { cn } from "#/lib/utils.ts";
 import type { GrantChange, WorkspaceMember as Member } from "#/types/access.ts";
 import type { Channel } from "#/types/workspace.ts";
 
 // Keep newly revealed controls reachable when editing the last row of the card.
 function revealControls(node: HTMLElement | null) {
 	node?.scrollIntoView?.({ block: "nearest" });
+}
+
+function MemberDetails({ member }: { member: Member }) {
+	return (
+		<>
+			<Avatar name={member.name} image={member.image} small />
+			<span className="min-w-0 flex-1">
+				<span className="block truncate font-medium">{member.name}</span>
+				<span className="block truncate text-xs text-muted-foreground">
+					{member.email}
+				</span>
+			</span>
+			{member.automatic && (
+				<span className="text-xs text-muted-foreground capitalize">
+					{member.role}
+				</span>
+			)}
+		</>
+	);
 }
 
 export function ChannelMembers({
@@ -27,144 +61,169 @@ export function ChannelMembers({
 	saving: boolean;
 	onChange: (change: GrantChange) => void;
 }) {
-	const [open, setOpen] = useState(false);
-	const [filter, setFilter] = useState("");
-	const id = useId();
-	const button = useRef<HTMLButtonElement>(null);
-	const ids = new Set(selected.map((m) => m.id));
-	const term = filter.trim().toLowerCase();
-	const matches = term
-		? members.filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(term))
-		: members;
-	function close() {
-		setOpen(false);
-		setFilter("");
-		button.current?.focus();
+	// Hold the button in place while the menu is open. Checkmarks and saves
+	// update immediately, then the card shows the latest rows on dismissal.
+	const [rowsAtOpen, setRowsAtOpen] = useState<Member[] | null>(null);
+	const [removing, setRemoving] = useState<Member>();
+	const addButton = useRef<HTMLButtonElement>(null);
+	const rows = rowsAtOpen ?? selected;
+	if (!members.length) return null;
+	function requestRemoval(member: Member) {
+		setRowsAtOpen(null);
+		setRemoving(member);
 	}
 	return (
 		<div
 			ref={saving ? revealControls : undefined}
-			className="-mt-1.5 scroll-mb-16 pb-4 sm:pl-6"
+			className={cn(
+				"-mt-1.5 flex scroll-mb-16 items-center gap-1.5 pb-4 sm:gap-2 sm:pl-6",
+				rows.length > 1 && "flex-wrap",
+			)}
 		>
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<p className="text-sm text-muted-foreground">
-					{members.length
-						? "Owners and admins always have access."
-						: "This workspace only has owners and admins. They always have access."}
-				</p>
-				{members.length > 0 && (
-					<Button
-						ref={button}
-						variant="outline"
-						size="sm"
-						aria-expanded={open}
-						aria-controls={open ? id : undefined}
-						aria-label={
-							open
-								? `Close members for #${channel.name}`
-								: `Add members to #${channel.name}`
-						}
-						onClick={() => (open ? close() : setOpen(true))}
-					>
-						{open ? (
-							<>
-								<XIcon />
-								Close
-							</>
-						) : (
-							<>
-								<UserPlusIcon />
-								Add members
-							</>
-						)}
-					</Button>
-				)}
-			</div>
-			{open ? (
-				<fieldset
-					ref={revealControls}
-					id={id}
-					className="mt-3 min-w-0 scroll-mb-20"
-					onKeyDown={(e) => {
-						if (e.key === "Escape") {
-							e.preventDefault();
-							close();
-						}
-					}}
-				>
-					<legend className="sr-only">Members of #{channel.name}</legend>
-					{members.length > 5 && (
-						<Input
-							type="search"
-							aria-label="Find members"
-							placeholder="Find by name or email"
-							className="mb-2 h-8"
-							value={filter}
-							onChange={(e) => setFilter(e.target.value)}
-						/>
-					)}
-					<div className="max-h-60 overflow-y-auto overscroll-contain">
-						{matches.map((m) => (
-							<label
-								key={m.id}
-								className="ui-row flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5"
-							>
-								<Avatar name={m.name} image={m.image} small />
-								<span className="min-w-0 flex-1">
-									<span className="block truncate font-medium">{m.name}</span>
-									<span className="block truncate text-xs text-muted-foreground">
-										{m.email}
+			{rows.length > 0 && (
+				<ul className="contents" aria-label={`Members of #${channel.name}`}>
+					{rows.map((member) => (
+						<li key={member.id} className="flex min-w-0 max-w-full">
+							{member.automatic ? (
+								<span
+									className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-secondary pr-2.5 pl-1 font-medium text-secondary-foreground pointer-coarse:h-10"
+									title={member.email}
+								>
+									<Avatar name={member.name} image={member.image} small />
+									<span className="truncate">{member.name}</span>
+									<span className="text-xs font-normal text-muted-foreground capitalize">
+										{member.role}
 									</span>
 								</span>
-								<Checkbox
-									checked={ids.has(m.id)}
-									disabled={saving}
-									aria-disabled={pending.has(m.id)}
-									onChange={(e) => {
-										if (!pending.has(m.id))
-											onChange({ memberId: m.id, granted: e.target.checked });
-									}}
-								/>
-							</label>
-						))}
-						{!matches.length && (
-							<p className="p-2 text-muted-foreground">No members found.</p>
-						)}
-					</div>
-				</fieldset>
-			) : (
-				!!selected.length && (
-					<div className="mt-3 flex flex-wrap gap-1.5">
-						{selected.slice(0, 5).map((m) => (
-							<span
-								key={m.id}
-								className="flex max-w-full items-center gap-1.5 rounded-full bg-muted py-0.5 pr-0.5 pl-1"
-							>
-								<Avatar
-									name={m.name}
-									image={m.image}
-									small
-									className="size-5"
-								/>
-								<span className="truncate">{m.name}</span>
+							) : (
 								<Button
-									variant="ghost"
-									size="icon-xs"
-									disabled={pending.has(m.id)}
-									aria-label={`Remove ${m.email} from #${channel.name}`}
-									onClick={() => onChange({ memberId: m.id, granted: false })}
+									variant="secondary"
+									className="max-w-full gap-2 pr-2.5 pl-1"
+									title={member.email}
+									disabled={saving || pending.has(member.id)}
+									aria-label={`Remove ${member.name} (${member.email}) from #${channel.name}`}
+									aria-haspopup="dialog"
+									onClick={() => requestRemoval(member)}
 								>
-									<XIcon />
+									<Avatar name={member.name} image={member.image} small />
+									<span className="truncate">{member.name}</span>
+									<TrashIcon className="size-3.5 text-destructive opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100 pointer-coarse:opacity-100" />
 								</Button>
-							</span>
-						))}
-						{selected.length > 5 && (
-							<Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-								+{selected.length - 5} more
-							</Button>
-						)}
+							)}
+						</li>
+					))}
+				</ul>
+			)}
+			<Combobox
+				multiple
+				modal={false}
+				open={rowsAtOpen !== null}
+				autoHighlight
+				items={members}
+				value={selected}
+				itemToStringLabel={(member) => `${member.name} ${member.email}`}
+				itemToStringValue={(member) => member.id}
+				isItemEqualToValue={(a, b) => a.id === b.id}
+				onOpenChange={(open) => setRowsAtOpen(open ? selected : null)}
+				onValueChange={(next) => {
+					const granted = next.length > selected.length;
+					const previous = new Set(
+						(granted ? selected : next).map((m) => m.id),
+					);
+					const changed = (granted ? next : selected).find(
+						(m) => !previous.has(m.id),
+					);
+					if (
+						!changed ||
+						changed.automatic ||
+						saving ||
+						pending.has(changed.id)
+					)
+						return;
+					if (!granted) return requestRemoval(changed);
+					onChange({ memberId: changed.id, granted: true });
+				}}
+			>
+				<ComboboxTrigger
+					ref={addButton}
+					render={<Button variant="outline" className="px-2 sm:px-2.5" />}
+					aria-label={`Add members to #${channel.name}`}
+				>
+					<UserPlusIcon />
+					Add members
+				</ComboboxTrigger>
+				<ComboboxContent aria-label={`Add members to #${channel.name}`}>
+					<ComboboxInput
+						aria-label="Find members"
+						placeholder="Search by name or email"
+					/>
+					{/* Keep the search field stationary when filtering a menu above the button. */}
+					<div
+						className="min-h-0"
+						style={{ height: `${Math.min(members.length, 5) * 3}rem` }}
+					>
+						<ComboboxEmpty className="text-center text-muted-foreground not-empty:py-4">
+							No members found.
+						</ComboboxEmpty>
+						<ComboboxList className="max-h-full overflow-y-auto overscroll-contain">
+							{(member: Member) => (
+								<ComboboxItem
+									key={member.id}
+									value={member}
+									disabled={
+										member.automatic || saving || pending.has(member.id)
+									}
+									className="h-12"
+								>
+									<MemberDetails member={member} />
+								</ComboboxItem>
+							)}
+						</ComboboxList>
 					</div>
-				)
+				</ComboboxContent>
+			</Combobox>
+			{removing && (
+				<Dialog
+					open
+					onOpenChange={(open) => {
+						if (!open) setRemoving(undefined);
+					}}
+				>
+					<DialogContent
+						showCloseButton={false}
+						className="sm:max-w-sm"
+						finalFocus={addButton}
+					>
+						<DialogHeader>
+							<DialogTitle className="[overflow-wrap:anywhere]">
+								Remove {removing.name} from #{channel.name}?
+							</DialogTitle>
+							<DialogDescription className="[overflow-wrap:anywhere]">
+								{removing.email} will lose access to this channel and stay in
+								the workspace.
+							</DialogDescription>
+						</DialogHeader>
+						<div className="flex flex-wrap justify-end gap-2">
+							<Button variant="ghost" onClick={() => setRemoving(undefined)}>
+								Cancel
+							</Button>
+							<Button
+								variant="destructive"
+								disabled={
+									saving ||
+									pending.has(removing.id) ||
+									!selected.some((m) => m.id === removing.id && !m.automatic)
+								}
+								onClick={() => {
+									onChange({ memberId: removing.id, granted: false });
+									setRemoving(undefined);
+								}}
+							>
+								Remove from channel
+							</Button>
+						</div>
+					</DialogContent>
+				</Dialog>
 			)}
 		</div>
 	);

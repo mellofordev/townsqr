@@ -6,10 +6,13 @@ import {
 import { Link, useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
-import { WorkspaceShell } from "#/components/workspace/shell.tsx";
-import type { Channel, Workspace } from "#/types/workspace.ts";
+import { ScrollArea } from "#/components/ui/scroll-area.tsx";
+import { WorkspacePanel } from "#/components/workspace/shell.tsx";
+import { useWorkspace } from "#/store/workspace.ts";
+import type { Channel } from "#/types/workspace.ts";
 
-function SettingsNavigation({ close }: { close?: () => void }) {
+export function SettingsNavigation({ close }: { close?: () => void }) {
+	const { canManageWorkspace } = useWorkspace();
 	const link =
 		"ui-row flex h-[34px] shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 aria-[current=page]:text-foreground pointer-coarse:h-11 [&_svg]:size-4 [&_svg]:shrink-0";
 	const activeOptions = { exact: true, includeSearch: false };
@@ -30,26 +33,26 @@ function SettingsNavigation({ close }: { close?: () => void }) {
 			>
 				<UserCircleIcon /> Account
 			</Link>
-			<Link
-				to="/settings/workspace"
-				replace
-				onClick={close}
-				activeOptions={activeOptions}
-				className={link}
-			>
-				<BuildingsIcon /> Workspace
-			</Link>
+			{canManageWorkspace && (
+				<Link
+					to="/settings/workspace"
+					replace
+					onClick={close}
+					activeOptions={activeOptions}
+					className={link}
+				>
+					<BuildingsIcon /> Workspace
+				</Link>
+			)}
 		</nav>
 	);
 }
 
 export function SettingsLayout({
 	title,
-	workspace,
 	channel,
 	children,
 }: {
-	workspace: Workspace;
 	title: string;
 	channel?: Channel;
 	children: ReactNode;
@@ -61,14 +64,7 @@ export function SettingsLayout({
 		className: "min-w-0 shrink text-muted-foreground",
 	});
 	return (
-		<WorkspaceShell
-			workspace={workspace}
-			section="settings"
-			sidebar={
-				workspace.canManageWorkspace
-					? (close) => <SettingsNavigation close={close} />
-					: undefined
-			}
+		<WorkspacePanel
 			title={
 				channel ? (
 					<Link
@@ -94,15 +90,15 @@ export function SettingsLayout({
 				)
 			}
 		>
-			<div className="ui-scroller min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-foreground/[0.025] dark:bg-transparent">
+			<ScrollArea className="bg-foreground/[0.025] dark:bg-transparent">
 				<div className="mx-auto w-full max-w-[44rem] px-4 pt-5 pb-16 text-sm sm:px-8 sm:pt-6">
 					<h1 className="mb-7 px-4 text-2xl leading-8 font-medium tracking-[-0.025em] [overflow-wrap:anywhere] sm:text-[26px]">
 						{title}
 					</h1>
 					{children}
 				</div>
-			</div>
-		</WorkspaceShell>
+			</ScrollArea>
+		</WorkspacePanel>
 	);
 }
 

@@ -78,7 +78,7 @@ Read the [structure guide](docs/structure.md) for the route, state, validation a
 | IDs and validation | [Shared schemas](src/types) define the [IDs](src/types/model.ts), [post drafts](src/types/posts.ts) and [invite and permission inputs](src/types/access.ts). |
 | Workspace pages | The [workspace layout](src/routes/_workspace.tsx) checks the session, subscribes to the workspace and owns its connections. Write each page in [its route](src/routes/_workspace). |
 | Data access | [Server functions](src/functions) validate input before calling the server. [Workspace types](src/types/workspace.ts) follow the return type of the workspace summary. |
-| UI and preferences | [shadcn primitives](src/components/ui) provide controls. The [UI store](src/store/ui.tsx) owns theme and sidebar state. |
+| UI and preferences | [shadcn primitives](src/components/ui) provide controls. The [UI store](src/store/ui.tsx) manages the theme. |
 | Posts and replies | [Post models](src/lib/posts.ts) group reactions and build threads. [Post writes](src/server/post-write.ts) check the destination during the insert for messages, replies and Town invitations. |
 | Profile data | [People](src/server/people.ts) resolves workspace memberships for feed and search results. Account IDs stay on the server. |
 | Cached reads | [Query keys](src/store/query-keys.ts) scope results by account and workspace. Use `invalidatePosts` after post changes so the feed, Ontology and Files stay in sync. |

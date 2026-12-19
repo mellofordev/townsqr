@@ -6,6 +6,7 @@ import { FeedPost } from "#/components/feed/post.tsx";
 import { dayLabel } from "#/components/feed/post-time.tsx";
 import { PostView } from "#/components/feed/post-view.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { conversations } from "#/lib/posts.ts";
 import { feedOptions } from "#/store/feed.ts";
 import type { PostId } from "#/types/model.ts";
@@ -50,12 +51,15 @@ export function Feed({
 	const navigate = useNavigate();
 	return (
 		<>
-			<section
-				ref={viewport}
+			<ScrollArea
 				hidden={!!postId}
-				aria-label="Feed posts"
-				data-scroll-restoration-id="feed"
-				className="ui-scroller min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+				viewport={
+					<section
+						ref={viewport}
+						aria-label="Feed posts"
+						data-scroll-restoration-id="feed"
+					/>
+				}
 			>
 				<div className="feed-column flex min-h-full flex-col gap-1 pt-3 pb-10 sm:pt-5">
 					{feed.isPending && (
@@ -134,7 +138,7 @@ export function Feed({
 						</Button>
 					)}
 				</div>
-			</section>
+			</ScrollArea>
 			{postId && (
 				<PostView
 					key={postId}

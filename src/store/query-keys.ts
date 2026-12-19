@@ -1,6 +1,10 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { WorkspaceId } from "#/types/model.ts";
 
+// Let a route preload survive until the destination mounts its query observer.
+// Keep this short for private data. Live events can still invalidate it immediately.
+export const routeQueryTiming = { staleTime: 5_000, gcTime: 5_000 };
+
 export const providersKey = ["auth", "providers"] as const;
 export const sessionKey = ["auth", "session"] as const;
 
@@ -31,11 +35,10 @@ export function workspaceKeys(userId: string, workspaceId: WorkspaceId) {
 }
 
 async function refreshQueries(client: QueryClient, queryKey: QueryKey) {
-	// A socket event can arrive while the initial read or a refresh is
-	// in flight. Let it settle first so the update isn't folded into that read.
+	// Include in-flight route preloads, which have no observer yet. Otherwise
+	// their response can overwrite an invalidation received during navigation.
 	const pending = client.getQueryCache().findAll({
 		queryKey,
-		type: "active",
 		fetchStatus: "fetching",
 	});
 	if (pending.length)

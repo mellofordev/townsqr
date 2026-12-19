@@ -6,12 +6,16 @@ import {
 } from "#/functions/auth-session.ts";
 import { providersKey, sessionKey, userKeys } from "#/store/query-keys.ts";
 
-export function useAuthProviders() {
-	return useSuspenseQuery({
+export function authProviderOptions() {
+	return queryOptions({
 		queryKey: providersKey,
 		queryFn: () => getAuthProviders(),
 		staleTime: 60_000,
 	});
+}
+
+export function useAuthProviders() {
+	return useSuspenseQuery(authProviderOptions());
 }
 
 export function authSessionQueryOptions() {

@@ -20,6 +20,7 @@
   --ui-sheet: 260ms;
   --workspace: #f8f8f7;
   --workspace-hover: rgb(0 0 0 / 4%);
+  --workspace-hover-text: #000;
   --workspace-selected: rgb(0 0 0 / 7%);
   --feed: #ffffff;
   --panel-ring: rgb(0 0 0 / 5%);
@@ -54,6 +55,7 @@
   color-scheme: dark;
   --workspace: #0a0a0a;
   --workspace-hover: rgb(255 255 255 / 4.5%);
+  --workspace-hover-text: #fff;
   --workspace-selected: rgb(255 255 255 / 8%);
   --feed: #111111;
   --panel-ring: rgb(255 255 255 / 5%);
@@ -191,7 +193,6 @@
   @media (hover: hover) and (pointer: fine) {
     .workspace-nav .ui-row:not([aria-current]):hover {
       background-color: var(--workspace-hover);
-      color: var(--foreground);
     }
   }
 
@@ -273,7 +274,7 @@
     transition: opacity 200ms ease;
   }
 
-  [data-scrolled] > .ui-header > .ui-progressive-blur,
+  .ui-header:has(~ .ui-scroll-area:not([hidden])[data-overflow-y-start]) > .ui-progressive-blur,
   .ui-comment-bar > .ui-progressive-blur {
     opacity: 1;
   }
@@ -507,29 +508,23 @@
   }
 }
 
+/* Hover labels take precedence over each row's muted and selected text utilities. */
+@media (hover: hover) and (pointer: fine) {
+  .workspace-nav :is(a, .ui-row):hover {
+    color: var(--workspace-hover-text);
+  }
+}
+
 /* Unlayered so it outranks ring utilities: pointer clicks hand focus back to
    triggers, and only keyboard users need the ring. */
 :root:not([data-keyboard]) [data-slot="button"]:focus-visible {
   --tw-ring-shadow: 0 0 #0000;
 }
 
-.toaster[data-sonner-toaster] {
-  --radius: 20px;
-  font-family: inherit;
-}
-
-.toaster .cn-toast[data-styled] {
-  padding: 12px 42px 12px 18px;
-  box-shadow: var(--float);
-}
-
-/* Keep dismiss inside the toast so it stays reachable on narrow screens. */
-.toaster .cn-toast[data-styled] [data-close-button] {
-  inset: 50% 8px auto auto;
-  transform: translateY(-50%);
-  width: 28px;
-  height: 28px;
-  border: 0;
-  background: transparent;
-  color: var(--muted-foreground);
+/* Keep Sonner's measured border box and animations intact. */
+.ui-toaster[data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--popover);
+  --normal-text: var(--popover-foreground);
+  --normal-border: transparent;
+  --border-radius: theme(--radius-3xl);
 }
