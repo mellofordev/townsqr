@@ -16,6 +16,7 @@ import {
 } from "#/components/settings/layout.tsx";
 import { NameForm } from "#/components/settings/name-form.tsx";
 import { renameChannel } from "#/functions/channels.ts";
+import { channelAccessOptions } from "#/store/access.ts";
 import { invalidateWorkspace, useWorkspace } from "#/store/workspace.ts";
 
 export const Route = createFileRoute(
@@ -24,13 +25,17 @@ export const Route = createFileRoute(
 	validateSearch: z.object({
 		tab: z.literal("access").optional().catch(undefined),
 	}),
-	loader: ({ context, params }) => {
+	loaderDeps: ({ search }) => ({ tab: search.tab }),
+	loader: async ({ context, params, deps }) => {
 		const { workspace } = context;
-		if (
-			!workspace.canManageWorkspace ||
-			!workspace.channels.some((item) => item.id === params.channelId)
-		) {
-			throw redirect({ to: "/" });
+		const channel = workspace.channels.find(
+			(item) => item.id === params.channelId,
+		);
+		if (!workspace.canManageWorkspace || !channel) throw redirect({ to: "/" });
+		if (deps.tab === "access") {
+			await context.queryClient.prefetchQuery(
+				channelAccessOptions(workspace, channel),
+			);
 		}
 	},
 	component: ChannelSettings,
@@ -49,11 +54,7 @@ function ChannelSettings() {
 		return <Navigate to="/" replace />;
 
 	return (
-		<SettingsLayout
-			title={`#${channel.name}`}
-			workspace={workspace}
-			channel={channel}
-		>
+		<SettingsLayout title={`#${channel.name}`} channel={channel}>
 			<nav
 				aria-label="Channel settings"
 				className="mb-6 flex gap-6 border-b px-4"

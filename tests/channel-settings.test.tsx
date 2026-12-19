@@ -18,12 +18,12 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
+import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
 import { DeleteAction } from "#/components/delete-menu.tsx";
 import { Feed } from "#/components/feed/feed.tsx";
 import { ChannelAccess } from "#/components/settings/channel-access.tsx";
 import { WorkspaceChannelAccess } from "#/components/settings/workspace-channel-access.tsx";
-import { Toaster } from "#/components/ui/sonner.tsx";
 import { ChannelMenu } from "#/components/workspace/channel-menu.tsx";
 import {
 	getChannelAccess,
@@ -328,7 +328,7 @@ test("the visibility menu saves immediately and exposes member controls inside t
 		},
 	});
 	expect(
-		await card.findByRole("button", { name: /Add members to #Design/ }),
+		await card.findByRole("combobox", { name: /Add members to #Design/ }),
 	).toBeTruthy();
 	expect(search).toHaveProperty("value", "#Design");
 	await waitFor(() =>
@@ -348,7 +348,23 @@ test("the visibility menu saves immediately and exposes member controls inside t
 	});
 });
 
-test("adding two members in quick succession saves both, and a chip removes only its member", async () => {
+test("admins are listed with their role and cannot be removed from a restricted channel", async () => {
+	const card = renderCard(true);
+	const list = within(card.getByRole("list", { name: "Members of #Design" }));
+	expect(list.getByText("Alex")).toBeTruthy();
+	expect(list.getByText("admin")).toBeTruthy();
+	expect(list.queryByRole("button")).toBeNull();
+	fireEvent.click(card.getByRole("combobox", { name: /Add members/ }));
+	const admin = await screen.findByRole("option", { name: /Alex.*admin/ });
+	expect(admin.getAttribute("aria-selected")).toBe("true");
+	expect(admin.getAttribute("aria-disabled")).toBe("true");
+	fireEvent.click(admin);
+	expect(screen.queryByRole("dialog", { name: /Remove Alex/ })).toBeNull();
+	expect(admin.getAttribute("aria-selected")).toBe("true");
+	expect(setChannelMemberAccess).not.toHaveBeenCalled();
+});
+
+test("adding two members in quick succession saves both and lists each before Add members", async () => {
 	const card = renderCard(true);
 	let finishFirst = () => {};
 	vi.mocked(setChannelMemberAccess).mockImplementationOnce(
@@ -357,20 +373,53 @@ test("adding two members in quick succession saves both, and a chip removes only
 				finishFirst = resolve;
 			}),
 	);
-	fireEvent.click(card.getByRole("button", { name: "Add members to #Design" }));
-	expect(card.queryByRole("checkbox", { name: /Alex/ })).toBeNull();
-	const bea = card.getByRole("checkbox", { name: /Bea/ });
-	const jay = card.getByRole("checkbox", { name: /Jay/ });
+	fireEvent.click(
+		card.getByRole("combobox", { name: "Add members to #Design" }),
+	);
+	const bea = await screen.findByRole("option", { name: /Bea/ });
+	const jay = await screen.findByRole("option", { name: /Jay/ });
 	fireEvent.click(bea);
 	fireEvent.click(jay);
 	await waitFor(() => expect(setChannelMemberAccess).toHaveBeenCalledTimes(2));
-	expect(bea).toHaveProperty("checked", true);
-	expect(jay).toHaveProperty("checked", true);
+	expect(bea.getAttribute("aria-selected")).toBe("true");
+	expect(jay.getAttribute("aria-selected")).toBe("true");
 	finishFirst();
-	await waitFor(() => expect(bea.getAttribute("aria-disabled")).toBe("false"));
-	fireEvent.keyDown(jay, { key: "Escape" });
+	await waitFor(() =>
+		expect(bea.getAttribute("aria-disabled")).not.toBe("true"),
+	);
+	fireEvent.keyDown(screen.getByLabelText("Find members"), {
+		key: "Escape",
+		code: "Escape",
+	});
+	const list = await card.findByRole("list", { name: "Members of #Design" });
+	await within(list).findByRole("button", { name: /Remove Bea/ });
+	expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+	expect(
+		within(list)
+			.getAllByRole("button")
+			.map((button) => button.getAttribute("aria-label")),
+	).toEqual([
+		"Remove Bea (Bea@example.com) from #Design",
+		"Remove Jay (Jay@example.com) from #Design",
+	]);
+	const add = card.getByRole("combobox", { name: "Add members to #Design" });
+	expect(
+		list.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+	).toBeTruthy();
 	const remove = card.getByRole("button", { name: /Remove Bea/ });
+	expect(remove.getAttribute("data-variant")).toBe("secondary");
 	fireEvent.click(remove);
+	const confirm = await screen.findByRole("dialog", {
+		name: "Remove Bea from #Design?",
+	});
+	expect(setChannelMemberAccess).toHaveBeenCalledTimes(2);
+	fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(setChannelMemberAccess).toHaveBeenCalledTimes(2);
+	fireEvent.click(remove);
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Remove from channel" }),
+	);
 	await waitFor(() =>
 		expect(card.queryByRole("button", { name: /Remove Bea/ })).toBeNull(),
 	);
@@ -386,17 +435,41 @@ test("adding two members in quick succession saves both, and a chip removes only
 	expect(updateChannelAccess).not.toHaveBeenCalled();
 });
 
+test("unchecking a member in the dropdown also requires confirmation", async () => {
+	const card = renderCard(true);
+	fireEvent.click(card.getByRole("combobox", { name: /Add members/ }));
+	const bea = await screen.findByRole("option", { name: /Bea/ });
+	fireEvent.click(bea);
+	await waitFor(() => {
+		expect(bea.getAttribute("aria-selected")).toBe("true");
+		expect(bea.getAttribute("aria-disabled")).not.toBe("true");
+	});
+	fireEvent.click(bea);
+	const dialog = await screen.findByRole("dialog", {
+		name: "Remove Bea from #Design?",
+	});
+	expect(setChannelMemberAccess).toHaveBeenCalledTimes(1);
+	fireEvent.keyDown(dialog, { key: "Escape", code: "Escape" });
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(card.getByRole("button", { name: /Remove Bea/ })).toBeTruthy();
+	expect(setChannelMemberAccess).toHaveBeenCalledTimes(1);
+});
+
 test("a failed member or visibility save restores the current access", async () => {
 	const card = renderCard(true);
 	vi.mocked(setChannelMemberAccess).mockRejectedValueOnce(new Error("Offline"));
 	vi.mocked(updateChannelAccess).mockRejectedValueOnce(new Error("Offline"));
-	fireEvent.click(card.getByRole("button", { name: /Add members/ }));
-	const bea = card.getByRole("checkbox", { name: /Bea/ });
+	fireEvent.click(card.getByRole("combobox", { name: /Add members/ }));
+	const bea = await screen.findByRole("option", { name: /Bea/ });
 	fireEvent.click(bea);
 	expect(
 		await screen.findByText(/Could not update access for Bea in #Design/),
 	).toBeTruthy();
-	await waitFor(() => expect(bea).toHaveProperty("checked", false));
+	await waitFor(() => expect(bea.getAttribute("aria-selected")).toBe("false"));
+	fireEvent.keyDown(screen.getByLabelText("Find members"), {
+		key: "Escape",
+		code: "Escape",
+	});
 	fireEvent.click(
 		card.getByRole("button", { name: /Manage access for #Design/ }),
 	);
@@ -411,6 +484,28 @@ test("a failed member or visibility save restores the current access", async () 
 			name: /Manage access for #Design, currently Restricted/,
 		}),
 	).toBeTruthy();
+});
+
+test("the Add members dropdown searches by name and email even in a small workspace", async () => {
+	const card = renderCard(true);
+	expect(card.queryByText(/owners and admins/i)).toBeNull();
+	const add = card.getByRole("combobox", { name: "Add members to #Design" });
+	fireEvent.click(add);
+	const search = await screen.findByLabelText("Find members");
+	expect(screen.getAllByRole("option")).toHaveLength(3);
+	fireEvent.change(search, { target: { value: "BEA@" } });
+	expect(screen.getAllByRole("option")).toHaveLength(1);
+	expect(screen.getByRole("option", { name: /Bea/ })).toBeTruthy();
+	fireEvent.change(search, { target: { value: "nobody" } });
+	expect(await screen.findByText("No members found.")).toBeTruthy();
+	fireEvent.keyDown(search, { key: "Escape", code: "Escape" });
+	await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+	fireEvent.click(add);
+	expect(await screen.findByLabelText("Find members")).toHaveProperty(
+		"value",
+		"",
+	);
+	expect(setChannelMemberAccess).not.toHaveBeenCalled();
 });
 
 function renderRestrictedEditor() {

@@ -1,42 +1,36 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
-import { ContactList, label } from "#/components/dm/contact-list.tsx";
+import {
+	ContactList,
+	label,
+	useDirectory,
+} from "#/components/dm/contact-list.tsx";
 import { DirectConversation } from "#/components/dm/direct-conversation.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
-import { WorkspaceShell } from "#/components/workspace/shell.tsx";
+import { WorkspacePanel } from "#/components/workspace/shell.tsx";
 import { cn } from "#/lib/utils.ts";
-import { inboxOptions } from "#/store/direct-messages.ts";
+import { directMessageOptions, inboxOptions } from "#/store/direct-messages.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 import { inboxSearch } from "#/types/direct-messages.ts";
 
 export const Route = createFileRoute("/_workspace/chat/dm/")({
 	validateSearch: inboxSearch,
+	loaderDeps: ({ search }) => ({ to: search.to }),
+	loader: async ({ context: { queryClient, workspace }, deps }) => {
+		const peer = !deps.to || deps.to === "self" ? null : deps.to;
+		await Promise.all([
+			queryClient.prefetchQuery(inboxOptions(workspace)),
+			queryClient.prefetchQuery(directMessageOptions(workspace, peer)),
+		]);
+	},
 	component: DirectMessages,
 	head: () => ({ meta: [{ title: "Direct messages | TownSqr" }] }),
 });
 
 function DirectMessages() {
 	const workspace = useWorkspace();
-	const { to } = Route.useSearch();
-	const directory = useQuery(inboxOptions(workspace));
-	const [search, setSearch] = useState("");
-	const people = directory.data ?? [];
-	// A search or a newly arrived message should never switch the composer.
-	const current = people.find(
-		(person) => (person.memberId ?? "self") === (to ?? "self"),
-	);
-	const list = (close?: () => void) => (
-		<ContactList
-			people={people}
-			search={search}
-			onSearch={setSearch}
-			current={current}
-			close={close}
-		/>
-	);
+	const { directory, people, current, to } = useDirectory();
 	function renderConversation() {
 		if (directory.isPending)
 			return (
@@ -68,7 +62,7 @@ function DirectMessages() {
 			<>
 				{!to && (
 					<div className="mt-12 flex min-h-0 flex-1 flex-col px-3 py-2 md:hidden">
-						{list()}
+						<ContactList people={people} current={current} />
 					</div>
 				)}
 				<section
@@ -84,20 +78,7 @@ function DirectMessages() {
 	}
 
 	return (
-		<WorkspaceShell
-			workspace={workspace}
-			section="dms"
-			sidebar={(close) => (
-				<nav
-					aria-label="Direct messages"
-					className="flex h-full min-h-0 flex-col px-2 pb-2"
-				>
-					<h2 className="mb-2 flex h-14 shrink-0 items-center pl-2 text-[15px] font-semibold tracking-[-0.01em]">
-						Direct messages
-					</h2>
-					{people.length > 0 && list(close)}
-				</nav>
-			)}
+		<WorkspacePanel
 			title={
 				<>
 					{to && (
@@ -138,6 +119,6 @@ function DirectMessages() {
 			}
 		>
 			{renderConversation()}
-		</WorkspaceShell>
+		</WorkspacePanel>
 	);
 }

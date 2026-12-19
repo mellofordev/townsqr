@@ -30,7 +30,6 @@ export function WorkspaceChannelAccess({ workspace, members }: Props) {
 	const matches = workspace.channels.filter((channel) =>
 		channel.name.toLowerCase().includes(term),
 	);
-	const eligible = members.filter((m) => !m.automatic);
 	return (
 		<section className="mt-9" aria-label="Channel access">
 			<div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-4">
@@ -54,7 +53,7 @@ export function WorkspaceChannelAccess({ workspace, members }: Props) {
 					<ChannelAccessRow
 						key={channel.id}
 						workspace={workspace}
-						members={eligible}
+						members={members}
 						channel={channel}
 					/>
 				))}

@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
 import {
 	NewInvitation,
@@ -42,6 +43,7 @@ export function WorkspaceAccess({ workspace }: { workspace: Workspace }) {
 		setAction(action);
 		setOpen(true);
 	}
+	const hydrated = useHydrated();
 	const { access, change } = useWorkspaceAccess(workspace, () =>
 		setOpen(false),
 	);
@@ -93,10 +95,12 @@ export function WorkspaceAccess({ workspace }: { workspace: Workspace }) {
 							description={
 								<>
 									Created by {names.get(invitation.invitedBy)} · Expires{" "}
-									{invitation.expiresAt.toLocaleDateString(undefined, {
-										month: "short",
-										day: "numeric",
-									})}
+									{hydrated
+										? invitation.expiresAt.toLocaleDateString(undefined, {
+												month: "short",
+												day: "numeric",
+											})
+										: invitation.expiresAt.toISOString().slice(0, 10)}
 								</>
 							}
 						>

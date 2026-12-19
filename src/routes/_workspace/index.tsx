@@ -5,13 +5,20 @@ import {
 	PostBreadcrumb,
 	useFeedControls,
 } from "#/components/feed/feed-actions.tsx";
-import { Navigation } from "#/components/workspace/navigation.tsx";
-import { WorkspaceShell } from "#/components/workspace/shell.tsx";
+import { WorkspacePanel } from "#/components/workspace/shell.tsx";
+import { preloadFeed } from "#/store/feed.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 import { postSearch } from "#/types/posts.ts";
 
 export const Route = createFileRoute("/_workspace/")({
 	validateSearch: postSearch,
+	loaderDeps: ({ search }) => ({ post: search.post }),
+	loader: ({ context, deps }) =>
+		preloadFeed(context.queryClient, {
+			workspace: context.workspace,
+			channel: null,
+			postId: deps.post,
+		}),
 	component: FeedPage,
 	head: () => ({ meta: [{ title: "Feed | TownSqr" }] }),
 });
@@ -21,12 +28,7 @@ function FeedPage() {
 	const controls = useFeedControls();
 	const { post } = Route.useSearch();
 	return (
-		<WorkspaceShell
-			workspace={workspace}
-			section="home"
-			sidebar={(close) => (
-				<Navigation workspace={workspace} channel={null} close={close} />
-			)}
+		<WorkspacePanel
 			leading={post && <PostBreadcrumb channel={null} />}
 			title={<h1 className="truncate px-1 text-md font-medium">Feed</h1>}
 			actions={
@@ -46,6 +48,6 @@ function FeedPage() {
 				display={controls.display}
 				onNewPost={controls.newPost}
 			/>
-		</WorkspaceShell>
+		</WorkspacePanel>
 	);
 }

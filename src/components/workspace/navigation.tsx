@@ -5,8 +5,9 @@ import {
 	PlusIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Collapsible,
@@ -31,27 +32,14 @@ import {
 import { ChannelIcon } from "#/components/workspace/channel-icon.tsx";
 import { Invite } from "#/components/workspace/invite.tsx";
 import { createChannel } from "#/functions/channels.ts";
-import { mutationToast } from "#/lib/mutation-toast.ts";
-import { cn } from "#/lib/utils.ts";
-import { invalidateWorkspace } from "#/store/workspace.ts";
-import type { Workspace, WorkspaceView } from "#/types/workspace.ts";
+import { invalidateWorkspace, useWorkspace } from "#/store/workspace.ts";
+import type { Workspace } from "#/types/workspace.ts";
 import { channelName } from "#/types/workspace.ts";
 
-export function Navigation({
-	workspace,
-	channel,
-	close,
-}: WorkspaceView & { close?: () => void }) {
-	const ontology = useLocation({
-		select: (location) => location.pathname === "/ontology",
-	});
-	const link = (active: boolean) =>
-		cn(
-			"ui-row flex h-[34px] min-w-0 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 pointer-coarse:h-11 [&_svg]:size-4 [&_svg]:shrink-0",
-			active
-				? "text-foreground"
-				: "text-foreground/70 [&_svg]:text-foreground/50",
-		);
+export function Navigation({ close }: { close?: () => void }) {
+	const workspace = useWorkspace();
+	const link =
+		"ui-row flex h-[34px] min-w-0 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 aria-[current=page]:text-foreground pointer-coarse:h-11 [&_svg]:size-4 [&_svg]:shrink-0 [&:not([aria-current])_svg]:text-foreground/50";
 	return (
 		<nav
 			aria-label="Channels"
@@ -64,20 +52,20 @@ export function Navigation({
 			</div>
 			<Link
 				to="/"
-				className={link(!channel && !ontology)}
+				className={link}
 				activeOptions={{ exact: true }}
 				onClick={close}
 			>
 				<NewspaperIcon className="size-4" />
 				Feed
 			</Link>
-			<Link to="/ontology" className={link(ontology)} onClick={close}>
+			<Link to="/ontology" className={link} onClick={close}>
 				<GraphIcon />
 				Ontology
 			</Link>
 			<Collapsible defaultOpen className="mt-5 flex min-h-0 flex-1 flex-col">
 				<div className="mb-0.5 flex shrink-0 items-center justify-between pr-1">
-					<CollapsibleTrigger className="ui-row flex h-7 min-w-0 flex-1 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-10">
+					<CollapsibleTrigger className="ui-row flex h-7 min-w-0 flex-1 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-10">
 						Channels
 						<CaretRightIcon className="ui-disclosure size-3" />
 					</CollapsibleTrigger>
@@ -92,7 +80,7 @@ export function Navigation({
 							to="/channels/$channelSlug"
 							params={{ channelSlug: item.slug }}
 							onClick={close}
-							className={link(channel?.id === item.id)}
+							className={link}
 						>
 							<ChannelIcon channel={item} />
 							<span className="truncate">{item.name}</span>
@@ -120,15 +108,23 @@ function CreateChannel({
 	const navigate = useNavigate();
 	const client = useQueryClient();
 	const create = useMutation({
-		...mutationToast({
-			loading: "Creating channel…",
-			success: "Channel created.",
-			error: "Could not create that channel. Try a different name.",
-		}),
 		mutationFn: (name: string) =>
-			createChannel({
-				data: { organizationId: workspace.id, name: channelName.parse(name) },
-			}),
+			toast
+				.promise(
+					async () =>
+						createChannel({
+							data: {
+								organizationId: workspace.id,
+								name: channelName.parse(name),
+							},
+						}),
+					{
+						loading: "Creating channel…",
+						success: "Channel created.",
+						error: "Could not create that channel. Try a different name.",
+					},
+				)
+				.unwrap(),
 		onSuccess: async ({ slug }) => {
 			await invalidateWorkspace(client, workspace);
 			setOpen(false);

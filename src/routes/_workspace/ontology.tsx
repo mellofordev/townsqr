@@ -1,6 +1,6 @@
 import { GraphIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { NewPostDialog } from "#/components/composer/new-post-dialog.tsx";
 import {
@@ -11,14 +11,13 @@ import { EntityList, SourceList } from "#/components/ontology/results.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { NativeSelect } from "#/components/ui/native-select.tsx";
-import { Navigation } from "#/components/workspace/navigation.tsx";
-import { WorkspaceShell } from "#/components/workspace/shell.tsx";
+import { WorkspacePanel } from "#/components/workspace/shell.tsx";
 import {
 	entityFilter,
 	graphLimit,
 	projectGraph,
 } from "#/lib/ontology-graph.ts";
-import { useKnowledge } from "#/store/knowledge.ts";
+import { knowledgeOptions, useKnowledge } from "#/store/knowledge.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 import {
 	type Concept,
@@ -33,6 +32,18 @@ export const Route = createFileRoute("/_workspace/ontology")({
 		focus: entityRef.optional().catch(undefined),
 		tagKind: conceptKind.optional().catch(undefined),
 	}),
+	loaderDeps: ({ search }) => ({
+		focus: search.focus,
+		tagKind: search.tagKind,
+	}),
+	loader: ({ context, deps }) =>
+		context.queryClient.prefetchInfiniteQuery(
+			knowledgeOptions(context.workspace, {
+				...entityFilter(deps.focus),
+				term: "",
+				tagKind: deps.tagKind,
+			}),
+		),
 	component: OntologyPage,
 	head: () => ({ meta: [{ title: "Ontology | TownSqr" }] }),
 });
@@ -52,12 +63,7 @@ function OntologyPage() {
 		? () => setComposing(true)
 		: undefined;
 	return (
-		<WorkspaceShell
-			workspace={workspace}
-			section="home"
-			sidebar={(close) => (
-				<Navigation workspace={workspace} channel={null} close={close} />
-			)}
+		<WorkspacePanel
 			title={<h1 className="truncate px-1 text-md font-medium">Ontology</h1>}
 			actions={
 				<div className="relative w-[min(54vw,20rem)]">
@@ -91,7 +97,7 @@ function OntologyPage() {
 					onPosted={() => setText("")}
 				/>
 			)}
-		</WorkspaceShell>
+		</WorkspacePanel>
 	);
 }
 
@@ -119,15 +125,19 @@ function Explorer({
 	const [kind, setKind] = useState("");
 	const graph = useRef<HTMLElement>(null);
 	const [limit, setLimit] = useState(9);
-	useEffect(() => {
-		if (!graph.current || !window.ResizeObserver) return;
-		const observer = new ResizeObserver(([entry]) => {
-			if (!entry) return;
-			const { width, height } = entry.contentRect;
-			const space = Math.min(width, height - (focus ? 44 : 0));
+	useLayoutEffect(() => {
+		const element = graph.current;
+		if (!element || !window.ResizeObserver) return;
+		const measure = () => {
+			const space = Math.min(
+				element.clientWidth,
+				element.clientHeight - (focus ? 44 : 0),
+			);
 			setLimit(graphLimit(space));
-		});
-		observer.observe(graph.current);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
 		return () => observer.disconnect();
 	}, [focus]);
 	const { entities, center, nodes, edges } = useMemo(

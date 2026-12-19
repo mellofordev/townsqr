@@ -13,9 +13,11 @@ export function getRouter() {
 		scrollRestoration: true,
 		defaultPreload: "intent",
 		defaultPreloadStaleTime: 0,
+		// Query owns freshness. Keep the current matches visible until the next
+		// screen has both its component and its initial data, even on revisits.
+		defaultStaleReloadMode: "blocking",
 		defaultPendingComponent: RoutePending,
-		defaultPendingMs: 200,
-		defaultPendingMinMs: 200,
+		defaultPendingMs: Infinity,
 	});
 
 	setupRouterSsrQueryIntegration({ router, queryClient: context.queryClient });

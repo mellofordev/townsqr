@@ -6,7 +6,8 @@ import {
 	Outlet,
 	Scripts,
 } from "@tanstack/react-router";
-import { Toaster } from "#/components/ui/sonner.tsx";
+import { Toaster } from "sonner";
+import { RouteProgress } from "#/components/ui/route-pending.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import { useKeyboardInput } from "#/hooks/use-keyboard-input.ts";
 import { themeScript, UiProvider, useDarkMode } from "#/store/ui.tsx";
@@ -44,29 +45,24 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootLayout() {
-	useKeyboardInput();
 	return (
-		<IconContext value={{ "aria-hidden": true, size: "1em" }}>
-			<TooltipProvider>
-				<UiProvider>
-					<Outlet />
-					<AppToaster />
-				</UiProvider>
-			</TooltipProvider>
-		</IconContext>
+		<UiProvider>
+			<App />
+		</UiProvider>
 	);
 }
 
-function AppToaster() {
+function App() {
+	useKeyboardInput();
 	const { dark } = useDarkMode();
 	return (
-		<Toaster
-			theme={dark ? "dark" : "light"}
-			position="bottom-center"
-			closeButton
-			duration={3500}
-			mobileOffset={{ bottom: "max(16px, env(safe-area-inset-bottom))" }}
-		/>
+		<IconContext value={{ "aria-hidden": true, size: "1em" }}>
+			<TooltipProvider>
+				<Outlet />
+				<RouteProgress />
+				<Toaster theme={dark ? "dark" : "light"} className="ui-toaster" />
+			</TooltipProvider>
+		</IconContext>
 	);
 }
 

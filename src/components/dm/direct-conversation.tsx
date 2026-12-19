@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { MessageRows } from "#/components/dm/message-rows.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
 import { useDirectDraft } from "#/hooks/use-direct-draft.ts";
 import { useDirectHistory } from "#/store/direct-messages.ts";
@@ -134,24 +135,28 @@ function Chat({
 
 	return (
 		<>
-			<div
-				ref={log}
-				role="log"
-				aria-label={
-					self ? "Your private notes" : `Conversation with ${person.name}`
+			<ScrollArea
+				viewport={
+					<div
+						ref={log}
+						role="log"
+						aria-label={
+							self ? "Your private notes" : `Conversation with ${person.name}`
+						}
+						className="[overflow-anchor:none]"
+						onScroll={(event) => {
+							const view = event.currentTarget;
+							stickToEnd.current =
+								view.scrollHeight - view.scrollTop - view.clientHeight < 64;
+							if (stickToEnd.current) setUnseen(false);
+						}}
+					/>
 				}
-				className="ui-scroller min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
-				onScroll={(event) => {
-					const view = event.currentTarget;
-					stickToEnd.current =
-						view.scrollHeight - view.scrollTop - view.clientHeight < 64;
-					if (stickToEnd.current) setUnseen(false);
-				}}
 			>
 				<div className="mx-auto flex min-h-full max-w-3xl flex-col justify-end px-4 pt-4 pb-5 sm:px-6">
 					{renderHistory()}
 				</div>
-			</div>
+			</ScrollArea>
 			<div className="relative mx-auto w-full max-w-3xl shrink-0 px-3 pb-4 sm:px-6 sm:pb-6">
 				{unseen && (
 					<Button

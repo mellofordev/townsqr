@@ -8,19 +8,25 @@ import {
 } from "#/components/feed/feed-actions.tsx";
 import { ChannelIcon } from "#/components/workspace/channel-icon.tsx";
 import { ChannelMenu } from "#/components/workspace/channel-menu.tsx";
-import { Navigation } from "#/components/workspace/navigation.tsx";
-import { WorkspaceShell } from "#/components/workspace/shell.tsx";
+import { WorkspacePanel } from "#/components/workspace/shell.tsx";
+import { preloadFeed } from "#/store/feed.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 import { postSearch } from "#/types/posts.ts";
 
 export const Route = createFileRoute("/_workspace/channels/$channelSlug")({
 	validateSearch: postSearch,
-	loader: ({ context, params }) => {
+	loaderDeps: ({ search }) => ({ post: search.post }),
+	loader: async ({ context, params, deps }) => {
 		const { workspace } = context;
 		const channel = workspace.channels.find(
 			(item) => item.slug === params.channelSlug,
 		);
 		if (!channel) throw redirect({ to: "/" });
+		await preloadFeed(context.queryClient, {
+			workspace,
+			channel,
+			postId: deps.post,
+		});
 		return { channelId: channel.id };
 	},
 	component: ChannelPage,
@@ -53,12 +59,7 @@ function ChannelPage() {
 	}, [slug, channelSlug, navigate]);
 	if (!channel) return <Navigate to="/" replace />;
 	return (
-		<WorkspaceShell
-			workspace={workspace}
-			section="home"
-			sidebar={(close) => (
-				<Navigation workspace={workspace} channel={channel} close={close} />
-			)}
+		<WorkspacePanel
 			leading={post && <PostBreadcrumb channel={channel} />}
 			title={
 				<>
@@ -88,6 +89,6 @@ function ChannelPage() {
 				display={controls.display}
 				onNewPost={controls.newPost}
 			/>
-		</WorkspaceShell>
+		</WorkspacePanel>
 	);
 }

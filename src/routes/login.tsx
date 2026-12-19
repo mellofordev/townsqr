@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AuthForm } from "#/components/auth/auth-form.tsx";
+import { authProviderOptions } from "#/store/auth.ts";
 import { inviteSearch } from "#/types/access.ts";
 
 export const Route = createFileRoute("/login")({
 	validateSearch: inviteSearch,
+	loader: ({ context }) =>
+		context.queryClient.ensureQueryData(authProviderOptions()),
 	component: LoginPage,
 	head: () => ({ meta: [{ title: "Sign in to TownSqr | TownSqr" }] }),
 });

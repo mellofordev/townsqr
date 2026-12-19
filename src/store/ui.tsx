@@ -12,7 +12,7 @@ const themeKey = "townsqr-theme";
 export const themeScript = `try { if (localStorage.getItem("${themeKey}") === "dark") document.documentElement.classList.add("dark") } catch {}`;
 
 function createUiStore() {
-	return createStore({ dark: false, sidebarCollapsed: false });
+	return createStore({ dark: false });
 }
 
 const UiContext = createContext<ReturnType<typeof createUiStore> | null>(null);
@@ -39,17 +39,7 @@ function useUiStore() {
 	if (!store) throw new Error("UiProvider is required");
 	return store;
 }
-export function useSidebar() {
-	const store = useUiStore();
-	const collapsed = useStore(store, (state) => state.sidebarCollapsed);
-	function toggleSidebar() {
-		store.setState((state) => ({
-			...state,
-			sidebarCollapsed: !state.sidebarCollapsed,
-		}));
-	}
-	return { collapsed, toggleSidebar };
-}
+
 export function useDarkMode() {
 	const store = useUiStore();
 	const dark = useStore(store, (state) => state.dark);

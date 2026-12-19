@@ -15,13 +15,13 @@ A page starts in [src/routes](../src/routes). The [Files route](../src/routes/_w
 | --- | --- | --- |
 | Shareable page state | Router params and validated search | Channel slug, open post, DM recipient, settings tab |
 | Server data | TanStack Query | Workspace summary, account, feeds, access, messages and files |
-| Cross-page preferences | [TanStack Store](../src/store/ui.tsx) | Theme and desktop sidebar |
+| Cross-page preferences | [TanStack Store](../src/store/ui.tsx) | Theme |
 | Workspace connections | [Room subscription](../src/store/room.ts) and [call](../src/store/call.ts) | The room follows navigation. A call stays in its original channel. |
 | Short-lived input | Component state or a feature hook | [Composer](../src/hooks/use-composer.ts) and [DM drafts](../src/hooks/use-direct-draft.ts) |
 
-[The router](../src/router.tsx) creates a QueryClient for each router instance and connects it to SSR. The root creates a UI store per render tree. Avoid module-level stores with per-user data. Keep a single copy of fetched records in Query. The workspace context exposes the current query result.
+[The router](../src/router.tsx) creates a QueryClient for each router instance and connects it to SSR. The root creates a UI store per render tree. Avoid module-level stores with per-user data. Keep a single copy of fetched records in Query. The workspace context exposes the current query result. The workspace shell stays mounted while the router prepares the next panel. Prefetch the first page in the route loader with the same query options as the component. Include search fields that change the query in `loaderDeps`.
 
-Define query options in [store](../src/store) and reuse them in loaders and components. Use [userKeys and workspaceKeys](../src/store/query-keys.ts) with the signed-in account and workspace IDs. Include the channel, peer, post or filters that change the result. Mutations and socket events invalidate the same keys. For example, `invalidatePosts` also refreshes Files and Ontology. Private message history, access lists, mentions and knowledge searches use `gcTime: 0` to release inactive results.
+Define query options in [store](../src/store) and reuse them in loaders and components. Use [userKeys and workspaceKeys](../src/store/query-keys.ts) with the signed-in account and workspace IDs. Include the channel, peer, post or filters that change the result. Mutations and socket events invalidate the same keys. For example, `invalidatePosts` also refreshes Files and Ontology. Message history, inbox, access lists and the initial Files and Ontology results have a five-second handoff between preloading and mounting. Mentions and typed knowledge searches still release inactive results immediately.
 
 Keep cache updates in the feature store. The [direct message store](../src/store/direct-messages.ts) merges older pages only when the cursor still matches. When a live event arrives during a read, the [refresh helpers](../src/store/query-keys.ts) wait for that read to settle before requesting fresh data.
 

@@ -1,11 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 import { z } from "zod";
 import { SettingsRow } from "#/components/settings/layout.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import { mutationToast } from "#/lib/mutation-toast.ts";
 import { channelName, workspaceName } from "#/types/workspace.ts";
 
 const nameSchemas = {
@@ -31,15 +31,17 @@ export function NameForm({
 	}[kind];
 	const [draft, setDraft] = useState<string>();
 	const save = useMutation({
-		mutationFn: onSave,
+		mutationFn: (name: string) =>
+			toast
+				.promise(onSave(name), {
+					loading: `Saving ${label.toLowerCase()}…`,
+					success: `${label} updated.`,
+					error: channel
+						? "Could not save this name. Try a different channel name."
+						: "Could not save your changes. Try again.",
+				})
+				.unwrap(),
 		onSuccess: () => setDraft(undefined),
-		...mutationToast({
-			loading: `Saving ${label.toLowerCase()}…`,
-			success: `${label} updated.`,
-			error: channel
-				? "Could not save this name. Try a different channel name."
-				: "Could not save your changes. Try again.",
-		}),
 	});
 	const name = draft ?? value;
 	const { data: trimmed } = nameSchemas[kind].safeParse(name);

@@ -22,7 +22,7 @@ export type Call = ReturnType<typeof useCall>;
 export const CallContext = createContext<Call | null>(null);
 
 function reportCallError(message: string) {
-	if (message) toast.error(message, { id: "town-error", duration: 6000 });
+	if (message) toast.error(message, { id: "town-error" });
 	else toast.dismiss("town-error");
 }
 

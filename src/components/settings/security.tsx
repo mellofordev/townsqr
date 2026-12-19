@@ -1,13 +1,13 @@
 import { SignOutIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 import { SettingsGroup, SettingsRow } from "#/components/settings/layout.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
 import { useSignOut } from "#/hooks/use-account.ts";
 import { authClient } from "#/lib/auth-client.ts";
-import { mutationToast } from "#/lib/mutation-toast.ts";
 
 export function PasswordSettings() {
 	const [open, setOpen] = useState(false);
@@ -31,12 +31,14 @@ export function PasswordSettings() {
 			form.reset();
 		},
 		gcTime: 0,
-		onSuccess: () => setOpen(false),
-		...mutationToast({
-			loading: "Changing password…",
-			success: "Password changed.",
-			error: (cause) => cause.message,
-		}),
+		onMutate: () => toast.loading("Changing password…"),
+		onSuccess: (_, _form, id) => {
+			setOpen(false);
+			toast.success("Password changed.", { id });
+		},
+		onError: (cause, _, id) => {
+			toast.error(cause.message, { id });
+		},
 	});
 	return (
 		<div>
@@ -101,11 +103,13 @@ export function SessionSettings() {
 			const { error } = await authClient.revokeOtherSessions();
 			if (error) throw new Error("Could not sign out other sessions.");
 		},
-		...mutationToast<void>({
-			loading: "Signing out other sessions…",
-			success: "Signed out of all other sessions.",
-			error: "Could not sign out other sessions. Try again.",
-		}),
+		onMutate: () => toast.loading("Signing out other sessions…"),
+		onSuccess: (_, _variables, id) => {
+			toast.success("Signed out of all other sessions.", { id });
+		},
+		onError: (_, _variables, id) => {
+			toast.error("Could not sign out other sessions. Try again.", { id });
+		},
 	});
 	return (
 		<SettingsGroup>
