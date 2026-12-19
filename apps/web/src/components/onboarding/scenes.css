@@ -1,0 +1,416 @@
+/* A stationary vignette and shallow depth of field over the dashboard. */
+.ob-stage {
+	container-type: size;
+	isolation: isolate;
+	--shot: 6.6s;
+	mask-image: radial-gradient(
+		ellipse 51% 46% at center,
+		black 16%,
+		rgb(0 0 0 / 72%) 50%,
+		rgb(0 0 0 / 14%) 83%,
+		transparent
+	);
+}
+
+.ob-stage::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	backdrop-filter: blur(3px);
+	mask-image: radial-gradient(
+		ellipse 48% 40% at center,
+		transparent 34%,
+		black 85%
+	);
+}
+
+.ob-reel {
+	position: absolute;
+	inset: 0;
+	display: none;
+	opacity: 0;
+}
+
+.ob-reel[data-active="true"] {
+	display: block;
+	opacity: 0.5;
+}
+
+.dark .ob-reel[data-active="true"] {
+	opacity: 0.34;
+}
+
+.ob-shot {
+	display: grid;
+	place-items: center;
+	grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+	height: 100%;
+	font-size: min(4.55cqw, 5.3cqh);
+	line-height: 1.35;
+	letter-spacing: -0.025em;
+	white-space: nowrap;
+}
+
+.ob-shot > div {
+	position: relative;
+}
+
+.ob-shot svg {
+	flex-shrink: 0;
+}
+
+/* Keep the angle fixed within a shot. Only the content travels, in one direction. */
+.ob-dashboard {
+	width: 13.5em;
+	height: 13em;
+	font-size: 1.15em;
+	transform: perspective(43em) rotateX(36deg) rotateY(31deg) rotateZ(-10deg);
+	--from: 2.9em 3.4em;
+	--to: 0.65em -3.7em;
+}
+
+.ob-nav-item {
+	display: flex;
+	align-items: center;
+	gap: 0.7em;
+	height: 1.94em;
+	font-weight: 450;
+}
+
+.ob-nav-item svg {
+	font-size: 1.2em;
+}
+
+.ob-feed {
+	width: 17em;
+	font-size: 0.95em;
+	transform: perspective(48em) rotateX(34deg) rotateY(-22deg) rotateZ(-5deg);
+	--from: 0.7em 2.8em;
+	--to: -0.5em -2em;
+}
+
+.ob-icon-sheet {
+	display: flex;
+	align-items: center;
+	justify-content: space-evenly;
+	height: 5.8em;
+	margin: 0.85em 0;
+	border: 1px solid var(--border);
+	border-radius: 0.7em;
+	background: var(--card);
+}
+
+.ob-icon-sheet svg {
+	font-size: 2.4em;
+}
+
+.ob-channels {
+	font-size: 0.95em;
+	transform: perspective(42em) rotateX(44deg) rotateY(-12deg) rotateZ(4deg);
+	--from: 0.8em 2.5em;
+	--to: -1.5em -1em;
+}
+
+.ob-channel {
+	display: flex;
+	align-items: center;
+	gap: 0.65em;
+	height: 3.7em;
+	padding-inline: 1.8em;
+	border-block-start: 1px solid var(--border);
+}
+
+.ob-channel[data-live="true"] {
+	background: var(--card);
+}
+
+.ob-channel[data-live="false"] {
+	opacity: 0.66;
+	filter: blur(1.25px);
+}
+
+.ob-member {
+	flex: none;
+	border-radius: 50%;
+	box-shadow: 0 0 0 0.14em var(--card);
+	position: relative;
+}
+
+.ob-member + .ob-member {
+	margin-left: -0.75em;
+}
+
+.ob-channel[data-live="false"] .ob-member {
+	font-size: 0.75em;
+}
+
+.ob-time,
+.ob-badge {
+	grid-area: 1 / 1;
+}
+
+.ob-channel[data-live="true"] .ob-time {
+	opacity: 0;
+}
+
+.ob-badge {
+	display: flex;
+	align-items: center;
+	gap: 0.45em;
+	padding: 0.35em 0.8em;
+	border-radius: 2em;
+	font-weight: 510;
+	background: rgb(16 185 129 / 14%);
+	color: #079763;
+}
+
+.dark .ob-badge {
+	color: #39df9a;
+}
+
+.ob-call {
+	font-size: 0.93em;
+	width: 18.5em;
+	transform: perspective(42em) rotateX(35deg) rotateY(18deg) rotateZ(-3deg);
+	--from: 2em 2.25em;
+	--to: 0.4em -1.65em;
+}
+
+.ob-wave {
+	width: 0.18em;
+	height: 60%;
+	border-radius: 1em;
+	background: currentColor;
+}
+
+.ob-wave:nth-child(even) {
+	height: 40%;
+}
+
+.ob-wave:first-child,
+.ob-wave:last-child {
+	height: 24%;
+}
+
+.ob-count {
+	transform: translateY(-66.6667%);
+}
+
+.ob-thread {
+	width: 19em;
+	font-size: 0.9em;
+	transform: perspective(42em) rotateX(33deg) rotateY(14deg) rotateZ(-9deg);
+	--from: 2.8em -1em;
+	--to: 0.25em -1.8em;
+}
+
+.ob-messages {
+	margin: 0 0 1.5em 0.5em;
+}
+
+.ob-sent {
+	height: 6.2em;
+	padding-top: 1.7em;
+}
+
+.ob-draft {
+	opacity: 0;
+}
+
+.ob-graph {
+	width: 22em;
+	height: 22em;
+	transform: perspective(46em) rotateX(38deg) rotateY(-16deg) rotateZ(-4deg);
+	background:
+		radial-gradient(var(--input) 1px, transparent 1.5px) center / 0.9em 0.9em;
+	--from: 1.8em 1em;
+	--to: -1.6em -0.8em;
+}
+
+.ob-graph path {
+	stroke: color-mix(in oklch, var(--foreground) 40%, transparent);
+}
+
+.ob-node {
+	position: absolute;
+	transform: translate(-50%, -50%);
+	border-radius: 50%;
+	background: var(--workspace);
+}
+
+.ob-node:first-of-type {
+	font-size: 1.28em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.ob-reel {
+		transition:
+			opacity var(--ui-dialog) ease,
+			display var(--ui-dialog) allow-discrete;
+	}
+
+	.ob-shot {
+		animation: ob-cut var(--shot) linear both;
+	}
+
+	.ob-shot > div {
+		animation: ob-track var(--shot) linear both;
+	}
+
+	.ob-reveal {
+		animation: ob-reveal 820ms var(--ui-ease-out) var(--cue, 250ms) backwards;
+	}
+
+	.ob-wordmark {
+		animation: ob-write 1100ms var(--ui-ease-out) 650ms backwards;
+	}
+
+	.ob-channel[data-live="true"] .ob-member {
+		animation: ob-join 820ms var(--ui-ease-out) var(--cue) backwards;
+	}
+
+	.ob-channel[data-live="true"] .ob-time {
+		animation: ob-clear var(--ui-dialog) ease 3000ms backwards;
+	}
+
+	.ob-wave {
+		animation: ob-voice 900ms ease-in-out var(--cue) infinite;
+	}
+
+	.ob-count {
+		animation: ob-count var(--shot) var(--ui-ease-out) both;
+	}
+
+	.ob-messages {
+		animation: ob-send var(--shot) var(--ui-ease-out) both;
+	}
+
+	.ob-sent,
+	.ob-placeholder {
+		animation: ob-reveal 520ms var(--ui-ease-out) 3500ms backwards;
+	}
+
+	.ob-draft {
+		animation:
+			ob-type var(--ui-dialog) ease 650ms forwards,
+			ob-clear var(--ui-press) linear 3450ms forwards;
+	}
+
+	.ob-key {
+		position: relative;
+		animation: ob-type var(--ui-feedback) steps(1) var(--cue) backwards;
+	}
+
+	.ob-key::after {
+		content: "";
+		position: absolute;
+		inset: 0 -0.06em 0 auto;
+		width: 0.055em;
+		background: currentColor;
+		opacity: 0;
+		animation: ob-clear 120ms steps(1) calc(var(--cue) + var(--ui-feedback));
+	}
+
+	.ob-graph path {
+		stroke-dasharray: 1;
+		animation: ob-draw 820ms var(--ui-ease-out) var(--cue) forwards;
+		stroke-dashoffset: 1;
+	}
+}
+
+@keyframes ob-cut {
+	0%,
+	100% {
+		opacity: 0;
+	}
+	9%,
+	93% {
+		opacity: 1;
+	}
+}
+
+@keyframes ob-track {
+	from {
+		translate: var(--from);
+	}
+	to {
+		translate: var(--to);
+	}
+}
+
+@keyframes ob-reveal {
+	from {
+		opacity: 0;
+		transform: translateY(0.5em);
+	}
+}
+
+@keyframes ob-write {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+	to {
+		clip-path: inset(0);
+	}
+}
+
+@keyframes ob-join {
+	from {
+		opacity: 0;
+		transform: translateX(-55%) scale(0.9);
+	}
+}
+
+@keyframes ob-voice {
+	0%,
+	100% {
+		transform: scaleY(0.35);
+	}
+	50% {
+		transform: scaleY(1);
+	}
+}
+
+@keyframes ob-count {
+	0%,
+	32% {
+		transform: none;
+	}
+	38%,
+	55% {
+		transform: translateY(-33.3333%);
+	}
+	61%,
+	100% {
+		transform: translateY(-66.6667%);
+	}
+}
+
+@keyframes ob-send {
+	0%,
+	53% {
+		transform: translateY(6.2em);
+	}
+	65%,
+	100% {
+		transform: none;
+	}
+}
+
+@keyframes ob-type {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes ob-clear {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}

@@ -42,18 +42,22 @@ function useUiStore() {
 export function useDarkMode() {
 	const store = useUiStore();
 	const dark = useStore(store, (state) => state.dark);
-	function setDark(checked: boolean) {
+	function applyDark(checked: boolean) {
 		document.documentElement.classList.toggle("dark", checked);
 		store.setState((state) => ({ ...state, dark: checked }));
 		try {
 			localStorage.setItem(themeKey, checked ? "dark" : "light");
+			return true;
 		} catch {
 			toast.info("Theme changed for this tab only.", { id: "theme" });
-			return;
+			return false;
 		}
+	}
+	function setDark(checked: boolean) {
+		if (!applyDark(checked)) return;
 		toast.success(checked ? "Dark mode enabled." : "Light mode enabled.", {
 			id: "theme",
 		});
 	}
-	return { dark, setDark };
+	return { dark, setDark, applyDark };
 }

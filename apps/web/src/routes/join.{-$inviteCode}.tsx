@@ -3,10 +3,16 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { sessionOptions } from "@townsqr/client/session";
 import { joinWorkspace } from "@townsqr/contract/access";
 import { toast } from "sonner";
+import {
+	CenteredStep,
+	Field,
+	fieldClass,
+	stagger,
+} from "#/components/onboarding/shell.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Label } from "#/components/ui/label.tsx";
 import { api } from "#/lib/api.ts";
+import { cn } from "#/lib/utils.ts";
 
 export const Route = createFileRoute("/join/{-$inviteCode}")({
 	beforeLoad: async ({ context, params }) => {
@@ -41,40 +47,47 @@ function JoinWorkspace() {
 		},
 	});
 	return (
-		<main className="grid min-h-svh place-items-center p-5">
+		<CenteredStep
+			logo
+			title="Join a workspace"
+			description="Enter the invite code your team shared with you"
+		>
 			<form
-				className="grid w-full max-w-[22rem] gap-4"
+				className="grid gap-5"
 				onSubmit={(event) => {
 					event.preventDefault();
 					join.mutate(String(new FormData(event.currentTarget).get("code")));
 				}}
 			>
-				<h1 className="mb-2 text-xl font-semibold tracking-[-0.02em]">
-					Join a workspace
-				</h1>
-				<div className="grid gap-2">
-					<Label htmlFor="code">Invite code</Label>
+				<Field label="Invite code" htmlFor="code" index={3}>
 					<Input
 						id="code"
 						name="code"
 						defaultValue={inviteCode}
+						className={cn(fieldClass, "font-mono tracking-wider")}
 						required
 						minLength={6}
 						maxLength={24}
 						autoCapitalize="characters"
 						autoComplete="off"
 					/>
-				</div>
-				<Button type="submit" size="lg" loading={join.isPending}>
+				</Field>
+				<Button
+					type="submit"
+					className="ob-enter mt-2 h-10 w-full text-md"
+					style={stagger(4)}
+					loading={join.isPending}
+				>
 					Join workspace
 				</Button>
 				<Link
 					to="/"
-					className="text-center text-sm text-muted-foreground hover:text-foreground"
+					className="ob-enter text-center text-sm text-muted-foreground hover:text-foreground"
+					style={stagger(5)}
 				>
 					Back to TownSqr
 				</Link>
 			</form>
-		</main>
+		</CenteredStep>
 	);
 }

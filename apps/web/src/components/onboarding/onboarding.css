@@ -1,0 +1,107 @@
+@keyframes ob-enter {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+		filter: blur(6px);
+	}
+}
+
+@keyframes ob-draw {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes ob-focus {
+	from {
+		opacity: 0;
+		transform: scale(1.6);
+		filter: blur(22px);
+	}
+	60% {
+		filter: blur(1px);
+	}
+}
+
+@keyframes ob-leave {
+	to {
+		opacity: 0;
+		transform: scale(0.92);
+		filter: blur(12px);
+	}
+}
+
+@keyframes ob-glow {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+	50% {
+		opacity: 1;
+	}
+	to {
+		opacity: 0.45;
+		transform: scale(1);
+	}
+}
+
+@keyframes ob-fade-out {
+	to {
+		opacity: 0;
+		filter: blur(8px);
+		transform: scale(0.985);
+	}
+}
+
+@layer components {
+	.ob-enter {
+		animation: ob-enter 560ms var(--ui-ease-out) both;
+		animation-delay: calc(var(--i, 0) * 55ms);
+	}
+
+	.ob-mark-draw :is(rect, path) {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1;
+		animation: ob-draw 820ms var(--ui-ease-in-out) forwards;
+		animation-delay: calc(var(--i, 0) * 120ms + 150ms);
+	}
+
+	.ob-intro {
+		animation:
+			ob-focus 1100ms var(--ui-ease-out) both,
+			ob-leave 460ms var(--ui-ease-in-out) 1750ms forwards;
+	}
+
+	.ob-intro-glow {
+		background: radial-gradient(
+			circle,
+			color-mix(in oklch, var(--foreground) 16%, transparent),
+			transparent 65%
+		);
+		animation: ob-glow 1600ms var(--ui-ease-out) 250ms both;
+	}
+
+	.ob-leaving {
+		animation: ob-fade-out 420ms var(--ui-ease-in-out) forwards;
+	}
+
+	.ob-dot {
+		transition:
+			width 420ms var(--ui-ease-out),
+			background-color 220ms var(--ui-ease-out);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.ob-enter,
+		.ob-intro,
+		.ob-intro-glow,
+		.ob-leaving {
+			animation: none;
+		}
+
+		.ob-mark-draw :is(rect, path) {
+			animation: none;
+			stroke-dashoffset: 0;
+		}
+	}
+}

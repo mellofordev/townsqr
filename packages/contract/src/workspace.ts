@@ -29,7 +29,13 @@ export const channelName = z
 	.regex(/[a-z0-9]/i)
 	.transform((name) => name.replace(/\s+/g, " "));
 
-export const newWorkspace = z.object({ name: workspaceName });
+export const workspaceSlug = slug
+	.max(48)
+	.refine((value) => !reservedSlugs.has(value), "This URL is reserved.");
+export const newWorkspace = z.object({
+	name: workspaceName,
+	slug: workspaceSlug.optional(),
+});
 export const workspaceLookup = z.object({ slug });
 export const workspaceRename = workspaceTarget.extend({ name: workspaceName });
 export const logoChange = workspaceTarget.and(

@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
+import { channelId, workspaceId } from "@townsqr/contract/model";
+import type { Workspace } from "@townsqr/contract/workspace";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { api } from "#/lib/api.ts";
+import { authClient } from "#/lib/auth-client.ts";
+import { createAppRouter } from "#/router.tsx";
+
+vi.mock("#/lib/api.ts", async () => (await import("./api-mock.ts")).apiModule);
+vi.mock("@townsqr/client/room-socket", () => ({
+	openRoomSocket: vi.fn(() => ({ close: vi.fn(), isOpen: () => true })),
+}));
+vi.mock("#/lib/auth-client.ts", () => ({
+	authClient: {
+		updateUser: vi.fn(async () => ({ error: null })),
+		signOut: vi.fn(async () => ({ error: null })),
+	},
+}));
+
+const user = { id: "member", name: "Jo Lee", email: "jo@example.com" };
+const workspace: Workspace = {
+	channels: [
+		{
+			id: channelId.parse("channel-1"),
+			name: "General",
+			slug: "general",
+			restricted: false,
+		},
+	],
+	user,
+	name: "Studio",
+	slug: "studio",
+	role: "owner",
+	id: workspaceId.parse("studio"),
+	canManageWorkspace: true,
+	inviteCode: "BETA123",
+};
+const studio = { id: workspace.id, slug: "studio", name: "Studio" };
+
+function renderAt(url: string) {
+	vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+	const router = createAppRouter();
+	router.update({
+		context: router.options.context,
+		history: createMemoryHistory({ initialEntries: [url] }),
+	});
+	render(<RouterProvider router={router} />);
+	return router;
+}
+
+beforeEach(() => {
+	vi.stubGlobal(
+		"matchMedia",
+		vi.fn(() => ({
+			matches: true,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		})),
+	);
+	vi.mocked(api.session.get).mockResolvedValue(user);
+	vi.mocked(api.workspaces.get).mockResolvedValue(workspace);
+	vi.mocked(api.posts.feed).mockResolvedValue({ posts: [], before: null });
+	vi.mocked(api.dms.inbox).mockResolvedValue([]);
+});
+
+afterEach(() => {
+	cleanup();
+	document.documentElement.classList.remove("dark");
+	localStorage.removeItem("townsqr-theme");
+	vi.clearAllMocks();
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
+
+test("creating a workspace keeps the chosen URL and starts the profile step", async () => {
+	vi.mocked(api.workspaces.list).mockResolvedValue({
+		items: [],
+		defaultSlug: null,
+	});
+	vi.mocked(api.workspaces.create).mockImplementation(async () => {
+		vi.mocked(api.workspaces.list).mockResolvedValue({
+			items: [studio],
+			defaultSlug: "studio",
+		});
+		return { organizationId: workspace.id, slug: "studio" };
+	});
+	const router = renderAt("/onboarding");
+	fireEvent.change(await screen.findByLabelText("Workspace name"), {
+		target: { value: "Studio Team" },
+	});
+	const url = screen.getByLabelText<HTMLInputElement>("Workspace URL");
+	expect(url.value).toBe("studio-team");
+	fireEvent.change(url, { target: { value: "Studio HQ" } });
+	expect(url.value).toBe("studio-hq");
+	fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+	expect(
+		await screen.findByRole("heading", { name: "Set up your profile" }),
+	).toBeTruthy();
+	expect(api.workspaces.create).toHaveBeenCalledWith({
+		name: "Studio Team",
+		slug: "studio-hq",
+	});
+	expect(router.state.location.pathname).toBe("/onboarding/profile");
+});
+
+test("a taken workspace URL is reported on the field", async () => {
+	vi.mocked(api.workspaces.list).mockResolvedValue({
+		items: [],
+		defaultSlug: null,
+	});
+	vi.mocked(api.workspaces.create).mockRejectedValue(
+		Object.assign(new Error("taken"), { code: "WORKSPACE_SLUG_TAKEN" }),
+	);
+	renderAt("/onboarding");
+	fireEvent.change(await screen.findByLabelText("Workspace name"), {
+		target: { value: "Studio" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
+	expect(
+		await screen.findByText("That URL is taken. Try another one."),
+	).toBeTruthy();
+	expect(
+		screen.getByLabelText("Workspace URL").getAttribute("aria-invalid"),
+	).toBe("true");
+});
+
+test("the onboarding steps save the profile, share the invite link and apply the theme", async () => {
+	vi.mocked(api.workspaces.list).mockResolvedValue({
+		items: [studio],
+		defaultSlug: "studio",
+	});
+	const router = renderAt("/onboarding/profile");
+	const name = await screen.findByLabelText("Name & picture");
+	fireEvent.change(name, { target: { value: "Jo Park" } });
+	fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+	expect(
+		await screen.findByRole("heading", { name: "Invite your team" }),
+	).toBeTruthy();
+	expect(authClient.updateUser).toHaveBeenCalledWith({ name: "Jo Park" });
+	expect(screen.getByLabelText<HTMLInputElement>("Invite link").value).toMatch(
+		/\/join\/BETA123$/,
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+	fireEvent.click(await screen.findByRole("radio", { name: /Dark/ }));
+	expect(document.documentElement.classList.contains("dark")).toBe(true);
+	fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
+	await waitFor(() => expect(router.state.location.pathname).toBe("/studio"));
+});
+
+test("unknown onboarding steps go to the profile step", async () => {
+	vi.mocked(api.workspaces.list).mockResolvedValue({
+		items: [studio],
+		defaultSlug: "studio",
+	});
+	const router = renderAt("/onboarding/billing");
+	await waitFor(() =>
+		expect(router.state.location.pathname).toBe("/onboarding/profile"),
+	);
+});

@@ -1,11 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { links } from "@townsqr/contract/links";
 import * as React from "react";
 import { toast } from "sonner";
+import {
+	CenteredStep,
+	Field,
+	fieldClass,
+	stagger,
+} from "#/components/onboarding/shell.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Label } from "#/components/ui/label.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 import { useAuthProviders } from "#/store/auth.ts";
 
@@ -37,6 +42,23 @@ function GoogleIcon() {
 	);
 }
 
+const copy = {
+	login: {
+		title: "Log in to TownSqr",
+		email: "Log in with email",
+		submit: "Log in",
+		switch: "Don’t have an account?",
+		switchAction: "Sign up",
+	},
+	signup: {
+		title: "Create your TownSqr account",
+		email: "Sign up with email",
+		submit: "Create account",
+		switch: "Already have an account?",
+		switchAction: "Log in",
+	},
+};
+
 export function AuthForm({
 	mode,
 	inviteCode,
@@ -45,7 +67,11 @@ export function AuthForm({
 	inviteCode?: string;
 }) {
 	const signup = mode === "signup";
+	const text = copy[mode];
 	const { data: providers } = useAuthProviders();
+	const [stage, setStage] = React.useState<"choose" | "email">(
+		providers.google ? "choose" : "email",
+	);
 	const [pending, setPending] = React.useState<"email" | "google">();
 	const router = useRouter();
 	const client = useQueryClient();
@@ -86,72 +112,119 @@ export function AuthForm({
 			setPending(undefined);
 		}
 	}
+	const choosing = stage === "choose";
 	return (
-		<>
-			{providers.google && (
-				<Button
-					className="mb-5 w-full"
-					size="lg"
-					variant="outline"
-					loading={pending === "google"}
-					disabled={!!pending}
-					onClick={() => void authenticate()}
+		<CenteredStep
+			key={stage}
+			logo={choosing}
+			title={choosing ? text.title : text.email}
+			description={
+				inviteCode
+					? "You’ve been invited to a workspace on TownSqr."
+					: undefined
+			}
+			footer={
+				<p>
+					{text.switch}{" "}
+					<Link
+						className="font-medium text-foreground hover:underline"
+						to={signup ? "/login" : "/signup"}
+						search={{ inviteCode }}
+					>
+						{text.switchAction}
+					</Link>
+				</p>
+			}
+		>
+			{choosing ? (
+				<div className="grid gap-3">
+					<Button
+						className="ob-enter h-10 w-full text-md"
+						style={stagger(3)}
+						loading={pending === "google"}
+						disabled={!!pending}
+						onClick={() => void authenticate()}
+					>
+						<GoogleIcon />
+						Continue with Google
+					</Button>
+					<Button
+						variant="secondary"
+						className="ob-enter h-10 w-full text-md"
+						style={stagger(4)}
+						disabled={!!pending}
+						onClick={() => setStage("email")}
+					>
+						Continue with email
+					</Button>
+				</div>
+			) : (
+				<form
+					className="grid gap-4"
+					onSubmit={(event) => {
+						event.preventDefault();
+						void authenticate(new FormData(event.currentTarget));
+					}}
 				>
-					<GoogleIcon />
-					Continue with Google
-				</Button>
-			)}
-			<form
-				className="grid gap-3.5"
-				onSubmit={(event) => {
-					event.preventDefault();
-					void authenticate(new FormData(event.currentTarget));
-				}}
-			>
-				{signup && (
-					<div className="grid gap-2">
-						<Label htmlFor="name">Name</Label>
+					{signup && (
+						<Field label="Name" htmlFor="name" index={3}>
+							<Input
+								id="name"
+								name="name"
+								className={fieldClass}
+								autoComplete="name"
+								autoFocus
+								required
+								maxLength={80}
+								pattern=".*\S.*"
+							/>
+						</Field>
+					)}
+					<Field label="Email" htmlFor="email" index={4}>
 						<Input
-							id="name"
-							name="name"
-							autoComplete="name"
+							id="email"
+							name="email"
+							type="email"
+							className={fieldClass}
+							placeholder="you@company.com"
+							autoComplete="email"
+							autoFocus={!signup}
 							required
-							maxLength={80}
-							pattern=".*\S.*"
 						/>
-					</div>
-				)}
-				<div className="grid gap-2">
-					<Label htmlFor="email">Email</Label>
-					<Input
-						id="email"
-						name="email"
-						type="email"
-						autoComplete="email"
-						required
-					/>
-				</div>
-				<div className="grid gap-2">
-					<Label htmlFor="password">Password</Label>
-					<Input
-						id="password"
-						name="password"
-						type="password"
-						autoComplete={signup ? "new-password" : "current-password"}
-						required
-						minLength={8}
-					/>
-				</div>
-				<Button
-					type="submit"
-					size="lg"
-					className="mt-1"
-					disabled={!!pending}
-					loading={pending === "email"}
-				>
-					{signup ? "Create account" : "Sign in"}
-				</Button>
-			</form>
-		</>
+					</Field>
+					<Field label="Password" htmlFor="password" index={5}>
+						<Input
+							id="password"
+							name="password"
+							type="password"
+							className={fieldClass}
+							autoComplete={signup ? "new-password" : "current-password"}
+							required
+							minLength={8}
+						/>
+					</Field>
+					<Button
+						type="submit"
+						className="ob-enter mt-2 h-10 w-full text-md"
+						style={stagger(6)}
+						disabled={!!pending}
+						loading={pending === "email"}
+					>
+						{text.submit}
+					</Button>
+					{providers.google && (
+						<Button
+							variant="ghost"
+							className="ob-enter w-full text-muted-foreground"
+							style={stagger(7)}
+							disabled={!!pending}
+							onClick={() => setStage("choose")}
+						>
+							Back
+						</Button>
+					)}
+				</form>
+			)}
+		</CenteredStep>
 	);
 }

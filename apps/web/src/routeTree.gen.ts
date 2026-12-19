@@ -10,10 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignupRouteImport } from './routes/signup'
-import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as WorkspaceRouteRouteImport } from './routes/$workspace/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
+import { Route as OnboardingStepRouteImport } from './routes/onboarding/$step'
 import { Route as JoinChar123InviteCodeChar125RouteImport } from './routes/join.{-$inviteCode}'
 import { Route as WorkspaceOntologyRouteImport } from './routes/$workspace/ontology'
 import { Route as WorkspaceFilesRouteImport } from './routes/$workspace/files'
@@ -33,11 +34,6 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OnboardingRoute = OnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -51,6 +47,16 @@ const WorkspaceRouteRoute = WorkspaceRouteRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
+  id: '/onboarding/',
+  path: '/onboarding/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingStepRoute = OnboardingStepRouteImport.update({
+  id: '/onboarding/$step',
+  path: '/onboarding/$step',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JoinChar123InviteCodeChar125Route =
@@ -131,11 +137,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$workspace': typeof WorkspaceRouteRouteWithChildren
   '/login': typeof LoginRoute
-  '/onboarding': typeof OnboardingRoute
   '/signup': typeof SignupRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
   '/$workspace/ontology': typeof WorkspaceOntologyRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
+  '/onboarding/$step': typeof OnboardingStepRoute
+  '/onboarding/': typeof OnboardingIndexRoute
   '/$workspace/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
@@ -150,11 +157,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$workspace': typeof WorkspaceFeedIndexRoute
   '/login': typeof LoginRoute
-  '/onboarding': typeof OnboardingRoute
   '/signup': typeof SignupRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
   '/$workspace/ontology': typeof WorkspaceOntologyRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
+  '/onboarding/$step': typeof OnboardingStepRoute
+  '/onboarding': typeof OnboardingIndexRoute
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/posts/$postId': typeof WorkspaceFeedPostsPostIdRoute
@@ -168,12 +176,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$workspace': typeof WorkspaceRouteRouteWithChildren
   '/login': typeof LoginRoute
-  '/onboarding': typeof OnboardingRoute
   '/signup': typeof SignupRoute
   '/$workspace/_feed': typeof WorkspaceFeedRouteRouteWithChildren
   '/$workspace/files': typeof WorkspaceFilesRoute
   '/$workspace/ontology': typeof WorkspaceOntologyRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
+  '/onboarding/$step': typeof OnboardingStepRoute
+  '/onboarding/': typeof OnboardingIndexRoute
   '/$workspace/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
@@ -190,11 +199,12 @@ export interface FileRouteTypes {
     | '/'
     | '/$workspace'
     | '/login'
-    | '/onboarding'
     | '/signup'
     | '/$workspace/files'
     | '/$workspace/ontology'
     | '/join/{-$inviteCode}'
+    | '/onboarding/$step'
+    | '/onboarding/'
     | '/$workspace/channels/$channelSlug'
     | '/$workspace/dm/{-$memberId}'
     | '/$workspace/settings/workspace'
@@ -209,11 +219,12 @@ export interface FileRouteTypes {
     | '/'
     | '/$workspace'
     | '/login'
-    | '/onboarding'
     | '/signup'
     | '/$workspace/files'
     | '/$workspace/ontology'
     | '/join/{-$inviteCode}'
+    | '/onboarding/$step'
+    | '/onboarding'
     | '/$workspace/dm/{-$memberId}'
     | '/$workspace/settings/workspace'
     | '/$workspace/posts/$postId'
@@ -226,12 +237,13 @@ export interface FileRouteTypes {
     | '/'
     | '/$workspace'
     | '/login'
-    | '/onboarding'
     | '/signup'
     | '/$workspace/_feed'
     | '/$workspace/files'
     | '/$workspace/ontology'
     | '/join/{-$inviteCode}'
+    | '/onboarding/$step'
+    | '/onboarding/'
     | '/$workspace/channels/$channelSlug'
     | '/$workspace/dm/{-$memberId}'
     | '/$workspace/settings/workspace'
@@ -247,9 +259,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   WorkspaceRouteRoute: typeof WorkspaceRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
-  OnboardingRoute: typeof OnboardingRoute
   SignupRoute: typeof SignupRoute
   JoinChar123InviteCodeChar125Route: typeof JoinChar123InviteCodeChar125Route
+  OnboardingStepRoute: typeof OnboardingStepRoute
+  OnboardingIndexRoute: typeof OnboardingIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -259,13 +272,6 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/onboarding': {
-      id: '/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -287,6 +293,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding/': {
+      id: '/onboarding/'
+      path: '/onboarding'
+      fullPath: '/onboarding/'
+      preLoaderRoute: typeof OnboardingIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding/$step': {
+      id: '/onboarding/$step'
+      path: '/onboarding/$step'
+      fullPath: '/onboarding/$step'
+      preLoaderRoute: typeof OnboardingStepRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/join/{-$inviteCode}': {
@@ -448,9 +468,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   WorkspaceRouteRoute: WorkspaceRouteRouteWithChildren,
   LoginRoute: LoginRoute,
-  OnboardingRoute: OnboardingRoute,
   SignupRoute: SignupRoute,
   JoinChar123InviteCodeChar125Route: JoinChar123InviteCodeChar125Route,
+  OnboardingStepRoute: OnboardingStepRoute,
+  OnboardingIndexRoute: OnboardingIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

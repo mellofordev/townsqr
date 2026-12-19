@@ -15,6 +15,7 @@ export const errorCodes = [
 	"WORKSPACE_FORBIDDEN",
 	"WORKSPACE_UNAVAILABLE",
 	"WORKSPACE_NOT_FOUND",
+	"WORKSPACE_SLUG_TAKEN",
 ] as const;
 export type ErrorCode = (typeof errorCodes)[number];
 

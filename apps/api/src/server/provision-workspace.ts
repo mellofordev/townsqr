@@ -18,8 +18,8 @@ import { appError } from "#/server/errors.ts";
 type WorkspaceSetup = z.infer<typeof newWorkspace>;
 
 // Workspace URLs keep the slug chosen at creation, even after a rename.
-async function availableSlug(ctx: RequestContext, name: string) {
-	const base = slugify(name) || "workspace";
+async function availableSlug(ctx: RequestContext, setup: WorkspaceSetup) {
+	const base = setup.slug ?? (slugify(setup.name) || "workspace");
 	const taken =
 		reservedSlugs.has(base) ||
 		(await ctx.core
@@ -28,6 +28,8 @@ async function availableSlug(ctx: RequestContext, name: string) {
 			.where(eq(organization.slug, base))
 			.get());
 	if (!taken) return base;
+	if (setup.slug)
+		throw appError("WORKSPACE_SLUG_TAKEN", 409, "That workspace URL is taken.");
 	return `${base}-${crypto.randomUUID().slice(0, 6)}`;
 }
 
@@ -44,7 +46,7 @@ async function reserve(
 		.replaceAll("-", "")
 		.slice(0, 20)
 		.toUpperCase();
-	const slug = await availableSlug(ctx, setup.name);
+	const slug = await availableSlug(ctx, setup);
 	await ctx.core.run(sql`
 		INSERT INTO organization (id, slug, created_by_user_id, database_binding, name, type, invite_code)
 		SELECT ${crypto.randomUUID()}, ${slug}, ${owner}, slot.value, ${setup.name}, 'team', ${inviteCode}

@@ -228,3 +228,20 @@ test("a failed tenant batch rolls back and can resume on the reserved binding", 
 		},
 	]);
 });
+
+test("workspace creation keeps a chosen URL and rejects taken or reserved ones", async () => {
+	await login("alice");
+	expect(
+		await api.workspaces.create({ name: "Alice", slug: "alice-co" }),
+	).toMatchObject({ slug: "alice-co" });
+	await login("bob");
+	await expect(
+		api.workspaces.create({ name: "Bob", slug: "alice-co" }),
+	).rejects.toMatchObject({ code: "WORKSPACE_SLUG_TAKEN", status: 409 });
+	await expect(
+		api.workspaces.create({ name: "Bob", slug: "onboarding" }),
+	).rejects.toMatchObject({ status: 400 });
+	expect(
+		await api.workspaces.create({ name: "Bob", slug: "bob-co" }),
+	).toMatchObject({ slug: "bob-co" });
+});

@@ -14,7 +14,7 @@ import {
 type Kind = "photo" | "logo";
 
 // Center-crop both pictures to fill the circular avatar. PNG preserves logo alpha.
-async function thumbnail(file: File, kind: Kind) {
+export async function thumbnail(file: File, kind: Kind) {
 	if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
 		throw new Error("Choose a PNG, JPEG or WebP image.");
 	if (file.size > 10 * 1024 * 1024)
