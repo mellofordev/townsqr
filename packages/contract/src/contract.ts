@@ -1,0 +1,112 @@
+import { oc } from "@orpc/contract";
+import { z } from "zod";
+import {
+	channelAccess,
+	channelAccessInput,
+	channelGrant,
+	createdInvitation,
+	invitationTarget,
+	joinedWorkspace,
+	joinWorkspace,
+	memberRoleChange,
+	memberTarget,
+	newInvitation,
+	sharedInviteChange,
+	workspaceAccess,
+} from "./access.ts";
+import {
+	contact,
+	directHistory,
+	directHistoryInput,
+	directMessageInput,
+} from "./direct-messages.ts";
+import { knowledgeQuery, knowledgeResults } from "./knowledge.ts";
+import { channelTarget, messageId, postId, workspaceTarget } from "./model.ts";
+import {
+	feed,
+	feedPage,
+	mentionCandidate,
+	mentionSearch,
+	newPost,
+	postRef,
+	reactionChange,
+} from "./posts.ts";
+import { ticket, ticketRequest } from "./realtime.ts";
+import {
+	account,
+	authProviders,
+	avatarChange,
+	sessionUser,
+} from "./session.ts";
+import {
+	channelRename,
+	createdChannel,
+	createdWorkspace,
+	logoChange,
+	newChannel,
+	newWorkspace,
+	person,
+	workspace,
+	workspaceList,
+	workspaceLookup,
+	workspaceRename,
+} from "./workspace.ts";
+
+// One contract for every client. Procedures read the workspace from their
+// input; nothing depends on a server-side "current workspace".
+export const contract = {
+	session: {
+		get: oc.output(sessionUser.nullable()),
+		providers: oc.output(authProviders),
+	},
+	account: {
+		get: oc.output(account),
+		setAvatar: oc.input(avatarChange).output(z.void()),
+	},
+	workspaces: {
+		list: oc.output(workspaceList),
+		get: oc.input(workspaceLookup).output(workspace),
+		create: oc.input(newWorkspace).output(createdWorkspace),
+		join: oc.input(joinWorkspace).output(joinedWorkspace),
+		setDefault: oc.input(workspaceTarget).output(z.void()),
+		rename: oc.input(workspaceRename).output(z.void()),
+		setLogo: oc.input(logoChange).output(z.void()),
+		people: oc.input(workspaceTarget).output(person.array()),
+	},
+	members: {
+		access: oc.input(workspaceTarget).output(workspaceAccess),
+		invite: oc.input(newInvitation).output(createdInvitation),
+		revokeInvitation: oc.input(invitationTarget).output(z.void()),
+		changeSharedInvite: oc.input(sharedInviteChange).output(z.void()),
+		changeRole: oc.input(memberRoleChange).output(z.void()),
+		remove: oc.input(memberTarget).output(z.void()),
+	},
+	channels: {
+		create: oc.input(newChannel).output(createdChannel),
+		rename: oc.input(channelRename).output(createdChannel),
+		remove: oc.input(channelTarget).output(z.void()),
+		access: oc.input(channelTarget).output(channelAccess),
+		setMemberAccess: oc.input(channelGrant).output(z.void()),
+		updateAccess: oc.input(channelAccessInput).output(z.void()),
+	},
+	posts: {
+		feed: oc.input(feedPage).output(feed),
+		create: oc.input(newPost).output(postId),
+		remove: oc.input(postRef).output(z.void()),
+		react: oc.input(reactionChange).output(z.void()),
+		mentionCandidates: oc.input(mentionSearch).output(mentionCandidate.array()),
+	},
+	dms: {
+		inbox: oc.input(workspaceTarget).output(contact.array()),
+		history: oc.input(directHistoryInput).output(directHistory),
+		send: oc.input(directMessageInput).output(messageId),
+	},
+	knowledge: {
+		search: oc.input(knowledgeQuery).output(knowledgeResults),
+	},
+	realtime: {
+		ticket: oc.input(ticketRequest).output(ticket),
+	},
+};
+
+export type Contract = typeof contract;

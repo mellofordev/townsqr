@@ -1,0 +1,116 @@
+import { z } from "zod";
+import { attachment, maxFiles } from "./attachments.ts";
+import {
+	channelId,
+	channelTarget,
+	maxBodyLength,
+	memberId,
+	postId,
+	workspaceTarget,
+} from "./model.ts";
+import { liveTown } from "./realtime.ts";
+
+export const reactions = ["👍", "❤️", "😂", "🎉", "👏", "👀"] as const;
+export const emoji = z.enum(reactions);
+export type Emoji = z.infer<typeof emoji>;
+
+export const feedPage = workspaceTarget.extend({
+	channelId: channelId.nullable(),
+	postId: postId.optional(),
+	before: postId.nullable(),
+});
+export type FeedPage = z.infer<typeof feedPage>;
+
+export const mention = z.object({
+	memberId,
+	name: z.string().min(1).max(128),
+});
+export type Mention = z.infer<typeof mention>;
+export const maxMentions = 50;
+
+// A partial name or an email address must not tag a member.
+export function matchesMention(text: string, at: number, name: string) {
+	return (
+		!/[\p{L}\p{N}_]/u.test(text[at - 1] ?? "") &&
+		text.startsWith(name, at + 1) &&
+		!/[\p{L}\p{N}_]/u.test(text[at + 1 + name.length] ?? "")
+	);
+}
+export function includesMention(body: string, person: Mention) {
+	let at = body.indexOf("@");
+	while (at !== -1) {
+		if (matchesMention(body, at, person.name)) return true;
+		at = body.indexOf("@", at + 1);
+	}
+	return false;
+}
+
+export const postTarget = z.discriminatedUnion("kind", [
+	z.object({ kind: z.literal("channel"), channelId }),
+	z.object({ kind: z.literal("reply"), parentId: postId }),
+]);
+export type PostTarget = z.infer<typeof postTarget>;
+
+export const newPost = workspaceTarget
+	.extend({
+		target: postTarget,
+		body: z.string().trim().max(maxBodyLength),
+		mentions: z.array(mention).max(maxMentions).optional(),
+		files: z.array(z.file()).max(maxFiles).optional(),
+	})
+	.refine(
+		({ body, files }) => body.length > 0 || Boolean(files?.length),
+		"Write a message or attach a file.",
+	);
+export type NewPost = z.input<typeof newPost>;
+
+export const reactionChange = workspaceTarget.extend({
+	postId,
+	emoji,
+	active: z.boolean(),
+});
+export const mentionSearch = channelTarget.extend({
+	term: z.string().max(128),
+});
+export const postRef = workspaceTarget.extend({ postId });
+
+export const mentionCandidate = mention.extend({
+	image: z.string().optional(),
+});
+export type MentionCandidate = z.infer<typeof mentionCandidate>;
+
+export const townStatus = z.discriminatedUnion("status", [
+	z.object({ status: z.literal("unavailable") }),
+	z.object({ status: z.literal("ended") }),
+	z.object({ status: z.literal("live"), count: liveTown.shape.count }),
+]);
+export type TownStatus = z.infer<typeof townStatus>;
+
+export const post = z.object({
+	id: postId,
+	channelId,
+	parentId: postId.nullable(),
+	// Null marks a deleted post that still has replies.
+	body: z.string().nullable(),
+	town: townStatus.optional(),
+	attachments: attachment.array(),
+	mentions: mention.array(),
+	canDelete: z.boolean(),
+	authorName: z.string(),
+	authorImage: z.string().optional(),
+	createdAt: z.date(),
+	reactions: z
+		.object({ emoji, count: z.int().positive(), mine: z.boolean() })
+		.array(),
+});
+export type Post = z.infer<typeof post>;
+export type Conversation = Post & {
+	replies: Conversation[];
+	commentCount: number;
+};
+
+export const feed = z.object({
+	posts: post.array(),
+	before: postId.nullable(),
+});
+export type Feed = z.infer<typeof feed>;

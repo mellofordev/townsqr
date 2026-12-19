@@ -1,78 +1,29 @@
 {
-  "name": "townsqr",
-  "private": true,
-  "type": "module",
-  "imports": {
-    "#/*": "./src/*"
-  },
-  "scripts": {
-    "dev": "vite dev --port 3000",
-    "generate-routes": "tsr generate",
-    "build": "vite build",
-    "preview": "vite preview",
-    "test": "vitest run",
-    "format": "biome format",
-    "lint": "biome lint --error-on-warnings",
-    "check": "biome check --error-on-warnings",
-    "verify": "bun run check && bun run typecheck && bun run test && bun run build",
-    "deploy": "tsx scripts/d1.ts deploy --remote",
-    "db:generate": "drizzle-kit generate --config=drizzle.config.ts && drizzle-kit generate --config=drizzle.workspace.config.ts",
-    "db:migrate": "tsx scripts/d1.ts migrate --local",
-    "db:migrate:remote": "tsx scripts/d1.ts migrate --remote",
-    "typecheck": "tsc --noEmit",
-    "db:capacity": "tsx scripts/d1.ts capacity --local",
-    "db:scale:remote": "tsx scripts/d1.ts scale --remote"
-  },
-  "dependencies": {
-    "@base-ui/react": "^1.9.0",
-    "@cloudflare/vite-plugin": "^1.42.3",
-    "@fontsource-variable/inter": "^5.2.8",
-    "@phosphor-icons/react": "^2.1.10",
-    "@tailwindcss/vite": "^4.1.18",
-    "@tanstack/react-query": "latest",
-    "@tanstack/react-router": "latest",
-    "@tanstack/react-router-devtools": "latest",
-    "@tanstack/react-router-ssr-query": "latest",
-    "@tanstack/react-start": "latest",
-    "@tanstack/react-store": "0.9.3",
-    "@tanstack/router-plugin": "^1.132.0",
-    "better-auth": "^1.6.22",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "drizzle-kit": "^0.31.9",
-    "drizzle-orm": "^0.45.1",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "shadcn": "^4.12.0",
-    "sonner": "^2.0.8",
-    "tailwind-merge": "^3.0.2",
-    "tailwindcss": "^4.1.18",
-    "tw-animate-css": "^1.3.6",
-    "yet-another-react-lightbox": "^3.33.2",
-    "zod": "^4.4.3"
-  },
-  "devDependencies": {
-    "@biomejs/biome": "2.4.5",
-    "@cloudflare/workers-types": "4.20260120.0",
-    "@tanstack/router-cli": "^1.132.0",
-    "@testing-library/dom": "^10.4.1",
-    "@testing-library/react": "^16.3.0",
-    "@types/node": "^22.10.2",
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
-    "@vitejs/plugin-react": "^6.0.1",
-    "jsdom": "^28.1.0",
-    "miniflare": "4.20260625.0",
-    "tsx": "^4.21.0",
-    "typescript": "^6.0.2",
-    "vite": "^8.0.0",
-    "vitest": "^4.1.5",
-    "wrangler": "^4.105.0"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild",
-      "lightningcss"
-    ]
-  }
+	"name": "townsqr",
+	"private": true,
+	"type": "module",
+	"workspaces": ["apps/*", "packages/*"],
+	"scripts": {
+		"dev": "bun run --cwd apps/web dev",
+		"build": "bun run --cwd apps/web build",
+		"generate-routes": "bun run --cwd apps/web generate-routes",
+		"test": "vitest run",
+		"format": "biome format",
+		"lint": "biome lint --error-on-warnings",
+		"check": "biome check --error-on-warnings",
+		"typecheck": "bun run --filter '*' typecheck",
+		"verify": "bun run check && bun run typecheck && bun run test && bun run build",
+		"deploy": "bun run build && bun run --cwd apps/api deploy",
+		"db:generate": "bun run --cwd apps/api db:generate",
+		"db:migrate": "bun run --cwd apps/api db:migrate",
+		"db:migrate:remote": "bun run --cwd apps/api db:migrate:remote",
+		"db:capacity": "bun run --cwd apps/api db:capacity",
+		"db:scale:remote": "bun run --cwd apps/api db:scale:remote"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.4.5",
+		"@types/node": "^22.10.2",
+		"typescript": "^6.0.2",
+		"vitest": "^4.1.5"
+	}
 }
