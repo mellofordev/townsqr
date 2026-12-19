@@ -1,0 +1,15 @@
+{
+	"name": "@townsqr/contract",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@orpc/contract": "1.17.3",
+		"zod": "^4.4.3"
+	}
+}

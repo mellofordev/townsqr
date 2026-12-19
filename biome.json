@@ -1,22 +1,38 @@
 {
 	"$schema": "https://biomejs.dev/schemas/2.4.5/schema.json",
-	"vcs": { "enabled": false, "clientKind": "git", "useIgnoreFile": false },
+	"vcs": {
+		"enabled": false,
+		"clientKind": "git",
+		"useIgnoreFile": false
+	},
 	"files": {
 		"ignoreUnknown": false,
 		"includes": [
 			"**/src/**/*",
-			"**/.vscode/**/*",
+			"**/tests/**/*.ts",
+			"**/tests/**/*.tsx",
+			"apps/api/scripts/**/*.ts",
 			"**/index.html",
-			"*.ts",
-			"scripts/**/*.ts",
-			"tests/**/*.ts",
-			"tests/**/*.tsx",
+			"**/*.config.ts",
+			"**/.vscode/**/*",
+			"!**/node_modules",
+			"!**/dist",
+			"!**/.wrangler",
 			"!**/src/routeTree.gen.ts",
 			"!**/src/styles.css"
 		]
 	},
-	"formatter": { "enabled": true, "indentStyle": "tab" },
-	"assist": { "actions": { "source": { "organizeImports": "on" } } },
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab"
+	},
+	"assist": {
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	},
 	"linter": {
 		"enabled": true,
 		"rules": {
@@ -30,7 +46,10 @@
 				"useImportType": "error",
 				"noNestedTernary": "error"
 			},
-			"suspicious": { "noExplicitAny": "error", "noTsIgnore": "error" },
+			"suspicious": {
+				"noExplicitAny": "error",
+				"noTsIgnore": "error"
+			},
 			"a11y": {
 				"noLabelWithoutControl": {
 					"level": "error",
@@ -49,10 +68,14 @@
 			}
 		}
 	},
-	"javascript": { "formatter": { "quoteStyle": "double" } },
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double"
+		}
+	},
 	"overrides": [
 		{
-			"includes": ["src/routes/**/*.tsx"],
+			"includes": ["apps/web/src/routes/**/*.tsx"],
 			"linter": {
 				"rules": {
 					"correctness": {
@@ -73,12 +96,12 @@
 		},
 		{
 			"includes": [
-				"src/routes/**/*.tsx",
-				"src/components/**",
-				"src/hooks/**",
-				"src/store/**",
-				"src/lib/**",
-				"!src/components/ui/**"
+				"apps/web/src/routes/**/*.tsx",
+				"apps/web/src/components/**",
+				"apps/web/src/hooks/**",
+				"apps/web/src/store/**",
+				"apps/web/src/lib/**",
+				"!apps/web/src/components/ui/**"
 			],
 			"linter": {
 				"rules": {
@@ -93,15 +116,18 @@
 									},
 									{
 										"group": [
-											"#/server/**",
-											"#/db/**",
 											"drizzle-orm",
 											"drizzle-orm/**",
 											"cloudflare:workers",
-											"**/server/**",
-											"**/db/**"
+											"@orpc/server",
+											"@orpc/server/**",
+											"better-auth/plugins",
+											"better-auth/adapters/**",
+											"better-auth/minimal",
+											"@townsqr/api",
+											"@townsqr/api/**"
 										],
-										"message": "Use a TanStack Start server function for data access."
+										"message": "Call the API through the oRPC client in #/lib/api.ts."
 									},
 									{
 										"group": ["#/routes/**", "#/routeTree.gen*"],
@@ -115,7 +141,7 @@
 			}
 		},
 		{
-			"includes": ["src/components/ui/**"],
+			"includes": ["apps/web/src/components/ui/**"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -125,12 +151,22 @@
 								"patterns": [
 									{
 										"group": [
-											"#/server/**",
-											"#/db/**",
 											"#/routes/**",
-											"#/functions/**",
 											"#/store/**",
-											"#/hooks/**"
+											"#/hooks/**",
+											"#/lib/api.ts",
+											"@townsqr/client",
+											"@townsqr/client/**",
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"cloudflare:workers",
+											"@orpc/server",
+											"@orpc/server/**",
+											"better-auth/plugins",
+											"better-auth/adapters/**",
+											"better-auth/minimal",
+											"@townsqr/api",
+											"@townsqr/api/**"
 										],
 										"message": "Keep UI primitives independent of application state and data access."
 									}
@@ -142,7 +178,7 @@
 			}
 		},
 		{
-			"includes": ["src/types/**"],
+			"includes": ["packages/contract/src/**"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -157,18 +193,23 @@
 											"@tanstack/react-query",
 											"@tanstack/react-store",
 											"@tanstack/react-router",
-											"#/components/**",
-											"#/hooks/**",
-											"#/routes/**",
-											"#/store/**",
 											"@base-ui/react/**",
-											"#/server/**",
-											"#/db/**",
 											"drizzle-orm",
 											"drizzle-orm/**",
-											"cloudflare:workers"
+											"cloudflare:workers",
+											"@orpc/server",
+											"@orpc/server/**",
+											"better-auth/plugins",
+											"better-auth/adapters/**",
+											"better-auth/minimal",
+											"@townsqr/api",
+											"@townsqr/api/**",
+											"@orpc/client",
+											"@orpc/client/**",
+											"@townsqr/client",
+											"@townsqr/client/**"
 										],
-										"message": "Shared schemas and types must work on both client and server."
+										"message": "The contract holds schemas only. It must load in the Worker and every client."
 									}
 								]
 							}
@@ -178,7 +219,63 @@
 			}
 		},
 		{
-			"includes": ["src/functions/**", "src/server/**", "src/db/**"],
+			"includes": ["packages/client/src/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"react",
+											"react/**",
+											"@tanstack/react-router",
+											"@base-ui/react/**",
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"cloudflare:workers",
+											"@orpc/server",
+											"@orpc/server/**",
+											"better-auth/plugins",
+											"better-auth/adapters/**",
+											"better-auth/minimal",
+											"@townsqr/api",
+											"@townsqr/api/**"
+										],
+										"message": "Shared client logic must run in web, desktop and React Native. Keep UI and server code out."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["packages/*/src/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedGlobals": {
+							"level": "error",
+							"options": {
+								"deniedGlobals": {
+									"window": "Shared packages run on web, desktop and mobile. Take platform values as arguments.",
+									"document": "Shared packages run on web, desktop and mobile. Take platform values as arguments.",
+									"localStorage": "Shared packages run on web, desktop and mobile. Take storage as an argument.",
+									"location": "Shared packages run on web, desktop and mobile. Take the base URL as an argument.",
+									"navigator": "Shared packages run on web, desktop and mobile. Take platform values as arguments."
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["apps/api/src/**"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -193,13 +290,11 @@
 											"@tanstack/react-query",
 											"@tanstack/react-store",
 											"@tanstack/react-router",
-											"#/components/**",
-											"#/hooks/**",
-											"#/routes/**",
-											"#/store/**",
-											"@base-ui/react/**"
+											"@base-ui/react/**",
+											"@townsqr/client",
+											"@townsqr/client/**"
 										],
-										"message": "Keep backend code independent of the React tree."
+										"message": "Keep backend code independent of the React tree and client packages."
 									}
 								]
 							}

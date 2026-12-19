@@ -1,6 +1,8 @@
 # TownSqr
 
-TownSqr is a workspace feed built with TanStack Start, Cloudflare Workers, Better Auth and Drizzle. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
+TownSqr is a workspace feed. A React single-page app talks to one Cloudflare Worker through a typed [oRPC](https://orpc.dev) contract. The same contract will serve the desktop (Electrobun) and mobile (Expo) clients. Better Auth handles sign-in and Drizzle maps the data. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
+
+Every workspace lives under its own slug: `/<workspace>`, `/<workspace>/channels/<channel>`, `/<workspace>/channels/<channel>/posts/<post>`, `/<workspace>/dm/<member>`. Post and message IDs are UUIDv7. [Platform architecture](docs/platform.md) explains the packages, the URL scheme, client authentication and where upcoming features plug in.
 
 ## Using TownSqr
 
@@ -35,7 +37,7 @@ Open **New post**, choose a channel and click **Start Town** in the composer. Th
 
 Use the bottom bar to mute, turn on your camera, share your screen, expand the view or leave. You stay connected when you switch channels within the workspace. Click the original channel name to return. When the last person leaves, the message shows **Town ended**.
 
-Use HTTPS or localhost. Apply workspace migrations through `0006_direct_messages.sql` before using this version. [How a Town works](docs/town.md) walks through the Durable Object, WebRTC, screen sharing, network limits and optional TURN configuration.
+Use HTTPS or localhost. [How a Town works](docs/town.md) walks through the Durable Object, WebRTC, screen sharing, network limits and optional TURN configuration.
 
 ## Ontology
 
@@ -47,27 +49,29 @@ See [Live collaboration and company knowledge](docs/realtime-and-knowledge.md) f
 
 ## Local development
 
-Use Bun and Node.js 22.13 or later. Wrangler uses the binding names in [wrangler.jsonc](wrangler.jsonc) for local storage. You get one core database and two workspace databases without a Cloudflare account or a Postgres connection.
+Use Bun and Node.js 22.13 or later. Wrangler uses the binding names in [apps/api/wrangler.jsonc](apps/api/wrangler.jsonc) for local storage. You get one core database and two workspace databases without a Cloudflare account. `bun run dev` starts Vite with the Cloudflare plugin, so the SPA and the Worker share one origin on port 3000.
 
 ```sh
 bun install
 # On a fresh checkout, generate a local secret once. Keep this file private.
-echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env.local
+echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> apps/api/.env.local
 bun run db:migrate
 bun run dev
 ```
 
-Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [.env.example](.env.example) for optional Google sign-in.
+Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [apps/api/.env.example](apps/api/.env.example) for optional Google sign-in.
+
+Migrations were re-baselined for the platform refactor. Delete `apps/api/.wrangler/state` once if your local databases predate it, then run `bun run db:migrate`.
 
 - `bun run db:generate` generates separate core and workspace migrations after schema changes.
 - `bun run db:migrate` applies pending migrations to every configured **local** D1 binding.
 - `bun run db:capacity` lists free local workspace bindings.
 - `bun run check` checks formatting, imports and lint rules in application code, scripts, tests and TypeScript configuration files. Use `bun run check --write` to apply safe fixes.
-- `bun run test` runs both Vitest projects. Use `bun run test --project app` for the UI, router and unit tests or `bun run test --project d1` for the Worker integrations with disposable databases.
-- `bun run typecheck` and `bun run build` check TypeScript and build the Worker.
+- `bun run test` runs every Vitest project: `web` (UI and router), `client` (shared client logic), `api` (Worker units) and `d1` (Worker integrations against disposable databases). Pass `--project <name>` to run one.
+- `bun run typecheck` checks every package. `bun run build` builds the SPA and the Worker.
 - `bun run verify` runs the Biome checks, TypeScript, the full test suite and the production build in order.
 
-To add local capacity, copy a workspace entry in [wrangler.jsonc](wrangler.jsonc). Give it a new numeric suffix and database name. Keep `drizzle/d1/workspace`, run `bun run db:migrate` and restart the dev server. Keep existing binding names stable.
+To add local capacity, copy a workspace entry in [wrangler.jsonc](apps/api/wrangler.jsonc). Give it a new numeric suffix and database name. Keep `drizzle/d1/workspace`, run `bun run db:migrate` and restart the dev server. Keep existing binding names stable.
 
 ## Where shared code lives
 
@@ -75,28 +79,27 @@ Read the [structure guide](docs/structure.md) for the route, state, validation a
 
 | When changing | Start here |
 | --- | --- |
-| IDs and validation | [Shared schemas](src/types) define the [IDs](src/types/model.ts), [post drafts](src/types/posts.ts) and [invite and permission inputs](src/types/access.ts). |
-| Workspace pages | The [workspace layout](src/routes/_workspace.tsx) checks the session, subscribes to the workspace and owns its connections. Write each page in [its route](src/routes/_workspace). |
-| Data access | [Server functions](src/functions) validate input before calling the server. [Workspace types](src/types/workspace.ts) follow the return type of the workspace summary. |
-| UI and preferences | [shadcn primitives](src/components/ui) provide controls. The [UI store](src/store/ui.tsx) manages the theme. |
-| Posts and replies | [Post models](src/lib/posts.ts) group reactions and build threads. [Post writes](src/server/post-write.ts) check the destination during the insert for messages, replies and Town invitations. |
-| Profile data | [People](src/server/people.ts) resolves workspace memberships for feed and search results. Account IDs stay on the server. |
-| Cached reads | [Query keys](src/store/query-keys.ts) scope results by account and workspace. Use `invalidatePosts` after post changes so the feed, Ontology and Files stay in sync. |
-| Town and live updates | [Realtime schemas](src/types/realtime.ts) define browser commands and events. [Room socket](src/lib/room-socket.ts) handles heartbeat and cleanup. [Room protocol](src/server/room-protocol.ts) validates private Worker requests and stored socket state. |
+| API surface | The [contract](packages/contract/src/contract.ts) lists every procedure with its input and output schemas. [IDs](packages/contract/src/model.ts), [posts](packages/contract/src/posts.ts) and [access inputs](packages/contract/src/access.ts) live beside it. |
+| Server behavior | [Procedures](apps/api/src/rpc) implement the contract. Authorization, storage and D1 access live in [server](apps/api/src/server) and [db](apps/api/src/db). |
+| Workspace pages | The [workspace layout](apps/web/src/routes/$workspace/route.tsx) resolves the slug, checks the session and owns the workspace connections. Write each page in [its route](apps/web/src/routes/$workspace). |
+| Cached reads | [Query options](packages/client/src) take the API client as their first argument. [Query keys](packages/client/src/query-keys.ts) scope results by account and workspace. Use `invalidatePosts` after post changes so the feed, Ontology and Files stay in sync. |
+| UI and preferences | [shadcn primitives](apps/web/src/components/ui) provide controls. The [UI store](apps/web/src/store/ui.tsx) manages the theme. |
+| Posts and replies | [Post models](packages/client/src/posts.ts) group reactions and build threads. [Post writes](apps/api/src/server/post-write.ts) check the destination during the insert for messages, replies and Town invitations. |
+| Town and live updates | [Realtime schemas](packages/contract/src/realtime.ts) define commands and events. [Room socket](packages/client/src/room-socket.ts) handles heartbeat and cleanup. [Room protocol](apps/api/src/server/room-protocol.ts) validates private Worker requests and stored socket state. |
 
 ## Google sign-in
 
 The login and signup pages show Google when Better Auth has both credentials. Email and password work without Google.
 
 1. Create or select a **Web application** OAuth client in [Google Cloud](https://console.cloud.google.com/auth/clients). Add `http://localhost:3000/api/auth/callback/google` to its authorized redirect URIs.
-2. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the existing `.env.local` file alongside `BETTER_AUTH_SECRET`. Keep them server-side. If you use `.dev.vars`, [Wrangler skips the dotenv files](https://developers.cloudflare.com/workers/local-development/environment-variables/), so put all three values in that file instead.
+2. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the existing `apps/api/.env.local` file alongside `BETTER_AUTH_SECRET`. Keep them server-side. If you use `.dev.vars`, [Wrangler skips the dotenv files](https://developers.cloudflare.com/workers/local-development/environment-variables/), so put all three values in that file instead.
 3. Restart `bun run dev` and open [login](http://localhost:3000/login). For a deployed Worker, set both Google credentials as Worker secrets, set `BETTER_AUTH_URL` to the public origin and register that origin's `/api/auth/callback/google` URL with Google.
 
 See [Better Auth's Google provider guide](https://better-auth.com/docs/authentication/google) for the OAuth setup.
 
 ## Cloudflare deployment
 
-Create a private R2 bucket named `townsqr-attachments` in the deployment account for the `ATTACHMENTS` binding in [wrangler.jsonc](wrangler.jsonc). Keep public access disabled. The Worker checks channel membership on each file request. Wrangler provides local R2 storage during development.
+Create a private R2 bucket named `townsqr-attachments` in the deployment account for the `ATTACHMENTS` binding in [wrangler.jsonc](apps/api/wrangler.jsonc). Keep public access disabled. The Worker checks channel membership on each file request. Wrangler provides local R2 storage during development.
 
 The [D1 setup guide](docs/d1-scaling.md#remote-setup) covers the core database, runner credentials and capacity ceiling. The deployment runner generates the remote bindings from the core registry. Leave the checked-in configuration local.
 

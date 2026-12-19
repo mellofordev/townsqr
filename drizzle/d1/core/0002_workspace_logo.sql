@@ -1,1 +1,0 @@
-ALTER TABLE `organization` ADD `logo_id` text;

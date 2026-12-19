@@ -1,0 +1,23 @@
+{
+	"name": "@townsqr/client",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@orpc/client": "1.17.3",
+		"@orpc/contract": "1.17.3",
+		"@townsqr/contract": "workspace:*",
+		"zod": "^4.4.3"
+	},
+	"peerDependencies": {
+		"@tanstack/react-query": "^5.101.1"
+	},
+	"devDependencies": {
+		"@tanstack/react-query": "5.101.1"
+	}
+}

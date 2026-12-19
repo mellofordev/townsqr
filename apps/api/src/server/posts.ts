@@ -1,0 +1,37 @@
+import type { PostId } from "@townsqr/contract/model";
+import {
+	emoji as emojiSchema,
+	type Post,
+	type TownStatus,
+} from "@townsqr/contract/posts";
+import type { TownSnapshot } from "@townsqr/contract/realtime";
+
+export function townStatusFor(
+	counts: TownSnapshot | null,
+	id: PostId,
+): TownStatus {
+	if (!counts) return { status: "unavailable" };
+	const count = counts[id];
+	return count ? { status: "live", count } : { status: "ended" };
+}
+
+type Row = Omit<Post, "reactions"> & {
+	emoji: string | null;
+	count: number;
+	mine: boolean;
+};
+
+// The feed query returns one row per post and reaction.
+export function collectPosts(rows: Row[]) {
+	const posts = new Map<PostId, Post>();
+	for (const { emoji, mine, count, ...message } of rows) {
+		let entry = posts.get(message.id);
+		if (!entry) {
+			entry = { ...message, reactions: [] };
+			posts.set(message.id, entry);
+		}
+		if (emoji)
+			entry.reactions.push({ emoji: emojiSchema.parse(emoji), count, mine });
+	}
+	return Array.from(posts.values());
+}
