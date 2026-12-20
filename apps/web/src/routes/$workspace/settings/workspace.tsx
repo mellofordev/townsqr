@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Navigate, redirect } from "@tanstack/react-router";
 import { workspaceAccessOptions } from "@townsqr/client/access";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
+import { DeleteWorkspace } from "#/components/settings/danger-zone.tsx";
 import {
 	SettingsGroup,
 	SettingsLayout,
@@ -66,6 +67,7 @@ function WorkspaceSettings() {
 				/>
 			</SettingsGroup>
 			<WorkspaceAccess key={`access-${workspace.id}`} workspace={workspace} />
+			<DeleteWorkspace key={`delete-${workspace.id}`} workspace={workspace} />
 		</SettingsLayout>
 	);
 }

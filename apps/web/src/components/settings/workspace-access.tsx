@@ -82,7 +82,6 @@ export function WorkspaceAccess({ workspace }: { workspace: Workspace }) {
 					>
 						<NewInvitation
 							organizationId={organizationId}
-							access={access.data}
 							refresh={() => access.refetch()}
 						/>
 					</SettingsRow>

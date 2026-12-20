@@ -1,4 +1,5 @@
 import { channelId } from "@townsqr/contract/model";
+import type { NodeId } from "@townsqr/contract/ontology";
 import { includesMention, type newPost } from "@townsqr/contract/posts";
 import {
 	and,
@@ -13,10 +14,19 @@ import {
 	sql,
 } from "drizzle-orm";
 import type { z } from "zod";
-import { post, postConcept, reaction } from "#/db/schema/workspace.ts";
+import {
+	node,
+	organizationChannel,
+	post,
+	reaction,
+} from "#/db/schema/workspace.ts";
 import { visiblePost } from "#/server/authorization/workspace.ts";
 import { openWorkspace, type RequestContext } from "#/server/context.ts";
+import { getEnv } from "#/server/env.ts";
 import { appError } from "#/server/errors.ts";
+import { purgeVectors } from "#/server/ontology/ingest.ts";
+import { mentionedUsers } from "#/server/ontology/materialize.ts";
+import { enqueue } from "#/server/ontology/queue.ts";
 import { authorProfiles, channelPeople } from "#/server/people.ts";
 import { removeFiles, storeFiles } from "#/server/post-media.ts";
 import { findDestination, insertPost } from "#/server/post-write.ts";
@@ -130,15 +140,14 @@ async function savePost(ctx: RequestContext, data: z.infer<typeof newPost>) {
 		}
 	}
 	const attachments = files.length ? await storeFiles(workspace.id, files) : [];
+	const users = await mentionedUsers(scope.core, workspace.id, [{ mentions }]);
 	let created: Awaited<ReturnType<typeof insertPost>>;
 	try {
-		created = await insertPost(scope, {
-			kind: "message",
-			target,
-			body,
-			attachments,
-			mentions,
-		});
+		created = await insertPost(
+			scope,
+			{ kind: "message", target, body, attachments, mentions },
+			users,
+		);
 		if (!created) {
 			if (target.kind === "channel")
 				throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
@@ -152,6 +161,11 @@ async function savePost(ctx: RequestContext, data: z.infer<typeof newPost>) {
 		type: "feed.changed",
 		channelId: created.channelId,
 	});
+	await enqueue(
+		getEnv(),
+		{ organizationId: workspace.id, binding: workspace.databaseBinding },
+		[created.id, ...attachments.map((file) => file.id)] as NodeId[],
+	);
 	return created.id;
 }
 
@@ -172,10 +186,10 @@ const remove = os.posts.remove.handler(
 		const [[original], , , [removed]] = await db.batch([
 			db.select({ attachments: post.attachments }).from(post).where(owned),
 			db
-				.delete(postConcept)
+				.delete(node)
 				.where(
 					inArray(
-						postConcept.postId,
+						node.postId,
 						db.select({ id: post.id }).from(post).where(owned),
 					),
 				),
@@ -222,6 +236,9 @@ const remove = os.posts.remove.handler(
 			type: "feed.changed",
 			channelId: removed.channelId,
 		});
+		await purgeVectors(getEnv(), db).catch((error) =>
+			console.warn("Vector cleanup failed", error),
+		);
 	},
 );
 
@@ -257,6 +274,60 @@ const react = os.posts.react.handler(
 	},
 );
 
+const files = os.posts.files.handler(
+	async ({ input: data, context: { ctx } }) => {
+		const scope = await openWorkspace(ctx, data.organizationId);
+		const { db, workspace } = scope;
+		const rows = await db
+			.select({
+				id: post.id,
+				rootId: post.rootId,
+				parentId: post.parentId,
+				attachments: post.attachments,
+				createdAt: post.createdAt,
+				authorId: post.authorId,
+				authorName: post.authorName,
+				inChannel: {
+					id: organizationChannel.id,
+					name: organizationChannel.name,
+					slug: organizationChannel.slug,
+				},
+			})
+			.from(post)
+			.innerJoin(
+				organizationChannel,
+				eq(post.channelId, organizationChannel.id),
+			)
+			.where(
+				and(
+					visiblePost(workspace),
+					sql`${post.authorId} <> ''`,
+					sql`${post.attachments} <> '[]'`,
+					data.before ? lt(post.id, data.before) : undefined,
+				),
+			)
+			.orderBy(desc(post.id))
+			.limit(pageSize + 1);
+		const page = rows.slice(0, pageSize);
+		const authors = await authorProfiles(scope, page);
+		return {
+			sources: page.map(
+				({ rootId, parentId, authorId, authorName, inChannel, ...row }) => ({
+					...row,
+					threadId: rootId ?? row.id,
+					replyTo: parentId,
+					inChannel: { ...inChannel, id: channelId.parse(inChannel.id) },
+					authoredBy: authors.get(authorId) ?? {
+						memberId: null,
+						name: authorName,
+					},
+				}),
+			),
+			before: rows.length > pageSize ? (page.at(-1)?.id ?? null) : null,
+		};
+	},
+);
+
 const create = os.posts.create.handler(({ input, context: { ctx } }) =>
 	savePost(ctx, input),
 );
@@ -267,4 +338,5 @@ export const posts = {
 	remove,
 	react,
 	mentionCandidates,
+	files,
 };

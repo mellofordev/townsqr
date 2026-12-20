@@ -6,6 +6,7 @@ import {
 	activeWorkspace,
 	organization,
 	organizationMember,
+	user,
 	workspaceInvitation,
 } from "#/db/schema.ts";
 import {
@@ -21,6 +22,7 @@ import {
 	requireWorkspace,
 	selectWorkspace,
 } from "#/server/context.ts";
+import { destroyWorkspace } from "#/server/destroy-workspace.ts";
 import { appError } from "#/server/errors.ts";
 import { workspacePeople } from "#/server/people.ts";
 import { provisionWorkspace } from "#/server/provision-workspace.ts";
@@ -229,6 +231,53 @@ export const workspaces = {
 	join: os.workspaces.join.handler(({ input, context: { ctx } }) =>
 		joinWithCode(ctx, input.inviteCode),
 	),
+	previewInvite: os.workspaces.previewInvite.handler(
+		async ({ input: { inviteCode }, context: { ctx } }) => {
+			const shared = await ctx.core
+				.select({ workspace: organization.name })
+				.from(organization)
+				.where(
+					and(
+						eq(organization.inviteCode, inviteCode),
+						eq(organization.sharedInvitesEnabled, true),
+						eq(organization.state, "active"),
+					),
+				)
+				.get();
+			if (shared) return { ...shared, inviter: null, email: null };
+			const personal = await ctx.core
+				.select({
+					workspace: organization.name,
+					inviter: user.name,
+					email: workspaceInvitation.email,
+				})
+				.from(workspaceInvitation)
+				.innerJoin(
+					organization,
+					eq(organization.id, workspaceInvitation.organizationId),
+				)
+				.innerJoin(
+					organizationMember,
+					eq(organizationMember.id, workspaceInvitation.invitedBy),
+				)
+				.innerJoin(user, eq(user.id, organizationMember.userId))
+				.where(
+					and(
+						eq(workspaceInvitation.code, inviteCode),
+						gt(workspaceInvitation.expiresAt, new Date()),
+						eq(organization.state, "active"),
+					),
+				)
+				.get();
+			if (!personal)
+				throw appError(
+					"INVITE_NOT_FOUND",
+					404,
+					"This invite has expired or is no longer valid.",
+				);
+			return personal;
+		},
+	),
 	setDefault: os.workspaces.setDefault.handler(
 		async ({ input, context: { ctx } }) => {
 			const workspace = await requireWorkspace(ctx, {
@@ -252,6 +301,16 @@ export const workspaces = {
 	setLogo: os.workspaces.setLogo.handler(({ input, context: { ctx } }) =>
 		saveWorkspaceLogo(ctx, input),
 	),
+	remove: os.workspaces.remove.handler(async ({ input, context: { ctx } }) => {
+		const workspace = await requireWorkspace(ctx, { id: input.organizationId });
+		if (workspace.memberRole !== "owner")
+			throw appError(
+				"WORKSPACE_FORBIDDEN",
+				403,
+				"Only workspace owners can delete a workspace.",
+			);
+		await destroyWorkspace(ctx.core, ctx.env, workspace);
+	}),
 	people: os.workspaces.people.handler(async ({ input, context: { ctx } }) =>
 		workspacePeople(
 			ctx.core,

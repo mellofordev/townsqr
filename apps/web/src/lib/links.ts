@@ -1,6 +1,6 @@
 import { linkOptions } from "@tanstack/react-router";
 import type { PostId } from "@townsqr/contract/model";
-import type { EntityRef } from "@townsqr/contract/ontology";
+import type { NodeId } from "@townsqr/contract/ontology";
 
 export function channelLink(workspace: string, channelSlug: string) {
 	return linkOptions({
@@ -36,11 +36,10 @@ export function feedLink(workspace: string, channelSlug: string | null) {
 	return channelLink(workspace, channelSlug);
 }
 
-export function ontologyLink(workspace: string, focus?: EntityRef) {
+export function ontologyLink(workspace: string, nodeId?: NodeId) {
 	return linkOptions({
-		to: "/$workspace/ontology",
-		params: { workspace },
-		search: focus ? { focus } : {},
+		to: "/$workspace/ontology/{-$nodeId}",
+		params: { workspace, nodeId },
 	});
 }
 

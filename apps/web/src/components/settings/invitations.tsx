@@ -1,12 +1,11 @@
 import { DotsThreeIcon, UserPlusIcon } from "@phosphor-icons/react";
-import { useMutation } from "@tanstack/react-query";
-import type { WorkspaceAccessData as Access } from "@townsqr/contract/access";
-import {
-	invitationEmail,
-	type SharedInviteAction,
-} from "@townsqr/contract/access";
+import type { SharedInviteAction } from "@townsqr/contract/access";
 import type { WorkspaceId } from "@townsqr/contract/model";
-import { toast } from "sonner";
+import { useState } from "react";
+import {
+	EmailChipsInput,
+	noEmailEntries,
+} from "#/components/email-chips-input.tsx";
 import { SettingsRow } from "#/components/settings/layout.tsx";
 import type { AccessActions } from "#/components/settings/workspace-access.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -24,9 +23,12 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import { CopyInviteLink, InviteCode } from "#/components/workspace/invite.tsx";
+import { CopyInviteLink } from "#/components/workspace/invite.tsx";
+import {
+	checkInvitations,
+	useSendInvitations,
+} from "#/hooks/use-invitations.ts";
 import { api } from "#/lib/api.ts";
 
 const inviteActions = {
@@ -113,89 +115,100 @@ export function SharedInvite({
 
 export function NewInvitation({
 	organizationId,
-	access,
 	refresh,
 }: {
 	organizationId: WorkspaceId;
-	access: Access;
 	refresh: () => Promise<unknown>;
 }) {
-	const create = useMutation({
-		mutationFn: (email: string) =>
-			toast
-				.promise(api.members.invite({ organizationId, email }), {
-					loading: "Creating invite link…",
-					success: "Individual invite link created.",
-					error:
-						"Could not create the link. Check the email and pending invitations.",
-				})
-				.unwrap(),
-		onSuccess: refresh,
-		onError: () => void refresh(),
+	const [entries, setEntries] = useState(noEmailEntries);
+	const [error, setError] = useState<string>();
+	const send = useSendInvitations(organizationId, () => {
+		setEntries(noEmailEntries);
+		void refresh();
 	});
 	return (
 		<Dialog
 			onOpenChange={(open) => {
-				if (open) create.reset();
+				if (!open) return;
+				send.reset();
+				setError(undefined);
 			}}
 		>
 			<DialogTrigger render={<Button size="sm" />}>
 				<UserPlusIcon /> Invite people
 			</DialogTrigger>
 			<DialogContent>
-				{create.data ? (
+				{send.data?.invitations.length ? (
 					<>
 						<DialogHeader>
-							<DialogTitle>Invitation ready</DialogTitle>
-							<DialogDescription className="[overflow-wrap:anywhere]">
-								Share this link directly with {create.data.email}. It expires in
-								7 days and works once.
+							<DialogTitle>Invitations ready</DialogTitle>
+							<DialogDescription>
+								Each link works once for the invited email address and expires
+								in 7 days.
 							</DialogDescription>
 						</DialogHeader>
-						<InviteCode code={create.data.code} />
+						<ul className="grid gap-1">
+							{send.data.invitations.map((invitation) => (
+								<li
+									key={invitation.code}
+									className="flex min-h-9 items-center justify-between gap-3"
+								>
+									<span className="min-w-0 truncate">{invitation.email}</span>
+									{invitation.emailed ? (
+										<span className="shrink-0 text-muted-foreground">
+											Emailed
+										</span>
+									) : (
+										<CopyInviteLink code={invitation.code} compact />
+									)}
+								</li>
+							))}
+						</ul>
 					</>
 				) : (
 					<>
 						<DialogHeader>
-							<DialogTitle>Invite someone</DialogTitle>
+							<DialogTitle>Invite people</DialogTitle>
 							<DialogDescription>
-								Create a one-time link for an account with this email address.
-								Copy and share it yourself within 7 days.
+								We’ll email each person a one-time link. They need to sign in
+								with the same address.
 							</DialogDescription>
 						</DialogHeader>
 						<form
 							className="grid gap-4"
-							onSubmit={(e) => {
-								e.preventDefault();
-								if (create.isPending) return;
-								const { data: email } = invitationEmail.safeParse(
-									new FormData(e.currentTarget).get("email"),
-								);
-								if (!email)
-									return void toast.error("Enter a valid email address.");
-								if (access.members.some((m) => m.email.toLowerCase() === email))
-									return void toast.error("This person is already a member.");
-								if (access.invitations.some((i) => i.email === email))
-									return void toast.error(
-										"This email already has a pending invitation.",
-									);
-								create.mutate(email);
+							onSubmit={(event) => {
+								event.preventDefault();
+								if (send.isPending) return;
+								const checked = checkInvitations(entries);
+								if (typeof checked === "string") return setError(checked);
+								send.mutate(checked);
 							}}
 						>
 							<div className="grid gap-2">
-								<Label htmlFor="invite-email">Email address</Label>
-								<Input
-									id="invite-email"
-									type="email"
-									name="email"
-									required
-									maxLength={254}
+								<Label htmlFor="invite-emails">Email addresses</Label>
+								<EmailChipsInput
+									id="invite-emails"
+									value={entries}
+									onChange={(next) => {
+										setEntries(next);
+										setError(undefined);
+									}}
 									placeholder="name@example.com"
-									readOnly={create.isPending}
+									disabled={send.isPending}
+									invalid={Boolean(error)}
+									describedBy={error ? "invite-emails-error" : undefined}
 								/>
+								{error && (
+									<p
+										id="invite-emails-error"
+										className="text-sm text-destructive-foreground [overflow-wrap:anywhere]"
+									>
+										{error}
+									</p>
+								)}
 							</div>
-							<Button type="submit" loading={create.isPending}>
-								Create invite link
+							<Button type="submit" loading={send.isPending}>
+								Send invitations
 							</Button>
 						</form>
 					</>

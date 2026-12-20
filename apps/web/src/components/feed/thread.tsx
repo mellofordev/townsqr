@@ -8,9 +8,9 @@ import {
 	ChannelLink,
 	MessageBody,
 } from "#/components/feed/post.tsx";
+import { PostText } from "#/components/feed/post-text.tsx";
 import { formatTimestamp, PostTime } from "#/components/feed/post-time.tsx";
 import { Attachments } from "#/components/media/attachments.tsx";
-import { PostText } from "#/components/ontology/knowledge.tsx";
 
 export type Thread = {
 	workspace: Workspace;
@@ -229,7 +229,7 @@ function Comment({
 								)}
 							</header>
 							<p className="-mt-1 whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]">
-								<PostText linkConcepts body={body} mentions={entry.mentions} />
+								<PostText body={body} mentions={entry.mentions} />
 							</p>
 							<Attachments workspaceId={thread.workspace.id} entry={entry} />
 							<div className="mt-1">

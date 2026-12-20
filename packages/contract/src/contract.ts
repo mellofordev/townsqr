@@ -4,8 +4,9 @@ import {
 	channelAccess,
 	channelAccessInput,
 	channelGrant,
-	createdInvitation,
+	createdInvitations,
 	invitationTarget,
+	invitePreview,
 	joinedWorkspace,
 	joinWorkspace,
 	memberRoleChange,
@@ -20,8 +21,18 @@ import {
 	directHistoryInput,
 	directMessageInput,
 } from "./direct-messages.ts";
-import { knowledgeQuery, knowledgeResults } from "./knowledge.ts";
+import { files, filesPage } from "./files.ts";
 import { channelTarget, messageId, postId, workspaceTarget } from "./model.ts";
+import {
+	ontologyCatchUp,
+	ontologyContext,
+	ontologyContextInput,
+	ontologyNeighborhood,
+	ontologyNodeInput,
+	ontologySearchInput,
+	ontologySearchResult,
+	ontologyTriage,
+} from "./ontology.ts";
 import {
 	feed,
 	feedPage,
@@ -34,6 +45,7 @@ import {
 import { ticket, ticketRequest } from "./realtime.ts";
 import {
 	account,
+	accountRemoval,
 	authProviders,
 	avatarChange,
 	sessionUser,
@@ -62,20 +74,23 @@ export const contract = {
 	account: {
 		get: oc.output(account),
 		setAvatar: oc.input(avatarChange).output(z.void()),
+		remove: oc.input(accountRemoval).output(z.void()),
 	},
 	workspaces: {
 		list: oc.output(workspaceList),
 		get: oc.input(workspaceLookup).output(workspace),
 		create: oc.input(newWorkspace).output(createdWorkspace),
 		join: oc.input(joinWorkspace).output(joinedWorkspace),
+		previewInvite: oc.input(joinWorkspace).output(invitePreview),
 		setDefault: oc.input(workspaceTarget).output(z.void()),
 		rename: oc.input(workspaceRename).output(z.void()),
 		setLogo: oc.input(logoChange).output(z.void()),
+		remove: oc.input(workspaceTarget).output(z.void()),
 		people: oc.input(workspaceTarget).output(person.array()),
 	},
 	members: {
 		access: oc.input(workspaceTarget).output(workspaceAccess),
-		invite: oc.input(newInvitation).output(createdInvitation),
+		invite: oc.input(newInvitation).output(createdInvitations),
 		revokeInvitation: oc.input(invitationTarget).output(z.void()),
 		changeSharedInvite: oc.input(sharedInviteChange).output(z.void()),
 		changeRole: oc.input(memberRoleChange).output(z.void()),
@@ -95,14 +110,20 @@ export const contract = {
 		remove: oc.input(postRef).output(z.void()),
 		react: oc.input(reactionChange).output(z.void()),
 		mentionCandidates: oc.input(mentionSearch).output(mentionCandidate.array()),
+		files: oc.input(filesPage).output(files),
 	},
 	dms: {
 		inbox: oc.input(workspaceTarget).output(contact.array()),
 		history: oc.input(directHistoryInput).output(directHistory),
 		send: oc.input(directMessageInput).output(messageId),
 	},
-	knowledge: {
-		search: oc.input(knowledgeQuery).output(knowledgeResults),
+	ontology: {
+		search: oc.input(ontologySearchInput).output(ontologySearchResult),
+		node: oc.input(ontologyNodeInput).output(ontologyNeighborhood),
+		context: oc.input(ontologyContextInput).output(ontologyContext),
+		triage: oc.input(ontologyNodeInput).output(ontologyTriage),
+		catchUp: oc.input(workspaceTarget).output(ontologyCatchUp),
+		markSeen: oc.input(workspaceTarget).output(z.void()),
 	},
 	realtime: {
 		ticket: oc.input(ticketRequest).output(ticket),

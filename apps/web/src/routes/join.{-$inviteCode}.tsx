@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { invitePreviewOptions } from "@townsqr/client/access";
 import { sessionOptions } from "@townsqr/client/session";
-import { joinWorkspace } from "@townsqr/contract/access";
+import { workspaceListOptions } from "@townsqr/client/workspace";
+import { type InvitePreview, joinWorkspace } from "@townsqr/contract/access";
 import { toast } from "sonner";
 import {
 	CenteredStep,
@@ -11,31 +13,62 @@ import {
 } from "#/components/onboarding/shell.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { useSignOut } from "#/hooks/use-account.ts";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";
 
 export const Route = createFileRoute("/join/{-$inviteCode}")({
 	beforeLoad: async ({ context, params }) => {
-		if (!(await context.queryClient.fetchQuery(sessionOptions(api))))
+		const user = await context.queryClient.fetchQuery(sessionOptions(api));
+		if (!user)
 			throw redirect({
 				to: "/signup",
 				search: { inviteCode: params.inviteCode },
 			});
+		return { user };
+	},
+	loader: async ({ context, params }) => {
+		const [{ items }, invite] = await Promise.all([
+			context.queryClient.fetchQuery(
+				workspaceListOptions(api, context.user.id),
+			),
+			params.inviteCode
+				? context.queryClient
+						.ensureQueryData(invitePreviewOptions(api, params.inviteCode))
+						.catch(() => null)
+				: null,
+		]);
+		return { firstWorkspace: !items.length, invite };
 	},
 	component: JoinWorkspace,
 	head: () => ({ meta: [{ title: "Join a workspace | TownSqr" }] }),
 });
 
+function inviteDescription(invite: InvitePreview) {
+	return invite.inviter
+		? `${invite.inviter} invited you to collaborate in ${invite.workspace}`
+		: `You’ve been invited to collaborate in ${invite.workspace}`;
+}
+
 function JoinWorkspace() {
 	const { inviteCode } = Route.useParams();
+	const { user } = Route.useRouteContext();
+	const { firstWorkspace, invite } = Route.useLoaderData();
 	const navigate = Route.useNavigate();
 	const client = useQueryClient();
+	const signOut = useSignOut({ inviteCode });
 	const join = useMutation({
 		mutationFn: (code: string) =>
 			api.workspaces.join(joinWorkspace.parse({ inviteCode: code })),
 		onSuccess: async ({ slug }) => {
 			await client.invalidateQueries();
-			await navigate({ to: "/$workspace", params: { workspace: slug } });
+			if (firstWorkspace)
+				await navigate({
+					to: "/onboarding/$step",
+					params: { step: "profile" },
+					state: { intro: true },
+				});
+			else await navigate({ to: "/$workspace", params: { workspace: slug } });
 		},
 		onError: () => {
 			toast.error(
@@ -46,11 +79,68 @@ function JoinWorkspace() {
 			);
 		},
 	});
+	const wrongAccount =
+		invite?.email && invite.email !== user.email.toLowerCase();
+	if (invite && inviteCode)
+		return (
+			<CenteredStep
+				logo
+				title={`Join ${invite.workspace}`}
+				description={inviteDescription(invite)}
+				footer={
+					<>
+						<p>Signed in as {user.email}</p>
+						<Button
+							variant="link"
+							size="xs"
+							className="text-muted-foreground hover:text-foreground"
+							loading={signOut.isPending}
+							onClick={() => signOut.mutate()}
+						>
+							Use a different account
+						</Button>
+					</>
+				}
+			>
+				<div className="grid gap-4">
+					{wrongAccount ? (
+						<p
+							role="alert"
+							className="ob-enter rounded-xl bg-destructive/8 px-3.5 py-3 text-sm [overflow-wrap:anywhere]"
+							style={stagger(3)}
+						>
+							This invitation is for {invite.email}. Sign in with that email
+							address to accept it.
+						</p>
+					) : (
+						<Button
+							className="ob-enter h-10 w-full text-md"
+							style={stagger(3)}
+							loading={join.isPending}
+							onClick={() => join.mutate(inviteCode)}
+						>
+							Join {invite.workspace}
+						</Button>
+					)}
+					<Link
+						to="/"
+						className="ob-enter text-center text-sm text-muted-foreground hover:text-foreground"
+						style={stagger(4)}
+					>
+						Back to TownSqr
+					</Link>
+				</div>
+			</CenteredStep>
+		);
 	return (
 		<CenteredStep
 			logo
 			title="Join a workspace"
-			description="Enter the invite code your team shared with you"
+			description={
+				inviteCode
+					? "This invite has expired or is no longer valid. Ask your team for a new one, or enter another code."
+					: "Enter the invite code your team shared with you"
+			}
 		>
 			<form
 				className="grid gap-5"

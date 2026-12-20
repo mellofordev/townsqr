@@ -119,6 +119,13 @@ export class WorkspaceRoom {
 	private async broadcast(change: Change, databaseBinding: string) {
 		const sockets = this.ctx.getWebSockets();
 		if (!sockets[0]) return;
+		if (change.type === "workspace.deleted") {
+			for (const ws of sockets) {
+				send(ws, { type: "workspace.removed" });
+				this.disconnect(ws, 4003);
+			}
+			return;
+		}
 		if (change.type === "dm.changed") {
 			// Only workspace observers for the two members need to refresh.
 			// No conversation identifier or message content leaves the room.

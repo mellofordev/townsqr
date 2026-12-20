@@ -38,6 +38,13 @@ export const inviteCode = z
 	.toUpperCase()
 	.regex(/^[A-Z0-9]{6,24}$/);
 export const joinWorkspace = z.object({ inviteCode });
+// What someone holding an invite code may see before signing in.
+export const invitePreview = z.object({
+	workspace: z.string(),
+	inviter: z.string().nullable(),
+	email: z.string().nullable(),
+});
+export type InvitePreview = z.infer<typeof invitePreview>;
 
 export const invitationEmail = z
 	.string()
@@ -45,7 +52,15 @@ export const invitationEmail = z
 	.toLowerCase()
 	.max(254)
 	.pipe(z.email());
-export const newInvitation = workspaceTarget.extend({ email: invitationEmail });
+export const maxInvitations = 20;
+export const newInvitation = workspaceTarget.extend({
+	emails: z
+		.array(invitationEmail)
+		.min(1)
+		.max(maxInvitations)
+		.transform((emails) => [...new Set(emails)]),
+});
+
 export const invitationTarget = workspaceTarget.extend({
 	invitationId: z.uuid(),
 });
@@ -92,10 +107,13 @@ export const workspaceAccess = z.object({
 	sharedCode: z.string().nullable(),
 });
 export type WorkspaceAccessData = z.infer<typeof workspaceAccess>;
-export const createdInvitation = z.object({
-	code: z.string(),
-	email: z.string(),
+export const createdInvitations = z.object({
+	invitations: z
+		.object({ email: z.string(), code: z.string(), emailed: z.boolean() })
+		.array(),
+	alreadyMembers: z.string().array(),
 });
+export type CreatedInvitations = z.infer<typeof createdInvitations>;
 export const joinedWorkspace = z.object({
 	organizationId: workspaceId,
 	slug: z.string(),

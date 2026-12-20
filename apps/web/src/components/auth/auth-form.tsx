@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
+import type { InvitePreview } from "@townsqr/contract/access";
 import { links } from "@townsqr/contract/links";
 import * as React from "react";
 import { toast } from "sonner";
@@ -59,12 +60,20 @@ const copy = {
 	},
 };
 
+function inviteDescription(invite: InvitePreview) {
+	return invite.inviter
+		? `${invite.inviter} invited you to join ${invite.workspace}.`
+		: `You’ve been invited to join ${invite.workspace}.`;
+}
+
 export function AuthForm({
 	mode,
 	inviteCode,
+	invite,
 }: {
 	mode: "login" | "signup";
 	inviteCode?: string;
+	invite?: InvitePreview | null;
 }) {
 	const signup = mode === "signup";
 	const text = copy[mode];
@@ -113,16 +122,18 @@ export function AuthForm({
 		}
 	}
 	const choosing = stage === "choose";
+	let title = choosing ? text.title : text.email;
+	if (invite && choosing) title = `Join ${invite.workspace} on TownSqr`;
+	let description: string | undefined;
+	if (invite) description = inviteDescription(invite);
+	else if (inviteCode)
+		description = "You’ve been invited to a workspace on TownSqr.";
 	return (
 		<CenteredStep
 			key={stage}
 			logo={choosing}
-			title={choosing ? text.title : text.email}
-			description={
-				inviteCode
-					? "You’ve been invited to a workspace on TownSqr."
-					: undefined
-			}
+			title={title}
+			description={description}
 			footer={
 				<p>
 					{text.switch}{" "}
@@ -187,12 +198,27 @@ export function AuthForm({
 							type="email"
 							className={fieldClass}
 							placeholder="you@company.com"
+							defaultValue={invite?.email ?? undefined}
 							autoComplete="email"
-							autoFocus={!signup}
+							autoFocus={!signup && !invite?.email}
 							required
 						/>
 					</Field>
-					<Field label="Password" htmlFor="password" index={5}>
+					<Field
+						label="Password"
+						htmlFor="password"
+						index={5}
+						aside={
+							!signup && (
+								<Link
+									to="/forgot-password"
+									className="text-sm text-muted-foreground hover:text-foreground"
+								>
+									Forgot password?
+								</Link>
+							)
+						}
+					>
 						<Input
 							id="password"
 							name="password"

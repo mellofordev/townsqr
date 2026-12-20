@@ -36,7 +36,8 @@ vi.mock("#/lib/auth-client.ts", () => ({
 }));
 
 const getWorkspaceSummary = vi.mocked(api.workspaces.get);
-const searchKnowledge = vi.mocked(api.knowledge.search);
+const listFiles = vi.mocked(api.posts.files);
+const searchOntology = vi.mocked(api.ontology.search);
 const getDirectInbox = vi.mocked(api.dms.inbox);
 const getDirectMessages = vi.mocked(api.dms.history);
 const getFeed = vi.mocked(api.posts.feed);
@@ -52,7 +53,11 @@ const general = {
 };
 function renderWorkspace(
 	role: Workspace["role"],
-	{ hasPassword = true, url = "/studio/files" } = {},
+	{
+		hasPassword = true,
+		url = "/studio/files",
+		ownedWorkspaces = [] as { slug: string; name: string }[],
+	} = {},
 ) {
 	vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 	const workspace: Workspace = {
@@ -74,17 +79,26 @@ function renderWorkspace(
 		],
 		defaultSlug: "studio",
 	});
-	searchKnowledge.mockResolvedValue({
-		organizationId: workspace.id,
-		sources: [],
+	listFiles.mockResolvedValue({ sources: [], before: null });
+	searchOntology.mockResolvedValue({
+		nodes: [],
 		before: null,
+		semantic: false,
 	});
+	vi.mocked(api.ontology.catchUp).mockResolvedValue({
+		since: new Date(),
+		forYou: [],
+		openQuestions: [],
+		decisions: [],
+	});
+	vi.mocked(api.ontology.markSeen).mockResolvedValue();
 	getDirectInbox.mockResolvedValue([]);
 	getFeed.mockResolvedValue({ posts: [], before: null });
 	getAccountInfo.mockResolvedValue({
 		createdAt: new Date(),
 		hasGoogle: !hasPassword,
 		hasPassword,
+		ownedWorkspaces,
 	});
 	const router = createAppRouter();
 	router.update({
@@ -171,28 +185,22 @@ test("channel access loss takes the reader back to the workspace feed", async ()
 test("Files hides a revoked channel even if its previous page is still cached", async () => {
 	const id = testPostId(15);
 	const response = {
-		organizationId: workspaceId.parse("studio"),
 		before: null,
 		sources: [
 			{
 				id,
 				threadId: id,
 				replyTo: null,
-				body: "Plan",
 				authoredBy: { name: user.name, memberId: user.id },
 				createdAt: new Date(),
 				attachments: [
 					{ id: "document", name: "plan.pdf", preview: null, size: 24 },
 				],
 				inChannel: general,
-				mentions: [],
-				taggedPeople: [],
 			},
 		],
 	};
-	searchKnowledge
-		.mockResolvedValueOnce(response)
-		.mockResolvedValueOnce(response);
+	listFiles.mockResolvedValueOnce(response).mockResolvedValueOnce(response);
 	const { workspace } = renderWorkspace("member");
 	await screen.findByTitle("plan.pdf");
 	getWorkspaceSummary.mockResolvedValue({
@@ -204,7 +212,7 @@ test("Files hides a revoked channel even if its previous page is still cached", 
 	});
 	await screen.findByText("No files yet");
 	expect(screen.queryByTitle("plan.pdf")).toBeNull();
-	expect(searchKnowledge).toHaveBeenCalledTimes(2);
+	expect(listFiles).toHaveBeenCalledTimes(2);
 });
 
 test("the sidebar stays mounted across pages without a collapse button", async () => {
@@ -221,7 +229,7 @@ test("the sidebar stays mounted across pages without a collapse button", async (
 	await screen.findByRole("heading", { name: "Ontology" });
 	expect(screen.getByRole("navigation", { name: "Channels" })).toBe(navigation);
 	expect(screen.getByRole("navigation", { name: "Sections" })).toBe(rail);
-	expect(searchKnowledge).toHaveBeenCalledOnce();
+	expect(searchOntology).toHaveBeenCalledOnce();
 	expect(getWorkspaceSummary).toHaveBeenCalledOnce();
 	expect(openRoomSocket).toHaveBeenCalledOnce();
 });
@@ -231,13 +239,9 @@ test("a late response cannot replace a newer destination or reset channel naviga
 	const gate = new Promise<void>((resolve) => {
 		finish = resolve;
 	});
-	searchKnowledge.mockImplementationOnce(async () => {
+	searchOntology.mockImplementationOnce(async () => {
 		await gate;
-		return {
-			organizationId: workspaceId.parse("studio"),
-			sources: [],
-			before: null,
-		};
+		return { nodes: [], before: null, semantic: false };
 	});
 	const { router } = renderWorkspace("member", { url: "/studio" });
 	const navigation = await screen.findByRole("navigation", {
@@ -246,12 +250,12 @@ test("a late response cannot replace a newer destination or reset channel naviga
 	const channels = within(navigation).getByRole("button", { name: "Channels" });
 	fireEvent.click(channels);
 	fireEvent.click(screen.getByRole("link", { name: "Ontology" }));
-	await waitFor(() => expect(searchKnowledge).toHaveBeenCalledOnce());
+	await waitFor(() => expect(searchOntology).toHaveBeenCalledOnce());
 	fireEvent.click(screen.getByRole("link", { name: "Files" }));
 	await screen.findByRole("heading", { name: "Files" });
 	await act(async () => {
 		finish();
-		await searchKnowledge.mock.results[0]?.value;
+		await searchOntology.mock.results[0]?.value;
 	});
 	expect(router.state.location.pathname).toBe("/studio/files");
 	expect(screen.getByRole("heading", { name: "Files" })).toBeTruthy();
@@ -630,13 +634,9 @@ test.each([
 	});
 	const files = url === "/studio/files";
 	if (files)
-		searchKnowledge.mockImplementationOnce(async () => {
+		listFiles.mockImplementationOnce(async () => {
 			await gate;
-			return {
-				organizationId: workspaceId.parse("studio"),
-				before: null,
-				sources: [],
-			};
+			return { before: null, sources: [] };
 		});
 	else
 		getFeed.mockImplementationOnce(async () => {
@@ -651,10 +651,10 @@ test.each([
 	const main = screen.getByRole("main");
 	fireEvent.click(screen.getByRole("link", { name: files ? "Files" : "Home" }));
 	await waitFor(() =>
-		expect(files ? searchKnowledge : getFeed).toHaveBeenCalledOnce(),
+		expect(files ? listFiles : getFeed).toHaveBeenCalledOnce(),
 	);
 	const prefix = workspaceKeys(workspace.user.id, workspace.id)[
-		files ? "knowledge" : "feed"
+		files ? "files" : "feed"
 	];
 	const current = queryClient.getQueryCache().findAll({ queryKey: prefix })[0];
 	expect(current?.state.fetchStatus).toBe("fetching");
@@ -676,6 +676,151 @@ test.each([
 	expect(screen.getByRole("main")).toBe(main);
 	expect(screen.queryByRole("status", { name: "Loading page" })).toBeNull();
 	await waitFor(() =>
-		expect(files ? searchKnowledge : getFeed).toHaveBeenCalledTimes(2),
+		expect(files ? listFiles : getFeed).toHaveBeenCalledTimes(2),
 	);
+});
+
+test("the ontology opens a message with its connected knowledge and people to ask", async () => {
+	const id = testPostId(20);
+	const answerId = testPostId(21);
+	const node = (
+		nodeId: string,
+		text: string,
+		status: "open_question" | "answered" | null,
+		name: string,
+	) => ({
+		id: nodeId as never,
+		kind: "post" as const,
+		text,
+		createdAt: new Date(),
+		status,
+		postId: nodeId as never,
+		threadId: id,
+		channel: general,
+		attachment: null,
+		author: { id: `${nodeId.slice(0, -1)}9` as never, memberId: name, name },
+		mentions: [],
+	});
+	const question = node(
+		id,
+		"Which region should we use?",
+		"answered",
+		"Jo Lee",
+	);
+	const answer = node(answerId, "Frankfurt, for latency", null, "Ana Ruiz");
+	vi.mocked(api.ontology.node).mockResolvedValue({
+		node: question,
+		neighbors: [answer],
+		links: [
+			{
+				from: answer.id,
+				to: question.id,
+				type: "answers",
+				origin: "derived",
+				confidence: 0.9,
+			},
+		],
+	});
+	vi.mocked(api.ontology.triage).mockResolvedValue({
+		node: question,
+		related: [
+			{ node: answer, relation: "answers", incoming: true, confidence: 0.9 },
+		],
+		people: [answer.author],
+	});
+	renderWorkspace("member", { url: `/studio/ontology/${id}` });
+	expect(
+		await screen.findByRole("link", {
+			name: "answered by: Ana Ruiz, Frankfurt, for latency",
+		}),
+	).toBeTruthy();
+	const help = await screen.findByRole("region", {
+		name: "People who can help",
+	});
+	expect(within(help).getByText("Ana Ruiz")).toBeTruthy();
+	expect(screen.getAllByText("answered by")).toHaveLength(2);
+	expect(api.ontology.node).toHaveBeenCalledWith({
+		organizationId: "studio",
+		nodeId: id,
+	});
+});
+
+function last<T>(items: T[]) {
+	const item = items.at(-1);
+	expect.assert(item);
+	return item;
+}
+
+test("owners delete their workspace before their account, and members confirm with a password", async () => {
+	renderWorkspace("owner", {
+		url: "/studio/settings/account/security",
+		ownedWorkspaces: [{ slug: "studio", name: "Studio" }],
+	});
+	expect(await screen.findByText(/before deleting your account/)).toBeTruthy();
+	expect(
+		screen.getByRole("link", { name: "Studio" }).getAttribute("href"),
+	).toBe("/studio/settings/workspace");
+	expect(screen.queryByRole("button", { name: "Delete account" })).toBeNull();
+	cleanup();
+
+	const { router } = renderWorkspace("member", {
+		url: "/studio/settings/account/security",
+	});
+	const remove = vi.mocked(api.account.remove);
+	remove.mockRejectedValueOnce(
+		Object.assign(new Error("wrong"), { code: "PASSWORD_INCORRECT" }),
+	);
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Delete account" }),
+	);
+	const password = await screen.findByLabelText(
+		"Enter your password to confirm",
+	);
+	const confirm = () =>
+		fireEvent.click(
+			last(screen.getAllByRole("button", { name: "Delete account" })),
+		);
+	fireEvent.change(password, { target: { value: "wrong" } });
+	confirm();
+	expect(await screen.findByText("That password is incorrect.")).toBeTruthy();
+	remove.mockResolvedValueOnce();
+	vi.mocked(api.session.get).mockResolvedValue(null);
+	fireEvent.change(password, { target: { value: "right" } });
+	confirm();
+	await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+	expect(remove).toHaveBeenLastCalledWith({ password: "right" });
+});
+
+test("deleting a workspace requires typing its URL and leaves for onboarding", async () => {
+	vi.mocked(api.members.access).mockResolvedValue({
+		members: [],
+		invitations: [],
+		sharedCode: null,
+	});
+	const { router } = renderWorkspace("owner", {
+		url: "/studio/settings/workspace",
+	});
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Delete workspace" }),
+	);
+	const submit = last(
+		await screen.findAllByRole("button", { name: "Delete workspace" }),
+	);
+	expect(submit.hasAttribute("disabled")).toBe(true);
+	fireEvent.change(screen.getByLabelText(/to confirm/), {
+		target: { value: "studio" },
+	});
+	vi.mocked(api.workspaces.remove).mockImplementation(async () => {
+		vi.mocked(api.workspaces.list).mockResolvedValue({
+			items: [],
+			defaultSlug: null,
+		});
+	});
+	fireEvent.click(submit);
+	await waitFor(() =>
+		expect(router.state.location.pathname).toBe("/onboarding"),
+	);
+	expect(api.workspaces.remove).toHaveBeenCalledWith({
+		organizationId: workspaceId.parse("studio"),
+	});
 });

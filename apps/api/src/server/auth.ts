@@ -1,11 +1,23 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import { bearer } from "better-auth/plugins";
 import { getCoreDb } from "#/db/index.ts";
 import * as schema from "#/db/schema.ts";
+import { appOrigin, sendInBackground } from "#/server/email.ts";
+import {
+	passwordChangedEmail,
+	resetPasswordEmail,
+	welcomeEmail,
+} from "#/server/emails.ts";
 import { getEnv, getEnvValue } from "#/server/env.ts";
 
 const clientId = getEnvValue("GOOGLE_CLIENT_ID");
+const origin = appOrigin();
+
+function passwordChanged(to: string) {
+	if (origin) sendInBackground(passwordChangedEmail({ origin, to }));
+}
 const clientSecret = getEnvValue("GOOGLE_CLIENT_SECRET");
 
 export const auth = betterAuth({
@@ -19,6 +31,30 @@ export const auth = betterAuth({
 	}),
 	emailAndPassword: {
 		enabled: true,
+		revokeSessionsOnPasswordReset: true,
+		sendResetPassword: async ({ user, url }) => {
+			sendInBackground(resetPasswordEmail({ to: user.email, url }));
+		},
+		onPasswordReset: async ({ user }) => passwordChanged(user.email),
+	},
+	databaseHooks: {
+		user: {
+			create: {
+				after: async (user) => {
+					if (origin)
+						sendInBackground(
+							welcomeEmail({ origin, to: user.email, name: user.name }),
+						);
+				},
+			},
+		},
+	},
+	hooks: {
+		after: createAuthMiddleware(async (ctx) => {
+			const { returned, session } = ctx.context;
+			if (ctx.path === "/change-password" && session && !isAPIError(returned))
+				passwordChanged(session.user.email);
+		}),
 	},
 	account: {
 		accountLinking: {

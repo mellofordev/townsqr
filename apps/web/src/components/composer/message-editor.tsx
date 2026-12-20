@@ -3,7 +3,6 @@ import {
 	CodeIcon,
 	PaperclipIcon,
 	SmileyIcon,
-	TagIcon,
 	TextAaIcon,
 	TextBIcon,
 	TextItalicIcon,
@@ -20,7 +19,7 @@ import {
 import type { Channel } from "@townsqr/contract/workspace";
 import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Picker, TagForm, Tool } from "#/components/composer/editor-tools.tsx";
+import { Picker, Tool } from "#/components/composer/editor-tools.tsx";
 import { MentionList } from "#/components/composer/mention-list.tsx";
 import { PendingFiles } from "#/components/media/pending-files.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -288,16 +287,6 @@ export function MessageEditor({
 					>
 						<AtIcon className="size-[18px]" />
 					</Tool>
-					<Picker label="Add tag" icon={<TagIcon className="size-[18px]" />}>
-						{(close) => (
-							<TagForm
-								insert={(text) => {
-									close();
-									insert(text);
-								}}
-							/>
-						)}
-					</Picker>
 					<Picker
 						label="Add emoji"
 						icon={<SmileyIcon className="size-[18px]" />}

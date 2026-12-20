@@ -16,7 +16,8 @@ export function userKeys(userId: string) {
 		workspace: ["workspace", userId],
 		feed: ["feed", userId],
 		dms: ["dms", userId],
-		knowledge: ["knowledge", userId],
+		ontology: ["ontology", userId],
+		files: ["files", userId],
 		mentions: ["mentions", userId],
 		access: ["channel-access", userId],
 	} as const;
@@ -27,7 +28,8 @@ export function workspaceKeys(userId: string, workspaceId: WorkspaceId) {
 	return {
 		feed: [...keys.feed, workspaceId],
 		dms: [...keys.dms, workspaceId],
-		knowledge: [...keys.knowledge, workspaceId],
+		ontology: [...keys.ontology, workspaceId],
+		files: [...keys.files, workspaceId],
 		mentions: [...keys.mentions, workspaceId],
 		access: [...keys.access, workspaceId],
 		workspaceAccess: [...keys.workspace, workspaceId, "access"],
@@ -54,7 +56,7 @@ export function refreshDirectMessages(
 	return refreshQueries(client, workspaceKeys(userId, workspaceId).dms);
 }
 
-// Both search and the file gallery read the same posts as the feed.
+// The ontology and the file gallery are built from the same posts as the feed.
 export function invalidatePosts(
 	client: QueryClient,
 	userId: string,
@@ -63,7 +65,8 @@ export function invalidatePosts(
 	const keys = workspaceKeys(userId, workspaceId);
 	return Promise.all([
 		refreshQueries(client, keys.feed),
-		refreshQueries(client, keys.knowledge),
+		refreshQueries(client, keys.ontology),
+		refreshQueries(client, keys.files),
 	]);
 }
 

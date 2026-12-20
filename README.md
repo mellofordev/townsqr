@@ -11,7 +11,7 @@ Every workspace lives under its own slug: `/<workspace>`, `/<workspace>/channels
 3. **Feed** shows the newest posts across the workspace. Pick a destination in the composer or open a channel to post there. Use **Cmd+Enter** or **Ctrl+Enter** to send.
 4. Choose **Comment** on a post or **Reply** on any comment. The smile button adds emoji reactions. Select a reaction again to remove your own.
 
-The composer expands for longer drafts, up to 20,000 characters. Use **@** to tag people in the channel and the tag button to link projects, teams, decisions and topics to **Ontology**. Mentions are saved with the message and do not send notifications. **Aa** offers bold, italics and inline code.
+The composer expands for longer drafts, up to 20,000 characters. Use **@** to tag people in the channel. Mentions are saved with the message and do not send notifications. **Aa** offers bold, italics and inline code.
 
 Open **DMs** to search workspace members and start a private text conversation. Press **Enter** to send or **Shift+Enter** for a new line. Messages and sidebar previews update live. Choose **Yourself** for private notes in the current workspace. DMs stay out of channels, the feed and Ontology.
 
@@ -27,7 +27,7 @@ Open the workspace avatar at the bottom of the sidebar. Choose **Account setting
 
 Profile photos are shared across your workspaces. Choose a JPEG, PNG or WebP up to 10 MB. Your browser crops the center to a 256 × 256 thumbnail before uploading it. **Remove photo** restores your initials.
 
-Owners and admins can choose **Workspace settings** in the same menu to rename the workspace or upload a logo. The browser crops the center of the image to fill the circular avatar in the sidebar and workspace switcher. Choose a PNG, JPEG or WebP file up to 10 MB. **Remove logo** restores the workspace initial.
+Owners and admins can choose **Workspace settings** in the same menu to rename the workspace or upload a logo. Owners can delete the workspace under **Danger zone** after typing its URL. Everyone loses access at once, and its channels, posts, messages and files are removed. **Sign-in and security** also has **Delete account**. It asks for your password, or a sign-in within the last day for Google-only accounts. Delete any workspace you own first. The browser crops the center of the image to fill the circular avatar in the sidebar and workspace switcher. Choose a PNG, JPEG or WebP file up to 10 MB. **Remove logo** restores the workspace initial.
 
 The feed uses a workspace WebSocket for live updates and refreshes on reconnect. A page contains up to 20 top-level posts with all their replies. Use the workspace menu to switch between joined workspaces.
 
@@ -41,11 +41,13 @@ Use HTTPS or localhost. [How a Town works](docs/town.md) walks through the Durab
 
 ## Ontology
 
-In a post or reply, write `[[project:Atlas]]`, `[[team:Design]]`, `[[decision:Use navy]]` or `[[topic:Onboarding]]`. Click a reference to open its graph, or choose **Ontology** in the sidebar to explore your workspace.
+Ontology is the workspace's memory. Every post, reply, file and Town in a channel becomes a node as soon as it is sent. Nobody tags or curates anything. Nodes link to each other: replies, attached files and pasted post links connect immediately, and the Worker later infers which messages answer, resolve, supersede, duplicate, contradict or follow up on earlier ones. Questions show as **Open question**, **Answered** or **Unanswered** after two weeks. Decisions show as **Decision** until a later message replaces them.
 
-Select a node to explore related posts. Select a line to see which posts connect two entities, then open a source to read the original discussion. **Entities** lists everyone and everything in the loaded results, including items that don’t fit on the graph. Search across accessible posts and replies, narrow the results by tag type, or load older posts to expand the graph.
+Choose **Ontology** in the sidebar to catch up. **For you** lists replies in your threads, mentions and answers to your questions since your last visit. **Open questions** and **Decisions** show what the team still needs and what it settled. Search finds messages and files by keyword in any language, and by meaning when embeddings are configured. Select a result to see the messages connected to it, who can help and the original discussion.
 
-See [Live collaboration and company knowledge](docs/realtime-and-knowledge.md) for the data model, local checks and proposed provider bridge for Codex, Claude Code and other agents.
+Restricted channels stay restricted. You only see nodes, links and suggestions from channels you can open. Owners and admins see everything. DMs are never part of Ontology.
+
+See [Live collaboration and company knowledge](docs/realtime-and-knowledge.md) for the data model, indexing pipeline and the agent integration plan.
 
 ## Local development
 
@@ -59,7 +61,7 @@ bun run db:migrate
 bun run dev
 ```
 
-Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [apps/api/.env.example](apps/api/.env.example) for optional Google sign-in.
+Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [apps/api/.env.example](apps/api/.env.example) for optional Google sign-in and email delivery. Invitations are emailed through [Resend](https://resend.com) when `RESEND_API_KEY` and `EMAIL_FROM` are set. Otherwise the Worker prints each email to its log and the invite link can still be copied from workspace settings.
 
 Migrations were re-baselined for the platform refactor. Delete `apps/api/.wrangler/state` once if your local databases predate it, then run `bun run db:migrate`.
 
@@ -100,6 +102,16 @@ See [Better Auth's Google provider guide](https://better-auth.com/docs/authentic
 ## Cloudflare deployment
 
 Create a private R2 bucket named `townsqr-attachments` in the deployment account for the `ATTACHMENTS` binding in [wrangler.jsonc](apps/api/wrangler.jsonc). Keep public access disabled. The Worker checks channel membership on each file request. Wrangler provides local R2 storage during development.
+
+Ontology needs a queue and a vector index. Create the metadata index before the first deploy, because Vectorize only indexes vectors written after it exists:
+
+```sh
+wrangler queues create townsqr-knowledge
+wrangler vectorize create townsqr-knowledge --dimensions=768 --metric=cosine
+wrangler vectorize create-metadata-index townsqr-knowledge --property-name=channel_id --type=string
+```
+
+The deployment config adds the `AI` and `KNOWLEDGE_INDEX` bindings. Locally there is no Workers AI or Vectorize simulation, so `bun run dev` indexes with keyword search and simple question and decision heuristics.
 
 The [D1 setup guide](docs/d1-scaling.md#remote-setup) covers the core database, runner credentials and capacity ceiling. The deployment runner generates the remote bindings from the core registry. Leave the checked-in configuration local.
 

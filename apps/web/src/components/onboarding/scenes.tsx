@@ -31,7 +31,8 @@ import "./scenes.css";
 
 const demos = {
 	profile: [Dashboard, Feed],
-	invite: [Channels, Town],
+	channels: [Channels, Feed],
+	invite: [Town, Connections],
 	appearance: [Conversation, Connections],
 } as const;
 

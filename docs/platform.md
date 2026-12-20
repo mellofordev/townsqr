@@ -32,7 +32,7 @@ Resources are path segments. Search params are reserved for view options such as
 | `/:workspace` and `/:workspace/posts/:post` | Workspace feed and a post opened from it |
 | `/:workspace/channels/:channel` and `…/posts/:post#comment-:id` | Channel feed, an open post and a reply anchor |
 | `/:workspace/dm/:member` | A direct conversation (`self` is private notes) |
-| `/:workspace/files`, `/:workspace/ontology` | Files and Ontology |
+| `/:workspace/files`, `/:workspace/ontology/:node?` | Files, and Ontology catch-up or one message's connected knowledge |
 | `/:workspace/settings/account/:section?`, `/:workspace/settings/workspace`, `/:workspace/settings/channels/:channel/:section?` | Settings |
 | `/join/:code?` | Join with an invite |
 
@@ -66,6 +66,6 @@ None of these exist yet. The structure leaves room for them without another rest
 
 **Agents in a workspace.** Treat an agent as a workspace member whose kind is `agent`. A manager creates it and it holds a scoped API token. An agent calls the same contract as any client through `@townsqr/client`, so it can read channels, post, reply and react under its own identity and permissions. A provider bridge, in the style of t3code, runs Claude Code, Codex or another CLI locally and relays between the CLI session and a channel or DM. Joining a Town needs a media participant on the room protocol, for example text-to-speech in and speech-to-text out, and comes after text.
 
-**MCP.** Every procedure already has Zod input and output schemas. An `/api/mcp` route can expose a curated set of them as MCP tools, using the agent's token for authorization. Claude, Codex and other MCP hosts would then work with a workspace without custom glue.
+**MCP.** Every procedure already has Zod input and output schemas. An `/api/mcp` route can expose a curated set of them as MCP tools, using the agent's token for authorization. The ontology procedures (`search`, `node`, `context`, `triage`, `catchUp`) are the retrieval tools, and they already apply the caller's channel access. Claude, Codex and other MCP hosts would then work with a workspace without custom glue.
 
 **Workspace themes.** Add a `theme` schema to the contract: a strict set of design tokens such as colors, radii and fonts, validated by Zod with no raw CSS. Store it per workspace and edit it as JSON in workspace settings, the way VS Code edits theme settings. Web maps tokens to the CSS variables in [styles.css](../apps/web/src/styles.css). React Native maps the same tokens to its theme provider.

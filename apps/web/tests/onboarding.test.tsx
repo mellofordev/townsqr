@@ -132,24 +132,87 @@ test("a taken workspace URL is reported on the field", async () => {
 	).toBe("true");
 });
 
-test("the onboarding steps save the profile, share the invite link and apply the theme", async () => {
+test("the onboarding steps save the profile, create channels, email invitations and apply the theme", async () => {
 	vi.mocked(api.workspaces.list).mockResolvedValue({
 		items: [studio],
 		defaultSlug: "studio",
+	});
+	vi.mocked(api.channels.create).mockImplementation(async ({ name }) => {
+		if (name === "design")
+			throw Object.assign(new Error("exists"), {
+				code: "CHANNEL_ALREADY_EXISTS",
+			});
+		return { slug: name };
+	});
+	vi.mocked(api.members.invite).mockResolvedValue({
+		invitations: [
+			{ email: "ana@example.com", code: "IANA", emailed: true },
+			{ email: "kai@example.com", code: "IKAI", emailed: true },
+		],
+		alreadyMembers: [],
 	});
 	const router = renderAt("/onboarding/profile");
 	const name = await screen.findByLabelText("Name & picture");
 	fireEvent.change(name, { target: { value: "Jo Park" } });
 	fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
 	expect(
-		await screen.findByRole("heading", { name: "Invite your team" }),
+		await screen.findByRole("heading", { name: "Create channels" }),
 	).toBeTruthy();
 	expect(authClient.updateUser).toHaveBeenCalledWith({ name: "Jo Park" });
-	expect(screen.getByLabelText<HTMLInputElement>("Invite link").value).toMatch(
-		/\/join\/BETA123$/,
-	);
-	fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+	expect(
+		screen.getByRole("button", { name: "general" }).hasAttribute("disabled"),
+	).toBe(true);
+	fireEvent.click(screen.getByRole("button", { name: "design" }));
+	fireEvent.change(screen.getByLabelText("Channels"), {
+		target: { value: "Field Notes" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Add" }));
+	expect(
+		screen
+			.getByRole("button", { name: "field-notes" })
+			.getAttribute("aria-pressed"),
+	).toBe("true");
+	fireEvent.change(screen.getByLabelText("Channels"), {
+		target: { value: "General" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Add" }));
+	expect(screen.getByText("#general already exists.")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Create 2 channels" }));
+
+	expect(
+		await screen.findByRole("heading", { name: "Invite teammates" }),
+	).toBeTruthy();
+	expect(api.channels.create).toHaveBeenCalledWith({
+		organizationId: workspace.id,
+		name: "design",
+	});
+	expect(api.channels.create).toHaveBeenCalledWith({
+		organizationId: workspace.id,
+		name: "field-notes",
+	});
+	const emails = screen.getByLabelText("Invitations");
+	fireEvent.change(emails, { target: { value: "Ana@example.com, nope" } });
+	fireEvent.keyDown(emails, { key: "Enter" });
+	expect(screen.getByText("ana@example.com")).toBeTruthy();
+	expect(screen.getByText("nope")).toBeTruthy();
+	expect((emails as HTMLInputElement).value).toBe("");
+	fireEvent.click(screen.getByRole("button", { name: "Send invitations" }));
+	expect(await screen.findByText("Check this address: nope")).toBeTruthy();
+	expect(api.members.invite).not.toHaveBeenCalled();
+	fireEvent.click(screen.getByRole("button", { name: "Remove nope" }));
+	expect(screen.queryByText("nope")).toBeNull();
+	fireEvent.change(emails, {
+		target: { value: "kai@example.com; ana@example.com" },
+	});
+	expect(screen.getByText("kai@example.com")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Send invitations" }));
+
 	fireEvent.click(await screen.findByRole("radio", { name: /Dark/ }));
+	expect(api.members.invite).toHaveBeenCalledWith({
+		organizationId: workspace.id,
+		emails: ["ana@example.com", "kai@example.com"],
+	});
 	expect(document.documentElement.classList.contains("dark")).toBe(true);
 	fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
 	await waitFor(() => expect(router.state.location.pathname).toBe("/studio"));

@@ -140,7 +140,17 @@ function writeConfig(
 			migrations_dir: "drizzle/d1/workspace",
 		})),
 	];
-	const output = { ...rawConfig, account_id: accountId, d1_databases };
+	// Workers AI and Vectorize have no local simulation, so only deployed
+	// Workers get semantic indexing. Local development uses keyword search.
+	const output = {
+		...rawConfig,
+		account_id: accountId,
+		d1_databases,
+		ai: { binding: "AI" },
+		vectorize: [
+			{ binding: "KNOWLEDGE_INDEX", index_name: "townsqr-knowledge" },
+		],
+	};
 	writeFileSync(remoteConfig, `${JSON.stringify(output, null, 2)}\n`);
 	return output;
 }

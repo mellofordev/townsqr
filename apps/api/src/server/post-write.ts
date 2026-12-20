@@ -1,12 +1,7 @@
-import type { ChannelId } from "@townsqr/contract/model";
-import { references } from "@townsqr/contract/ontology";
+import type { ChannelId, PostId } from "@townsqr/contract/model";
 import type { PostTarget } from "@townsqr/contract/posts";
 import { and, eq, ne, sql } from "drizzle-orm";
-import {
-	organizationChannel,
-	post,
-	postConcept,
-} from "#/db/schema/workspace.ts";
+import { organizationChannel, post } from "#/db/schema/workspace.ts";
 import {
 	type Membership,
 	visibleChannel,
@@ -14,6 +9,7 @@ import {
 } from "#/server/authorization/workspace.ts";
 import type { WorkspaceScope } from "#/server/context.ts";
 import { newPostId } from "#/server/ids.ts";
+import { nodeStatements, statement } from "#/server/ontology/materialize.ts";
 
 type Writer = {
 	db: WorkspaceScope["db"];
@@ -68,6 +64,7 @@ export function findDestination({ db, workspace }: Writer, target: PostTarget) {
 export async function insertPost(
 	{ db, workspace, user }: Writer,
 	content: Content,
+	users = new Map<string, string>(),
 ) {
 	const target: PostTarget =
 		content.kind === "town"
@@ -99,18 +96,14 @@ export async function insertPost(
 		.insert(post)
 		.select(source)
 		.returning({ id: post.id, channelId: post.channelId });
-
-	const concepts = content.kind === "message" ? references(content.body) : [];
-	if (!concepts.length) return (await write)[0];
-
-	// A denied insert writes no post, so the edges find no source row.
-	const [created] = await db.batch([
-		write,
-		db.insert(postConcept).select(sql`
-			select ${post.id}, value ->> 'kind', value ->> 'key', value ->> 'label'
-			from ${post}, json_each(${JSON.stringify(concepts)})
-			where ${post.id} = ${id}
-		`),
+	// A denied insert writes no post, so the node statements find no source row.
+	const [created] = await db.$client.batch<{
+		id: PostId;
+		channel_id: ChannelId;
+	}>([
+		statement(db, write),
+		...nodeStatements(db, [{ id, authorId: user.id, body, mentions }], users),
 	]);
-	return created[0];
+	const row = created?.results[0];
+	return row ? { id: row.id, channelId: row.channel_id } : undefined;
 }

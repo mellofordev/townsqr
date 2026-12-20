@@ -1,7 +1,5 @@
-import { type Concept, kinds } from "@townsqr/contract/ontology";
 import { type ReactNode, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
-import { Input } from "#/components/ui/input.tsx";
 import {
 	Popover,
 	PopoverContent,
@@ -87,48 +85,5 @@ export function Picker({
 				{children(() => setOpen(false))}
 			</PopoverContent>
 		</Popover>
-	);
-}
-
-export function TagForm({ insert }: { insert: (value: string) => void }) {
-	const [kind, setKind] = useState<Concept["kind"]>("topic");
-	const [label, setLabel] = useState("");
-	return (
-		<form
-			className="grid w-64 max-w-full gap-2"
-			onSubmit={(event) => {
-				event.preventDefault();
-				event.stopPropagation();
-				if (label.trim()) insert(`[[${kind}:${label.trim()}]] `);
-			}}
-		>
-			<div className="flex justify-between">
-				{(["topic", ...kinds.filter((k) => k !== "topic")] as const).map(
-					(item) => (
-						<Button
-							type="button"
-							key={item}
-							size="xs"
-							variant={item === kind ? "secondary" : "ghost"}
-							aria-pressed={item === kind}
-							className="capitalize"
-							onClick={() => setKind(item)}
-						>
-							{item}
-						</Button>
-					),
-				)}
-			</div>
-			<Input
-				aria-label="Tag name"
-				placeholder={`Name this ${kind}…`}
-				maxLength={80}
-				value={label}
-				onChange={(e) => setLabel(e.target.value.replace(/[[\]]/g, ""))}
-			/>
-			<Button type="submit" disabled={!label.trim()}>
-				Insert tag
-			</Button>
-		</form>
 	);
 }

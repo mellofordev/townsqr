@@ -3,7 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { authClient } from "#/lib/auth-client.ts";
 
-export function useSignOut() {
+export function useSignOut({ inviteCode }: { inviteCode?: string } = {}) {
 	const client = useQueryClient();
 	const router = useRouter();
 	return useMutation({
@@ -12,7 +12,11 @@ export function useSignOut() {
 			if (result.error) throw new Error("Sign out failed.");
 		},
 		onSuccess: async () => {
-			await router.navigate({ to: "/login", replace: true });
+			await router.navigate({
+				to: "/login",
+				search: { inviteCode },
+				replace: true,
+			});
 			client.clear();
 		},
 		onError: () => {

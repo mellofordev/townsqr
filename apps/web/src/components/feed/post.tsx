@@ -5,10 +5,10 @@ import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { Avatar } from "#/components/avatar.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
 import type { FeedDisplay } from "#/components/feed/feed-actions.tsx";
+import { PostText } from "#/components/feed/post-text.tsx";
 import { PostTime } from "#/components/feed/post-time.tsx";
 import { ReactionPicker, Reactions } from "#/components/feed/reactions.tsx";
 import { Attachments } from "#/components/media/attachments.tsx";
-import { PostText } from "#/components/ontology/knowledge.tsx";
 import { TownMessage } from "#/components/town/live-room.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -101,7 +101,7 @@ export function MessageBody({
 		);
 	return (
 		<p className={className}>
-			<PostText linkConcepts body={entry.body} mentions={entry.mentions} />
+			<PostText body={entry.body} mentions={entry.mentions} />
 		</p>
 	);
 }

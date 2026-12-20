@@ -1,19 +1,33 @@
-import { CameraIcon, CheckIcon, LinkSimpleIcon } from "@phosphor-icons/react";
+import {
+	CameraIcon,
+	CheckIcon,
+	HashIcon,
+	LinkSimpleIcon,
+	PlusIcon,
+} from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { invalidateWorkspace } from "@townsqr/client/workspace";
+import { hasErrorCode } from "@townsqr/contract/errors";
 import { links } from "@townsqr/contract/links";
-import type { Workspace } from "@townsqr/contract/workspace";
-import { type ReactNode, useRef } from "react";
+import { slugify } from "@townsqr/contract/model";
+import { channelName, type Workspace } from "@townsqr/contract/workspace";
+import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
-import { Field, fieldClass, stagger } from "#/components/onboarding/shell.tsx";
 import {
-	type OnboardingStep,
-	onboardingSteps,
-} from "#/components/onboarding/steps.ts";
+	EmailChipsInput,
+	noEmailEntries,
+} from "#/components/email-chips-input.tsx";
+import { Field, fieldClass, stagger } from "#/components/onboarding/shell.tsx";
+import type { OnboardingStep } from "#/components/onboarding/steps.ts";
 import { thumbnail } from "#/components/settings/picture-editor.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import {
+	checkInvitations,
+	useSendInvitations,
+} from "#/hooks/use-invitations.ts";
 import { api } from "#/lib/api.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { cn } from "#/lib/utils.ts";
@@ -175,6 +189,184 @@ export function ProfileStep({
 	);
 }
 
+const suggestedChannels = [
+	"announcements",
+	"design",
+	"engineering",
+	"product",
+	"random",
+];
+
+export function ChannelsStep({
+	workspace,
+	onNext,
+}: {
+	workspace: Workspace;
+	onNext: () => void;
+}) {
+	const client = useQueryClient();
+	const existing = new Set(workspace.channels.map((channel) => channel.slug));
+	const [options, setOptions] = useState(() =>
+		suggestedChannels.filter((name) => !existing.has(name)),
+	);
+	const [selected, setSelected] = useState<string[]>([]);
+	const [draft, setDraft] = useState("");
+	const [error, setError] = useState<string>();
+	const create = useMutation({
+		mutationFn: async (names: string[]) => {
+			const results = await Promise.allSettled(
+				names.map((name) =>
+					api.channels.create({ organizationId: workspace.id, name }),
+				),
+			);
+			const failed = results.filter(
+				(result) =>
+					result.status === "rejected" &&
+					!hasErrorCode(result.reason, "CHANNEL_ALREADY_EXISTS"),
+			);
+			await invalidateWorkspace(client, workspace);
+			if (failed.length) throw new Error("Some channels were not created.");
+		},
+		onSuccess: onNext,
+		onError: () => {
+			toast.error("Could not create every channel. Try again.", {
+				id: "onboarding-channels",
+			});
+		},
+	});
+	function toggle(name: string) {
+		setSelected((items) =>
+			items.includes(name)
+				? items.filter((item) => item !== name)
+				: [...items, name],
+		);
+	}
+	function add() {
+		const parsed = channelName.safeParse(draft);
+		const slug = parsed.success ? slugify(parsed.data) : "";
+		if (!slug)
+			return setError("Use 2–40 characters, including a letter or number.");
+		if (existing.has(slug)) return setError(`#${slug} already exists.`);
+		if (!options.includes(slug)) setOptions([...options, slug]);
+		if (!selected.includes(slug)) setSelected([...selected, slug]);
+		setDraft("");
+	}
+	return (
+		<div>
+			<StepHeader
+				title="Create channels"
+				description="Organize conversations by team, project or topic"
+			/>
+			<Field label="Channels" htmlFor="new-channel" index={2}>
+				<div className="flex flex-wrap gap-1.5">
+					{workspace.channels.map((channel) => (
+						<ChannelChip key={channel.id} name={channel.slug} created />
+					))}
+					{options.map((name) => (
+						<ChannelChip
+							key={name}
+							name={name}
+							pressed={selected.includes(name)}
+							onToggle={() => toggle(name)}
+						/>
+					))}
+				</div>
+				<form
+					className="mt-1 flex items-center gap-2"
+					onSubmit={(event) => {
+						event.preventDefault();
+						add();
+					}}
+				>
+					<Input
+						id="new-channel"
+						value={draft}
+						onChange={(event) => {
+							setDraft(event.target.value);
+							setError(undefined);
+						}}
+						className={fieldClass}
+						placeholder="Add a channel"
+						maxLength={40}
+						aria-invalid={error ? true : undefined}
+						aria-describedby={error ? "new-channel-error" : undefined}
+						autoCapitalize="none"
+						spellCheck={false}
+					/>
+					<Button
+						type="submit"
+						variant="secondary"
+						size="lg"
+						className="h-10 shrink-0"
+						disabled={!draft.trim()}
+					>
+						<PlusIcon /> Add
+					</Button>
+				</form>
+				{error && (
+					<p
+						id="new-channel-error"
+						className="text-sm text-destructive-foreground"
+					>
+						{error}
+					</p>
+				)}
+			</Field>
+			<Actions index={3}>
+				<Button variant="ghost" size="lg" onClick={onNext}>
+					Skip
+				</Button>
+				<Button
+					size="lg"
+					loading={create.isPending}
+					disabled={!selected.length}
+					onClick={() => create.mutate(selected)}
+				>
+					{selected.length > 1
+						? `Create ${selected.length} channels`
+						: "Create channel"}
+				</Button>
+			</Actions>
+		</div>
+	);
+}
+
+function ChannelChip({
+	name,
+	created = false,
+	pressed = created,
+	onToggle,
+}: {
+	name: string;
+	created?: boolean;
+	pressed?: boolean;
+	onToggle?: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			aria-pressed={pressed}
+			disabled={created}
+			title={created ? "Already in your workspace" : undefined}
+			onClick={onToggle}
+			className={cn(
+				"ui-press inline-flex h-8 items-center gap-1 rounded-full px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-10",
+				pressed
+					? "bg-foreground/[0.08] text-foreground ring-1 ring-foreground/25"
+					: "text-muted-foreground ring-1 ring-foreground/10 hover:bg-foreground/[0.04] hover:text-foreground",
+				created && "cursor-default opacity-70",
+			)}
+		>
+			{pressed ? (
+				<CheckIcon size={13} weight="bold" />
+			) : (
+				<HashIcon size={13} weight="bold" />
+			)}
+			{name}
+		</button>
+	);
+}
+
 export function InviteStep({
 	workspace,
 	onNext,
@@ -183,67 +375,91 @@ export function InviteStep({
 	onNext: () => void;
 }) {
 	const code = workspace.inviteCode;
-	const url = code
-		? new URL(links.join(code), window.location.origin).href
-		: null;
+	const [entries, setEntries] = useState(noEmailEntries);
+	const [error, setError] = useState<string>();
+	const send = useSendInvitations(workspace.id, onNext);
 	const copy = useMutation({
 		mutationFn: (href: string) => navigator.clipboard.writeText(href),
 		onError: () => {
-			toast.error("Could not copy the link. Select it to copy it manually.", {
-				id: "onboarding-invite",
-			});
+			toast.error(
+				"Could not copy the link. Check your clipboard permissions.",
+				{
+					id: "onboarding-invite",
+				},
+			);
 		},
 	});
 	return (
-		<div>
+		<form
+			onSubmit={(event) => {
+				event.preventDefault();
+				if (send.isPending) return;
+				const checked = checkInvitations(entries);
+				if (typeof checked === "string") return setError(checked);
+				send.mutate(checked);
+			}}
+		>
 			<StepHeader
-				title="Invite your team"
-				description="TownSqr comes alive when your teammates join"
+				title="Invite teammates"
+				description={`Get your team into ${workspace.name} to start working`}
 			/>
-			{url ? (
-				<Field label="Invite link" htmlFor="invite-link" index={2}>
-					<div className="flex items-center gap-2">
-						<Input
-							id="invite-link"
-							readOnly
-							value={url}
-							className={cn(fieldClass, "font-mono text-sm md:text-sm")}
-							onFocus={(event) => event.target.select()}
-						/>
+			<Field
+				label="Invitations"
+				htmlFor="invite-emails"
+				index={2}
+				aside={
+					code && (
 						<Button
-							variant="secondary"
-							size="lg"
-							className="h-10 shrink-0"
-							onClick={() => copy.mutate(url)}
+							variant="ghost"
+							size="xs"
+							className="-mr-2 text-muted-foreground hover:text-foreground"
+							onClick={() =>
+								copy.mutate(
+									new URL(links.join(code), window.location.origin).href,
+								)
+							}
 						>
 							{copy.isSuccess ? <CheckIcon /> : <LinkSimpleIcon />}
-							{copy.isSuccess ? "Copied" : "Copy"}
+							{copy.isSuccess ? "Copied" : "Copy invite link"}
 						</Button>
-					</div>
-					<p className="text-sm text-muted-foreground">
-						Anyone with this link can join. You can reset it in settings.
+					)
+				}
+			>
+				<EmailChipsInput
+					id="invite-emails"
+					value={entries}
+					onChange={(next) => {
+						setEntries(next);
+						setError(undefined);
+					}}
+					placeholder="name@example.com"
+					disabled={send.isPending}
+					invalid={Boolean(error)}
+					describedBy={error ? "invite-emails-error" : undefined}
+				/>
+				{error && (
+					<p
+						id="invite-emails-error"
+						className="text-sm text-destructive-foreground [overflow-wrap:anywhere]"
+					>
+						{error}
 					</p>
-				</Field>
-			) : (
-				<p
-					className="ob-enter text-md text-muted-foreground"
-					style={stagger(2)}
-				>
-					Invite links are turned off for this workspace. You can invite people
-					from settings.
-				</p>
-			)}
-			<Actions index={3}>
-				{!copy.isSuccess && (
-					<Button variant="ghost" size="lg" onClick={onNext}>
-						Skip
-					</Button>
 				)}
-				<Button size="lg" onClick={onNext}>
-					Continue
+			</Field>
+			<Actions index={3}>
+				<Button variant="ghost" size="lg" onClick={onNext}>
+					Skip
+				</Button>
+				<Button
+					type="submit"
+					size="lg"
+					loading={send.isPending}
+					disabled={!entries.emails.length && !entries.text.trim()}
+				>
+					Send invitations
 				</Button>
 			</Actions>
-		</div>
+		</form>
 	);
 }
 
@@ -368,18 +584,24 @@ function ThemeOption({
 	);
 }
 
-export function StepDots({ step }: { step: OnboardingStep }) {
+export function StepDots({
+	step,
+	steps,
+}: {
+	step: OnboardingStep;
+	steps: readonly OnboardingStep[];
+}) {
 	return (
 		<nav
 			aria-label="Onboarding steps"
 			className="absolute inset-x-0 bottom-8 flex justify-center gap-1.5"
 		>
-			{onboardingSteps.map((item, i) => (
+			{steps.map((item, i) => (
 				<Link
 					key={item}
 					to="/onboarding/$step"
 					params={{ step: item }}
-					aria-label={`Step ${i + 1} of ${onboardingSteps.length}`}
+					aria-label={`Step ${i + 1} of ${steps.length}`}
 					aria-current={item === step ? "step" : undefined}
 					className={cn(
 						"ob-dot h-1.5 rounded-full",

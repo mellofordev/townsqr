@@ -14,9 +14,11 @@ import {
 export const reservedSlugs = new Set([
 	"api",
 	"assets",
+	"forgot-password",
 	"join",
 	"login",
 	"onboarding",
+	"reset-password",
 	"signup",
 ]);
 

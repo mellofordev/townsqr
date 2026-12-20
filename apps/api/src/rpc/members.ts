@@ -15,7 +15,13 @@ import {
 	assertCanManageWorkspace,
 	canManageWorkspace,
 } from "#/server/authorization/workspace.ts";
-import { type RequestContext, requireWorkspace } from "#/server/context.ts";
+import {
+	type RequestContext,
+	requireSession,
+	requireWorkspace,
+} from "#/server/context.ts";
+import { appOrigin, sendEmail } from "#/server/email.ts";
+import { invitationEmail } from "#/server/emails.ts";
 import { appError } from "#/server/errors.ts";
 import { workspaceRoster } from "#/server/people.ts";
 import { notify } from "#/server/realtime.ts";
@@ -77,53 +83,81 @@ const access = os.members.access.handler(
 const invite = os.members.invite.handler(
 	async ({ input: data, context: { ctx } }) => {
 		const { core, workspace } = await requireManager(ctx, data.organizationId);
+		const inviter = requireSession(ctx).user;
 		const now = new Date();
-		const code = `I${crypto.randomUUID().replaceAll("-", "").slice(0, 23).toUpperCase()}`;
-		const existing = core
-			.select({ id: organizationMember.id })
-			.from(organizationMember)
-			.innerJoin(user, eq(user.id, organizationMember.userId))
+		await core
+			.delete(workspaceInvitation)
 			.where(
 				and(
-					eq(organizationMember.organizationId, workspace.id),
-					eq(user.email, data.email),
+					eq(workspaceInvitation.organizationId, workspace.id),
+					lte(workspaceInvitation.expiresAt, now),
 				),
 			);
-		// Never replace an outstanding link or invite someone who already joined.
-		const [, [invitation]] = await core.batch([
-			core
-				.delete(workspaceInvitation)
+		// A pending invite keeps its link, so inviting again just resends it.
+		const expiresAt = now.getTime() + 7 * 86400000;
+		const statements = data.emails.map((email) => {
+			const code = `I${crypto.randomUUID().replaceAll("-", "").slice(0, 23).toUpperCase()}`;
+			const existing = core
+				.select({ id: organizationMember.id })
+				.from(organizationMember)
+				.innerJoin(user, eq(user.id, organizationMember.userId))
 				.where(
 					and(
-						eq(workspaceInvitation.organizationId, workspace.id),
-						lte(workspaceInvitation.expiresAt, now),
+						eq(organizationMember.organizationId, workspace.id),
+						eq(user.email, email),
 					),
-				),
-			core
+				);
+			return core
 				.insert(workspaceInvitation)
 				.select(sql`
-				select ${crypto.randomUUID()}, ${workspace.id}, ${data.email}, ${code},
-					${workspace.memberId}, ${now.getTime()}, ${now.getTime() + 7 * 86400000}
-				where ${notExists(existing)}
-			`)
-				.onConflictDoNothing({
+					select ${crypto.randomUUID()}, ${workspace.id}, ${email}, ${code},
+						${workspace.memberId}, ${now.getTime()}, ${expiresAt}
+					where ${notExists(existing)}
+				`)
+				.onConflictDoUpdate({
 					target: [
 						workspaceInvitation.organizationId,
 						workspaceInvitation.email,
 					],
+					set: {
+						invitedBy: workspace.memberId,
+						expiresAt: new Date(expiresAt),
+					},
 				})
 				.returning({
 					code: workspaceInvitation.code,
 					email: workspaceInvitation.email,
-				}),
-		]);
-		if (!invitation)
-			throw appError(
-				"INVITE_CONFLICT",
-				409,
-				"This email is already invited or a member.",
-			);
-		return invitation;
+				});
+		});
+		const invitations = (
+			await core.batch(
+				statements as [(typeof statements)[number], ...typeof statements],
+			)
+		).flat();
+		const origin = appOrigin();
+		const sent = await Promise.all(
+			invitations.map((invitation) =>
+				origin
+					? sendEmail(
+							invitationEmail({
+								origin,
+								to: invitation.email,
+								code: invitation.code,
+								workspace: workspace.name,
+								inviter: { name: inviter.name, email: inviter.email },
+							}),
+						)
+					: false,
+			),
+		);
+		const invited = new Set(invitations.map(({ email }) => email));
+		return {
+			invitations: invitations.map((invitation, i) => ({
+				...invitation,
+				emailed: sent[i] ?? false,
+			})),
+			alreadyMembers: data.emails.filter((email) => !invited.has(email)),
+		};
 	},
 );
 

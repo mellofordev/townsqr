@@ -1,13 +1,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { knowledgeOptions } from "@townsqr/client/knowledge";
-import type { KnowledgeFilters } from "@townsqr/contract/knowledge";
+import { filesOptions } from "@townsqr/client/files";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { useMemo } from "react";
 import { api } from "#/lib/api.ts";
 
 // A permissions update can arrive before the query refetch finishes.
-export function useKnowledge(workspace: Workspace, filters: KnowledgeFilters) {
-	const result = useInfiniteQuery(knowledgeOptions(api, workspace, filters));
+export function useFiles(workspace: Workspace) {
+	const result = useInfiniteQuery(filesOptions(api, workspace));
 	const sources = useMemo(() => {
 		const visible = new Set(workspace.channels.map((channel) => channel.id));
 		return (

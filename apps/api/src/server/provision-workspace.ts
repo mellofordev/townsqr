@@ -13,6 +13,7 @@ import {
 	requireSession,
 	selectWorkspace,
 } from "#/server/context.ts";
+import { wipeWorkspaceDatabase } from "#/server/destroy-workspace.ts";
 import { appError } from "#/server/errors.ts";
 
 type WorkspaceSetup = z.infer<typeof newWorkspace>;
@@ -87,13 +88,26 @@ export async function provisionWorkspace(
 	const workspace = await reserve(ctx, user.id, setup);
 	const organizationId = workspace.id;
 	const db = bindWorkspace(ctx.env, workspace.databaseBinding);
-	const [identity] = await db.select().from(workspaceIdentity);
+	let [identity] = await db.select().from(workspaceIdentity);
 	if (identity && identity.organizationId !== organizationId) {
-		throw appError(
-			"WORKSPACE_UNAVAILABLE",
-			503,
-			"Workspace database is already assigned.",
+		const assigned = await ctx.core
+			.select({ id: organization.id })
+			.from(organization)
+			.where(eq(organization.id, identity.organizationId))
+			.get();
+		if (assigned)
+			throw appError(
+				"WORKSPACE_UNAVAILABLE",
+				503,
+				"Workspace database is already assigned.",
+			);
+		// Left behind by a deleted workspace whose cleanup did not finish.
+		await wipeWorkspaceDatabase(
+			ctx.env,
+			workspace.databaseBinding,
+			identity.organizationId,
 		);
+		identity = undefined;
 	}
 
 	// The identity and seed data commit together. If activation failed previously,

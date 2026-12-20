@@ -117,7 +117,7 @@ test("direct messages persist across both ends, are retry-safe and stay private 
 		(await api.posts.feed({ organizationId, channelId: null, before: null }))
 			.posts,
 	).toEqual([]);
-	expect((await api.knowledge.search({ organizationId })).sources).toEqual([]);
+	expect((await api.ontology.search({ organizationId })).nodes).toEqual([]);
 
 	await env.CORE_DB.prepare("delete from organization_member where id = ?")
 		.bind(bId)

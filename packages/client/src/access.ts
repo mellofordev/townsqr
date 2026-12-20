@@ -32,3 +32,12 @@ export function channelAccessOptions(
 		retry: false,
 	});
 }
+
+export function invitePreviewOptions(api: Api, inviteCode: string) {
+	return queryOptions({
+		queryKey: ["invite-preview", inviteCode],
+		queryFn: () => api.workspaces.previewInvite({ inviteCode }),
+		staleTime: 60_000,
+		retry: false,
+	});
+}

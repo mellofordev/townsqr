@@ -53,6 +53,7 @@ test("account settings require a session and expose only sign-in methods and the
 		hasGoogle: false,
 		hasPassword: true,
 		createdAt: expect.any(Date),
+		ownedWorkspaces: [],
 	});
 });
 

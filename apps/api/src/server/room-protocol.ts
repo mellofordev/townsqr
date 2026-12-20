@@ -47,6 +47,7 @@ export const notification = z.object({
 			roleChanged: viewer.shape.memberId.optional(),
 			removedMember: viewer.shape.memberId.optional(),
 		}),
+		z.object({ type: z.literal("workspace.deleted") }),
 	]),
 });
 export type Change = z.infer<typeof notification>["change"];

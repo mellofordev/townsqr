@@ -10,17 +10,19 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as WorkspaceRouteRouteImport } from './routes/$workspace/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
 import { Route as OnboardingStepRouteImport } from './routes/onboarding/$step'
 import { Route as JoinChar123InviteCodeChar125RouteImport } from './routes/join.{-$inviteCode}'
-import { Route as WorkspaceOntologyRouteImport } from './routes/$workspace/ontology'
 import { Route as WorkspaceFilesRouteImport } from './routes/$workspace/files'
 import { Route as WorkspaceFeedRouteRouteImport } from './routes/$workspace/_feed/route'
 import { Route as WorkspaceFeedIndexRouteImport } from './routes/$workspace/_feed/index'
 import { Route as WorkspaceSettingsWorkspaceRouteImport } from './routes/$workspace/settings/workspace'
+import { Route as WorkspaceOntologyChar123NodeIdChar125RouteImport } from './routes/$workspace/ontology.{-$nodeId}'
 import { Route as WorkspaceDmChar123MemberIdChar125RouteImport } from './routes/$workspace/dm.{-$memberId}'
 import { Route as WorkspaceChannelsChannelSlugRouteRouteImport } from './routes/$workspace/channels/$channelSlug/route'
 import { Route as WorkspaceChannelsChannelSlugIndexRouteImport } from './routes/$workspace/channels/$channelSlug/index'
@@ -34,9 +36,19 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WorkspaceRouteRoute = WorkspaceRouteRouteImport.update({
@@ -65,11 +77,6 @@ const JoinChar123InviteCodeChar125Route =
     path: '/join/{-$inviteCode}',
     getParentRoute: () => rootRouteImport,
   } as any)
-const WorkspaceOntologyRoute = WorkspaceOntologyRouteImport.update({
-  id: '/ontology',
-  path: '/ontology',
-  getParentRoute: () => WorkspaceRouteRoute,
-} as any)
 const WorkspaceFilesRoute = WorkspaceFilesRouteImport.update({
   id: '/files',
   path: '/files',
@@ -88,6 +95,12 @@ const WorkspaceSettingsWorkspaceRoute =
   WorkspaceSettingsWorkspaceRouteImport.update({
     id: '/settings/workspace',
     path: '/settings/workspace',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
+const WorkspaceOntologyChar123NodeIdChar125Route =
+  WorkspaceOntologyChar123NodeIdChar125RouteImport.update({
+    id: '/ontology/{-$nodeId}',
+    path: '/ontology/{-$nodeId}',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
 const WorkspaceDmChar123MemberIdChar125Route =
@@ -136,15 +149,17 @@ const WorkspaceChannelsChannelSlugPostsPostIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$workspace': typeof WorkspaceRouteRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
-  '/$workspace/ontology': typeof WorkspaceOntologyRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
   '/onboarding/$step': typeof OnboardingStepRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/$workspace/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
+  '/$workspace/ontology/{-$nodeId}': typeof WorkspaceOntologyChar123NodeIdChar125Route
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/': typeof WorkspaceFeedIndexRoute
   '/$workspace/posts/$postId': typeof WorkspaceFeedPostsPostIdRoute
@@ -156,14 +171,16 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$workspace': typeof WorkspaceFeedIndexRoute
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
-  '/$workspace/ontology': typeof WorkspaceOntologyRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
   '/onboarding/$step': typeof OnboardingStepRoute
   '/onboarding': typeof OnboardingIndexRoute
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
+  '/$workspace/ontology/{-$nodeId}': typeof WorkspaceOntologyChar123NodeIdChar125Route
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/posts/$postId': typeof WorkspaceFeedPostsPostIdRoute
   '/$workspace/settings/account/{-$section}': typeof WorkspaceSettingsAccountChar123SectionChar125Route
@@ -175,16 +192,18 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$workspace': typeof WorkspaceRouteRouteWithChildren
+  '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/$workspace/_feed': typeof WorkspaceFeedRouteRouteWithChildren
   '/$workspace/files': typeof WorkspaceFilesRoute
-  '/$workspace/ontology': typeof WorkspaceOntologyRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
   '/onboarding/$step': typeof OnboardingStepRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/$workspace/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
+  '/$workspace/ontology/{-$nodeId}': typeof WorkspaceOntologyChar123NodeIdChar125Route
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/_feed/': typeof WorkspaceFeedIndexRoute
   '/$workspace/_feed/posts/$postId': typeof WorkspaceFeedPostsPostIdRoute
@@ -198,15 +217,17 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$workspace'
+    | '/forgot-password'
     | '/login'
+    | '/reset-password'
     | '/signup'
     | '/$workspace/files'
-    | '/$workspace/ontology'
     | '/join/{-$inviteCode}'
     | '/onboarding/$step'
     | '/onboarding/'
     | '/$workspace/channels/$channelSlug'
     | '/$workspace/dm/{-$memberId}'
+    | '/$workspace/ontology/{-$nodeId}'
     | '/$workspace/settings/workspace'
     | '/$workspace/'
     | '/$workspace/posts/$postId'
@@ -218,14 +239,16 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/$workspace'
+    | '/forgot-password'
     | '/login'
+    | '/reset-password'
     | '/signup'
     | '/$workspace/files'
-    | '/$workspace/ontology'
     | '/join/{-$inviteCode}'
     | '/onboarding/$step'
     | '/onboarding'
     | '/$workspace/dm/{-$memberId}'
+    | '/$workspace/ontology/{-$nodeId}'
     | '/$workspace/settings/workspace'
     | '/$workspace/posts/$postId'
     | '/$workspace/settings/account/{-$section}'
@@ -236,16 +259,18 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$workspace'
+    | '/forgot-password'
     | '/login'
+    | '/reset-password'
     | '/signup'
     | '/$workspace/_feed'
     | '/$workspace/files'
-    | '/$workspace/ontology'
     | '/join/{-$inviteCode}'
     | '/onboarding/$step'
     | '/onboarding/'
     | '/$workspace/channels/$channelSlug'
     | '/$workspace/dm/{-$memberId}'
+    | '/$workspace/ontology/{-$nodeId}'
     | '/$workspace/settings/workspace'
     | '/$workspace/_feed/'
     | '/$workspace/_feed/posts/$postId'
@@ -258,7 +283,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   WorkspaceRouteRoute: typeof WorkspaceRouteRouteWithChildren
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
   JoinChar123InviteCodeChar125Route: typeof JoinChar123InviteCodeChar125Route
   OnboardingStepRoute: typeof OnboardingStepRoute
@@ -274,11 +301,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$workspace': {
@@ -316,13 +357,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JoinChar123InviteCodeChar125RouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/$workspace/ontology': {
-      id: '/$workspace/ontology'
-      path: '/ontology'
-      fullPath: '/$workspace/ontology'
-      preLoaderRoute: typeof WorkspaceOntologyRouteImport
-      parentRoute: typeof WorkspaceRouteRoute
-    }
     '/$workspace/files': {
       id: '/$workspace/files'
       path: '/files'
@@ -349,6 +383,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/workspace'
       fullPath: '/$workspace/settings/workspace'
       preLoaderRoute: typeof WorkspaceSettingsWorkspaceRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/$workspace/ontology/{-$nodeId}': {
+      id: '/$workspace/ontology/{-$nodeId}'
+      path: '/ontology/{-$nodeId}'
+      fullPath: '/$workspace/ontology/{-$nodeId}'
+      preLoaderRoute: typeof WorkspaceOntologyChar123NodeIdChar125RouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
     '/$workspace/dm/{-$memberId}': {
@@ -437,9 +478,9 @@ const WorkspaceChannelsChannelSlugRouteRouteWithChildren =
 interface WorkspaceRouteRouteChildren {
   WorkspaceFeedRouteRoute: typeof WorkspaceFeedRouteRouteWithChildren
   WorkspaceFilesRoute: typeof WorkspaceFilesRoute
-  WorkspaceOntologyRoute: typeof WorkspaceOntologyRoute
   WorkspaceChannelsChannelSlugRouteRoute: typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
   WorkspaceDmChar123MemberIdChar125Route: typeof WorkspaceDmChar123MemberIdChar125Route
+  WorkspaceOntologyChar123NodeIdChar125Route: typeof WorkspaceOntologyChar123NodeIdChar125Route
   WorkspaceSettingsWorkspaceRoute: typeof WorkspaceSettingsWorkspaceRoute
   WorkspaceSettingsAccountChar123SectionChar125Route: typeof WorkspaceSettingsAccountChar123SectionChar125Route
   WorkspaceSettingsChannelsChannelSlugChar123SectionChar125Route: typeof WorkspaceSettingsChannelsChannelSlugChar123SectionChar125Route
@@ -448,11 +489,12 @@ interface WorkspaceRouteRouteChildren {
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceFeedRouteRoute: WorkspaceFeedRouteRouteWithChildren,
   WorkspaceFilesRoute: WorkspaceFilesRoute,
-  WorkspaceOntologyRoute: WorkspaceOntologyRoute,
   WorkspaceChannelsChannelSlugRouteRoute:
     WorkspaceChannelsChannelSlugRouteRouteWithChildren,
   WorkspaceDmChar123MemberIdChar125Route:
     WorkspaceDmChar123MemberIdChar125Route,
+  WorkspaceOntologyChar123NodeIdChar125Route:
+    WorkspaceOntologyChar123NodeIdChar125Route,
   WorkspaceSettingsWorkspaceRoute: WorkspaceSettingsWorkspaceRoute,
   WorkspaceSettingsAccountChar123SectionChar125Route:
     WorkspaceSettingsAccountChar123SectionChar125Route,
@@ -467,7 +509,9 @@ const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   WorkspaceRouteRoute: WorkspaceRouteRouteWithChildren,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
   JoinChar123InviteCodeChar125Route: JoinChar123InviteCodeChar125Route,
   OnboardingStepRoute: OnboardingStepRoute,

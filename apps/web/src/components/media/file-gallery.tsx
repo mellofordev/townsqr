@@ -10,7 +10,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import type { Attachment } from "@townsqr/contract/attachments";
 import { fileSize } from "@townsqr/contract/attachments";
-import type { KnowledgeSource } from "@townsqr/contract/knowledge";
+import type { FileSource } from "@townsqr/contract/files";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { MediaPreview, useMediaViewer } from "#/components/media/preview.tsx";
 import { postLink } from "#/lib/links.ts";
@@ -49,7 +49,7 @@ export function FileGallery({
 	sources,
 }: {
 	workspace: Pick<Workspace, "id" | "slug">;
-	sources: KnowledgeSource[];
+	sources: FileSource[];
 }) {
 	const files = sources.flatMap((source) =>
 		source.attachments.map((file) => ({

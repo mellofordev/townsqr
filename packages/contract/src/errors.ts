@@ -1,5 +1,6 @@
 // Stable codes every client can branch on. Messages are for people.
 export const errorCodes = [
+	"ACCOUNT_OWNS_WORKSPACES",
 	"AUTH_REQUIRED",
 	"BAD_REQUEST",
 	"CHANNEL_ACCESS_CONFLICT",
@@ -10,7 +11,10 @@ export const errorCodes = [
 	"INVITE_CONFLICT",
 	"MEMBER_NOT_FOUND",
 	"MESSAGE_CONFLICT",
+	"NODE_NOT_FOUND",
+	"PASSWORD_INCORRECT",
 	"POST_NOT_FOUND",
+	"REAUTH_REQUIRED",
 	"STORAGE_UNAVAILABLE",
 	"WORKSPACE_FORBIDDEN",
 	"WORKSPACE_UNAVAILABLE",

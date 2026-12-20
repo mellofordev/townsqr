@@ -63,9 +63,9 @@ test("private files and mentions follow channel grants, including file-only mess
 			),
 		);
 	expect(
-		(
-			await api.knowledge.search({ organizationId, filesOnly: true })
-		).sources.map((source) => source.id),
+		(await api.posts.files({ organizationId })).sources.map(
+			(source) => source.id,
+		),
 	).toEqual([root]);
 	client.cookie = member;
 	const svg = await read(0);
@@ -75,13 +75,18 @@ test("private files and mentions follow channel grants, including file-only mess
 	expect(image.headers.get("content-type")).toBe("image/png");
 	await image.arrayBuffer();
 	const files = () =>
-		api.knowledge.search({
+		api.ontology.search({
 			organizationId,
-			term: "diagram.svg",
-			filesOnly: true,
+			query: "diagram.svg",
+			kinds: ["artifact"],
 		});
-	expect((await files()).sources).toMatchObject([
-		{ id: root, body: "diagram.svg, chart.png" },
+	expect((await files()).nodes).toMatchObject([
+		{
+			id: itemAt(message.attachments, 0).id,
+			kind: "artifact",
+			postId: root,
+			text: "diagram.svg",
+		},
 	]);
 	client.cookie = owner;
 	await api.channels.updateAccess({ ...scope, restricted: true });
@@ -89,7 +94,7 @@ test("private files and mentions follow channel grants, including file-only mess
 	await expect(api.posts.create(reply)).rejects.toMatchObject({ status: 403 });
 	client.cookie = member;
 	expect((await read(0)).status).toBe(404);
-	expect((await files()).sources).toEqual([]);
+	expect((await files()).nodes).toEqual([]);
 	await expect(api.posts.create(withFiles)).rejects.toMatchObject({
 		status: 404,
 	});

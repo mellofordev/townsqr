@@ -7,16 +7,23 @@ test("personal invites require the matching account, work once and respect revoc
 	const owner = await login("owner");
 	const data = await setup("Studio");
 	const access = () => api.members.access(data);
-	const invite = (email = "bob@example.com") =>
-		api.members.invite({ ...data, email });
+	const send = (email = "bob@example.com") =>
+		api.members.invite({ ...data, emails: [email] });
+	const invite = async (email?: string) =>
+		itemAt((await send(email)).invitations);
+	const alreadyMember = async (email: string) =>
+		expect(await send(email)).toEqual({
+			invitations: [],
+			alreadyMembers: [email],
+		});
 	const join = (inviteCode: string) => api.workspaces.join({ inviteCode });
-	await expect(invite("owner@example.com")).rejects.toMatchObject({
-		status: 409,
-	});
+	await alreadyMember("owner@example.com");
 	const first = await invite(" Bob@EXAMPLE.com ");
+	expect(first).toMatchObject({ email: "bob@example.com", emailed: false });
 	const pending = itemAt((await access()).invitations);
 	expect(pending).toMatchObject({ email: "bob@example.com", code: first.code });
-	await expect(invite()).rejects.toMatchObject({ status: 409 });
+	expect(await invite()).toMatchObject({ code: first.code, emailed: false });
+	expect((await access()).invitations).toHaveLength(1);
 	await expect(join(first.code)).rejects.toMatchObject({ status: 404 });
 	await login("outsider");
 	const other = await setup("Other");
@@ -44,7 +51,7 @@ test("personal invites require the matching account, work once and respect revoc
 	});
 	await expect(join(current.code)).rejects.toMatchObject({ status: 404 });
 	await expect(access()).rejects.toMatchObject({ status: 403 });
-	await expect(invite("another@example.com")).rejects.toMatchObject({
+	await expect(send("another@example.com")).rejects.toMatchObject({
 		status: 403,
 	});
 	await expect(
@@ -52,7 +59,7 @@ test("personal invites require the matching account, work once and respect revoc
 	).rejects.toMatchObject({ status: 403 });
 	client.cookie = owner;
 	expect((await access()).invitations).toHaveLength(0);
-	await expect(invite()).rejects.toMatchObject({ status: 409 });
+	await alreadyMember("bob@example.com");
 });
 
 test("shared links rotate, stay revoked after re-enabling and resolve pending invites on join", async () => {
@@ -71,10 +78,10 @@ test("shared links rotate, stay revoked after re-enabling and resolve pending in
 	await change("enable");
 	const third = await summary();
 	expect.assert(third?.inviteCode);
-	const personal = await api.members.invite({
-		...data,
-		email: "bob@example.com",
-	});
+	const personal = itemAt(
+		(await api.members.invite({ ...data, emails: ["bob@example.com"] }))
+			.invitations,
+	);
 	await login("bob");
 	const join = (inviteCode: string) => api.workspaces.join({ inviteCode });
 	for (const code of [first.inviteCode, second.inviteCode])

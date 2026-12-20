@@ -1,3 +1,4 @@
+import type { MessageBatch } from "@cloudflare/workers-types";
 import { RPCHandler } from "@orpc/server/fetch";
 import {
 	SimpleCsrfProtectionHandlerPlugin,
@@ -6,6 +7,8 @@ import {
 import { router } from "#/rpc/router.ts";
 import { serveAvatar } from "#/server/avatar.ts";
 import type { AppEnv } from "#/server/env.ts";
+import { consolidate } from "#/server/ontology/consolidate.ts";
+import { consume, type IngestMessage } from "#/server/ontology/queue.ts";
 import { serveAttachment } from "#/server/post-media.ts";
 import { upgrade } from "#/server/realtime.ts";
 import { serveWorkspaceLogo } from "#/server/workspace-logo.ts";
@@ -41,5 +44,11 @@ export default {
 			context: { headers: request.headers },
 		});
 		return matched ? response : new Response(null, { status: 404 });
+	},
+	queue(batch: MessageBatch<IngestMessage>, env: AppEnv) {
+		return consume(batch, env);
+	},
+	scheduled(_controller: unknown, env: AppEnv) {
+		return consolidate(env);
 	},
 };

@@ -2,6 +2,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { invalidateProfile } from "@townsqr/client/query-keys";
 import { accountOptions } from "@townsqr/client/session";
+import { DeleteAccount } from "#/components/settings/danger-zone.tsx";
 import {
 	SettingsGroup,
 	SettingsLayout,
@@ -79,6 +80,7 @@ function AccountPage() {
 						)}
 					</SettingsGroup>
 					<SessionSettings />
+					<DeleteAccount workspace={workspace} account={account} />
 				</section>
 			) : (
 				<section aria-label="Profile" className="grid gap-8">

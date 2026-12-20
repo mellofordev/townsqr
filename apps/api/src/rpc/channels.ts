@@ -13,7 +13,9 @@ import {
 	canManageWorkspace,
 } from "#/server/authorization/workspace.ts";
 import { openWorkspace, type WorkspaceScope } from "#/server/context.ts";
+import { getEnv } from "#/server/env.ts";
 import { appError } from "#/server/errors.ts";
+import { purgeVectors } from "#/server/ontology/ingest.ts";
 import { workspaceRoster } from "#/server/people.ts";
 import { removeFiles } from "#/server/post-media.ts";
 import { notify } from "#/server/realtime.ts";
@@ -107,6 +109,9 @@ const remove = os.channels.remove.handler(
 		await removeFiles(
 			workspace.id,
 			media.flatMap((item) => item.files),
+		);
+		await purgeVectors(getEnv(), db).catch((error) =>
+			console.warn("Vector cleanup failed", error),
 		);
 		await notify(workspace, {
 			type: "workspace.changed",

@@ -17,10 +17,13 @@ export function itemAt<T>(items: readonly T[], index = 0): T {
 	return item;
 }
 export const client = { cookie: "" };
+// Work handed to waitUntil, such as auth emails. Await it before asserting.
+export const background: Promise<unknown>[] = [];
 vi.mock("cloudflare:workers", () => ({
 	get env() {
 		return env;
 	},
+	waitUntil: (promise: Promise<unknown>) => background.push(promise),
 }));
 // The real router, validators and middleware without the HTTP transport.
 export const api = createRouterClient(router, {
@@ -32,6 +35,9 @@ export let mf: Miniflare;
 beforeEach(async () => {
 	vi.resetModules();
 	client.cookie = "";
+	background.length = 0;
+	// Without a Resend key, emails are printed instead of sent.
+	vi.spyOn(console, "info").mockImplementation(() => {});
 	mf = new Miniflare({
 		cf: false,
 		modules: true,

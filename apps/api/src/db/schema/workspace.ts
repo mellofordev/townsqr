@@ -1,6 +1,14 @@
 import type { Attachment } from "@townsqr/contract/attachments";
 import type { ChannelId, MessageId, PostId } from "@townsqr/contract/model";
-import { kinds } from "@townsqr/contract/ontology";
+import {
+	entityTypes,
+	linkTypes,
+	modalities,
+	type NodeId,
+	nodeKinds,
+	nodeStatuses,
+	speechActs,
+} from "@townsqr/contract/ontology";
 import type { Mention } from "@townsqr/contract/posts";
 import { sql } from "drizzle-orm";
 import {
@@ -9,6 +17,7 @@ import {
 	index,
 	integer,
 	primaryKey,
+	real,
 	sqliteTable,
 	text,
 	uniqueIndex,
@@ -143,21 +152,117 @@ export const reaction = sqliteTable(
 	],
 );
 
-// Each edge is backed by one source post. Never store a global description or
-// count that would mix facts with different channel visibility.
-export const postConcept = sqliteTable(
-	"post_concept",
+export const entity = sqliteTable(
+	"entity",
 	{
+		id: text("id").primaryKey(),
+		type: text("type", { enum: entityTypes }).notNull(),
+		refId: text("ref_id").notNull(),
+		createdAt: timestampNow("created_at"),
+	},
+	(table) => [uniqueIndex("entity_ref_idx").on(table.type, table.refId)],
+);
+
+export const node = sqliteTable(
+	"node",
+	{
+		id: text("id").$type<NodeId>().primaryKey(),
+		kind: text("kind", { enum: nodeKinds }).notNull(),
 		postId: text("post_id")
 			.$type<PostId>()
 			.notNull()
 			.references(() => post.id, { onDelete: "cascade" }),
-		kind: text("kind", { enum: kinds }).notNull(),
-		key: text("key").notNull(),
-		label: text("label").notNull(),
+		channelId: text("channel_id")
+			.$type<ChannelId>()
+			.notNull()
+			.references(() => organizationChannel.id, { onDelete: "cascade" }),
+		threadId: text("thread_id").$type<PostId>().notNull(),
+		authorId: text("author_id")
+			.notNull()
+			.references(() => entity.id),
+		modality: text("modality", { enum: modalities }).notNull(),
+		text: text("text").notNull(),
+		act: text("act", { enum: speechActs }),
+		status: text("status", { enum: nodeStatuses }),
+		weight: real("weight").notNull().default(0),
+		indexState: text("index_state", {
+			enum: ["pending", "indexed", "failed"],
+		})
+			.notNull()
+			.default("pending"),
+		attempts: integer("attempts").notNull().default(0),
+		ftsId: integer("fts_id"),
+		createdAt: timestampNow("created_at"),
 	},
 	(table) => [
-		primaryKey({ columns: [table.postId, table.kind, table.key] }),
-		index("post_concept_lookup").on(table.kind, table.key, table.postId),
+		uniqueIndex("node_fts_row_idx").on(table.ftsId),
+		index("node_channel_idx").on(table.channelId, table.id),
+		index("node_post_idx").on(table.postId),
+		index("node_thread_idx").on(table.threadId),
+		index("node_author_idx").on(table.authorId, table.id),
+		index("node_status_idx").on(table.status, table.id),
+		index("node_index_state_idx").on(table.indexState, table.attempts),
 	],
 );
+
+export const nodeMention = sqliteTable(
+	"node_mention",
+	{
+		nodeId: text("node_id")
+			.$type<NodeId>()
+			.notNull()
+			.references(() => node.id, { onDelete: "cascade" }),
+		personId: text("person_id")
+			.notNull()
+			.references(() => entity.id),
+	},
+	(table) => [
+		primaryKey({ columns: [table.nodeId, table.personId] }),
+		index("node_mention_person_idx").on(table.personId, table.nodeId),
+	],
+);
+
+export const link = sqliteTable(
+	"link",
+	{
+		fromId: text("from_id")
+			.$type<NodeId>()
+			.notNull()
+			.references(() => node.id, { onDelete: "cascade" }),
+		toId: text("to_id")
+			.$type<NodeId>()
+			.notNull()
+			.references(() => node.id, { onDelete: "cascade" }),
+		type: text("type", { enum: linkTypes }).notNull(),
+		origin: text("origin", { enum: ["structural", "derived"] }).notNull(),
+		confidence: real("confidence").notNull().default(1),
+		model: text("model"),
+		state: text("state", { enum: ["active", "decayed"] })
+			.notNull()
+			.default("active"),
+		createdAt: timestampNow("created_at"),
+		confirmedAt: timestampNow("confirmed_at"),
+	},
+	(table) => [
+		primaryKey({ columns: [table.fromId, table.toId, table.type] }),
+		index("link_to_idx").on(table.toId, table.type),
+		index("link_decay_idx").on(table.origin, table.state, table.confirmedAt),
+	],
+);
+
+// No foreign key: rows must outlive a deleted node so its vectors can be
+// removed from Vectorize afterwards.
+export const nodeChunk = sqliteTable(
+	"node_chunk",
+	{
+		vectorId: text("vector_id").primaryKey(),
+		nodeId: text("node_id").$type<NodeId>().notNull(),
+		model: text("model").notNull(),
+	},
+	(table) => [index("node_chunk_node_idx").on(table.nodeId)],
+);
+
+export const readState = sqliteTable("read_state", {
+	memberId: text("member_id").primaryKey(),
+	seenAt: timestampNow("seen_at"),
+});

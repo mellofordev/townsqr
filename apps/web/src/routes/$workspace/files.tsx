@@ -1,18 +1,18 @@
 import { FolderSimpleIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { knowledgeOptions } from "@townsqr/client/knowledge";
+import { filesOptions } from "@townsqr/client/files";
 import { FileGallery } from "#/components/media/file-gallery.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { WorkspacePanel } from "#/components/workspace/shell.tsx";
 import { api } from "#/lib/api.ts";
-import { useKnowledge } from "#/store/knowledge.ts";
+import { useFiles } from "#/store/files.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 
 export const Route = createFileRoute("/$workspace/files")({
 	loader: ({ context }) =>
 		context.queryClient.prefetchInfiniteQuery(
-			knowledgeOptions(api, context.workspace, { filesOnly: true }),
+			filesOptions(api, context.workspace),
 		),
 	component: FilesPage,
 	head: () => ({ meta: [{ title: "Files | TownSqr" }] }),
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/$workspace/files")({
 function FilesPage() {
 	const workspace = useWorkspace();
 
-	const { result, sources } = useKnowledge(workspace, { filesOnly: true });
+	const { result, sources } = useFiles(workspace);
 	function renderFiles() {
 		if (sources.length)
 			return <FileGallery workspace={workspace} sources={sources} />;

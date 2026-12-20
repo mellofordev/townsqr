@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
 	createFileRoute,
+	Navigate,
 	redirect,
 	useRouterState,
 } from "@tanstack/react-router";
@@ -14,15 +15,13 @@ import { Scenes } from "#/components/onboarding/scenes.tsx";
 import "#/components/onboarding/onboarding.css";
 import {
 	AppearanceStep,
+	ChannelsStep,
 	InviteStep,
 	type Photo,
 	ProfileStep,
 	StepDots,
 } from "#/components/onboarding/step-forms.tsx";
-import {
-	isOnboardingStep,
-	type OnboardingStep,
-} from "#/components/onboarding/steps.ts";
+import { isOnboardingStep, stepsFor } from "#/components/onboarding/steps.ts";
 import { api } from "#/lib/api.ts";
 import { requireSessionRoute } from "#/lib/route-guards.ts";
 import { cn } from "#/lib/utils.ts";
@@ -67,8 +66,11 @@ function Onboarding() {
 		return () => URL.revokeObjectURL(photo.url);
 	}, [photo]);
 
-	function go(next: OnboardingStep) {
-		void navigate({ to: "/onboarding/$step", params: { step: next } });
+	const steps = stepsFor(workspace.canManageWorkspace);
+	function next() {
+		const following = steps[steps.indexOf(step) + 1];
+		if (following)
+			void navigate({ to: "/onboarding/$step", params: { step: following } });
 	}
 	function finish() {
 		setFinishing(true);
@@ -86,6 +88,10 @@ function Onboarding() {
 		);
 	}
 
+	if (!steps.includes(step))
+		return (
+			<Navigate to="/onboarding/$step" params={{ step: "profile" }} replace />
+		);
 	if (!introDone) return <LogoIntro onDone={() => setIntroDone(true)} />;
 	return (
 		<main
@@ -105,11 +111,14 @@ function Onboarding() {
 							onPhotoChange={(file) =>
 								setPhoto({ file, url: URL.createObjectURL(file) })
 							}
-							onNext={() => go("invite")}
+							onNext={next}
 						/>
 					)}
+					{step === "channels" && (
+						<ChannelsStep workspace={workspace} onNext={next} />
+					)}
 					{step === "invite" && (
-						<InviteStep workspace={workspace} onNext={() => go("appearance")} />
+						<InviteStep workspace={workspace} onNext={next} />
 					)}
 					{step === "appearance" && (
 						<AppearanceStep
@@ -121,7 +130,7 @@ function Onboarding() {
 						/>
 					)}
 				</div>
-				<StepDots step={step} />
+				<StepDots step={step} steps={steps} />
 			</section>
 			<aside
 				aria-hidden="true"
