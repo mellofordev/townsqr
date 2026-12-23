@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { getCoreDb, getWorkspaceDb } from "#/db/index.ts";
-import { organization, organizationMember } from "#/db/schema.ts";
-import { createRequestContext } from "#/server/context.ts";
-import { provisionWorkspace } from "#/server/provision-workspace.ts";
-import { serveWorkspaceLogo } from "#/server/workspace-logo.ts";
+import { createRequestContext } from "#/core/context.ts";
+import { getCoreDb, getWorkspaceDb } from "#/db/client.ts";
+import { organization, organizationMember } from "#/db/schema/core.ts";
+import { serveWorkspaceLogo } from "#/modules/workspaces/logo.ts";
+import { provisionWorkspace } from "#/modules/workspaces/provision.ts";
 import {
 	api,
 	client,

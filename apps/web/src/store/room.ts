@@ -28,11 +28,14 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 		let failures = 0;
 		let retry: number | undefined;
 		let refresh: number | undefined;
+		let dmRefresh: number | undefined;
 		let lastSync = Date.now();
 		function sync() {
 			lastSync = Date.now();
 			window.clearTimeout(refresh);
 			refresh = undefined;
+			window.clearTimeout(dmRefresh);
+			dmRefresh = undefined;
 			void client.invalidateQueries({ queryKey: userKeys(userId).workspace });
 			const keys = workspaceKeys(userId, workspaceId);
 			void client.invalidateQueries({ queryKey: keys.access });
@@ -61,7 +64,10 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 							sync();
 							break;
 						case "dm.changed":
-							void refreshDirectMessages(client, userId, workspaceId);
+							dmRefresh ??= window.setTimeout(() => {
+								dmRefresh = undefined;
+								void refreshDirectMessages(client, userId, workspaceId);
+							}, 75);
 							break;
 						case "feed.changed":
 							refresh ??= window.setTimeout(() => {
@@ -84,6 +90,7 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 					const backoff = Math.min(30_000, 750 * 2 ** failures++);
 					retry = window.setTimeout(
 						() => {
+							retry = undefined;
 							socket = connect();
 						},
 						backoff + Math.random() * 500,
@@ -92,13 +99,29 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 			});
 		}
 		let socket = connect();
+		// Background tabs may miss both events and heartbeat deadlines. Do not
+		// make the reader wait for the next backoff or periodic refresh.
+		function resume() {
+			if (document.hidden) return;
+			if (retry !== undefined) {
+				window.clearTimeout(retry);
+				retry = undefined;
+				socket = connect();
+			}
+			sync();
+		}
+		document.addEventListener("visibilitychange", resume);
+		window.addEventListener("online", resume);
 		const check = window.setInterval(() => {
 			const interval = socket.isOpen() ? 120_000 : 10_000;
 			if (!document.hidden && Date.now() - lastSync >= interval) sync();
 		}, 10_000);
 		return () => {
 			setTown(null);
+			document.removeEventListener("visibilitychange", resume);
+			window.removeEventListener("online", resume);
 			window.clearInterval(check);
+			window.clearTimeout(dmRefresh);
 			window.clearTimeout(retry);
 			window.clearTimeout(refresh);
 			socket.close();

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { townIceServers } from "#/server/turn.ts";
+import { townIceServers } from "#/modules/realtime/turn.ts";
 
 test("TURN is optional and only the temporary credentials reach the client", async () => {
 	const servers = [

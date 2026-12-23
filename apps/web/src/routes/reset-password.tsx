@@ -3,14 +3,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { Button, buttonVariants } from "#/components/ui/button.tsx";
+import { Input } from "#/components/ui/input.tsx";
 import {
 	CenteredStep,
 	Field,
 	fieldClass,
 	stagger,
-} from "#/components/onboarding/shell.tsx";
-import { Button, buttonVariants } from "#/components/ui/button.tsx";
-import { Input } from "#/components/ui/input.tsx";
+} from "#/features/onboarding/centered-step.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 
 // Better Auth returns here with ?token=… or ?error=INVALID_TOKEN.

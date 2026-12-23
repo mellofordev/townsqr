@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { invitePreviewOptions } from "@townsqr/client/access";
 import { authProviderOptions } from "@townsqr/client/session";
-import { AuthForm } from "#/components/auth/auth-form.tsx";
+import { AuthForm } from "#/features/auth/auth-form.tsx";
 import { api } from "#/lib/api.ts";
 import { inviteSearch } from "#/lib/search.ts";
 

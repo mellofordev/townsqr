@@ -5,14 +5,14 @@ import { sessionOptions } from "@townsqr/client/session";
 import { workspaceListOptions } from "@townsqr/client/workspace";
 import { type InvitePreview, joinWorkspace } from "@townsqr/contract/access";
 import { toast } from "sonner";
+import { Button } from "#/components/ui/button.tsx";
+import { Input } from "#/components/ui/input.tsx";
 import {
 	CenteredStep,
 	Field,
 	fieldClass,
 	stagger,
-} from "#/components/onboarding/shell.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Input } from "#/components/ui/input.tsx";
+} from "#/features/onboarding/centered-step.tsx";
 import { useSignOut } from "#/hooks/use-account.ts";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";

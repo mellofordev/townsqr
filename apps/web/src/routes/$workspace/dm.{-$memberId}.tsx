@@ -5,14 +5,14 @@ import {
 	inboxOptions,
 } from "@townsqr/client/direct-messages";
 import { Avatar } from "#/components/avatar.tsx";
+import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import {
 	ContactList,
 	label,
 	useDirectory,
-} from "#/components/dm/contact-list.tsx";
-import { DirectConversation } from "#/components/dm/direct-conversation.tsx";
-import { Button, buttonVariants } from "#/components/ui/button.tsx";
-import { WorkspacePanel } from "#/components/workspace/shell.tsx";
+} from "#/features/dm/contact-list.tsx";
+import { DirectConversation } from "#/features/dm/direct-conversation.tsx";
+import { WorkspacePanel } from "#/features/workspace/shell.tsx";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";
 import { useWorkspace } from "#/store/workspace.ts";

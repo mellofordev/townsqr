@@ -16,7 +16,7 @@ import { channelId, workspaceId } from "@townsqr/contract/model";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
-import { NameForm } from "#/components/settings/name-form.tsx";
+import { NameForm } from "#/features/settings/name-form.tsx";
 import { api } from "#/lib/api.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { createAppRouter } from "#/router.tsx";
@@ -117,6 +117,7 @@ afterEach(() => {
 	vi.clearAllMocks();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
+	vi.unstubAllEnvs();
 });
 
 test.each([
@@ -126,6 +127,7 @@ test.each([
 	"/studio/ontology",
 	"/studio/settings/account",
 ])("refreshes the active workspace on %s when the room changes", async (url) => {
+	if (url === "/studio/ontology") vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	const { workspace } = renderWorkspace("member", { url });
 	await screen.findByRole("button", { name: "Studio workspace and account" });
 	getWorkspaceSummary.mockResolvedValue({
@@ -215,7 +217,22 @@ test("Files hides a revoked channel even if its previous page is still cached", 
 	expect(listFiles).toHaveBeenCalledTimes(2);
 });
 
+test.each([
+	"/studio/ontology",
+	"/studio/ontology/example?kind=file",
+])("locked ontology redirects %s before querying knowledge", async (url) => {
+	vi.stubEnv("VITE_ENABLE_ONTOLOGY", undefined);
+	const { router } = renderWorkspace("member", { url });
+	await screen.findByRole("navigation", { name: "Channels" });
+	await waitFor(() => expect(router.state.location.href).toBe("/studio"));
+	expect(screen.queryByRole("link", { name: "Ontology" })).toBeNull();
+	expect(searchOntology).not.toHaveBeenCalled();
+	expect(api.ontology.catchUp).not.toHaveBeenCalled();
+	expect(api.ontology.node).not.toHaveBeenCalled();
+});
+
 test("the sidebar stays mounted across pages without a collapse button", async () => {
+	vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	renderWorkspace("member", { url: "/studio" });
 	const navigation = await screen.findByRole("navigation", {
 		name: "Channels",
@@ -235,6 +252,7 @@ test("the sidebar stays mounted across pages without a collapse button", async (
 });
 
 test("a late response cannot replace a newer destination or reset channel navigation", async () => {
+	vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	let finish = () => {};
 	const gate = new Promise<void>((resolve) => {
 		finish = resolve;
@@ -681,6 +699,7 @@ test.each([
 });
 
 test("the ontology opens a message with its connected knowledge and people to ask", async () => {
+	vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	const id = testPostId(20);
 	const answerId = testPostId(21);
 	const node = (
@@ -823,4 +842,21 @@ test("deleting a workspace requires typing its URL and leaves for onboarding", a
 	expect(api.workspaces.remove).toHaveBeenCalledWith({
 		organizationId: workspaceId.parse("studio"),
 	});
+});
+
+test("a burst of DM events refreshes the inbox once and reconnect catches up immediately", async () => {
+	renderWorkspace("member", { url: "/studio/dm" });
+	await screen.findByRole("button", { name: "Studio workspace and account" });
+	await waitFor(() => expect(getDirectInbox).toHaveBeenCalled());
+	const before = getDirectInbox.mock.calls.length;
+	const room = vi.mocked(openRoomSocket).mock.calls[0]?.[0];
+	expect.assert(room);
+	for (let i = 0; i < 15; i++) room.onEvent({ type: "dm.changed" });
+	await waitFor(() => expect(getDirectInbox).toHaveBeenCalledTimes(before + 1));
+	act(() => {
+		room.onClose(1006);
+		window.dispatchEvent(new Event("online"));
+	});
+	expect(openRoomSocket).toHaveBeenCalledTimes(2);
+	await waitFor(() => expect(getDirectInbox).toHaveBeenCalledTimes(before + 2));
 });

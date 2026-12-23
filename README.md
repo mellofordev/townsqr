@@ -33,13 +33,17 @@ The feed uses a workspace WebSocket for live updates and refreshes on reconnect.
 
 ## Town
 
-Open **New post**, choose a channel and click **Start Town** in the composer. This posts a separate invitation. Your draft stays in the composer. The microphone starts on, and the camera starts off. Up to six members can join from the message or the live indicator at the top right of the channel.
+Open **New post**, choose a channel and click **Start Town** in the composer. This posts a separate invitation. Your draft stays in the composer. The microphone starts on, and the camera starts off. A Town can have up to 50 participants, including the host.
+
+Every active camera and one shared screen can use distributed WebRTC. With five compatible helpers, each publisher encodes its video once for distributed viewers. The helpers share the upload. Camera quality adjusts to the number of cameras and viewer playback. Browsers switch individual viewers to direct video when needed. A full grid still uses substantial bandwidth and device resources.
 
 Use the bottom bar to mute, turn on your camera, share your screen, expand the view or leave. You stay connected when you switch channels within the workspace. Click the original channel name to return. When the last person leaves, the message shows **Town ended**.
 
 Use HTTPS or localhost. [How a Town works](docs/town.md) walks through the Durable Object, WebRTC, screen sharing, network limits and optional TURN configuration.
 
 ## Ontology
+
+The Ontology UI is temporarily hidden. Direct links return to the workspace feed. Indexing and permission checks continue in the background. Set `VITE_ENABLE_ONTOLOGY=true` in the web build environment and rebuild or restart Vite to restore the UI.
 
 Ontology is the workspace's memory. Every post, reply, file and Town in a channel becomes a node as soon as it is sent. Nobody tags or curates anything. Nodes link to each other: replies, attached files and pasted post links connect immediately, and the Worker later infers which messages answer, resolve, supersede, duplicate, contradict or follow up on earlier ones. Questions show as **Open question**, **Answered** or **Unanswered** after two weeks. Decisions show as **Decision** until a later message replaces them.
 
@@ -61,7 +65,7 @@ bun run db:migrate
 bun run dev
 ```
 
-Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [apps/api/.env.example](apps/api/.env.example) for optional Google sign-in and email delivery. Invitations are emailed through [Resend](https://resend.com) when `RESEND_API_KEY` and `EMAIL_FROM` are set. Otherwise the Worker prints each email to its log and the invite link can still be copied from workspace settings.
+Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [apps/api/.env.example](apps/api/.env.example) for optional Google sign-in and sender configuration. The [local email simulator](https://developers.cloudflare.com/email-service/observability/local-development/sending/) saves messages to temporary files and prints the paths in the dev console. Open the text file for a reset or invite link. Local messages never reach an inbox.
 
 Migrations were re-baselined for the platform refactor. Delete `apps/api/.wrangler/state` once if your local databases predate it, then run `bun run db:migrate`.
 
@@ -82,12 +86,12 @@ Read the [structure guide](docs/structure.md) for the route, state, validation a
 | When changing | Start here |
 | --- | --- |
 | API surface | The [contract](packages/contract/src/contract.ts) lists every procedure with its input and output schemas. [IDs](packages/contract/src/model.ts), [posts](packages/contract/src/posts.ts) and [access inputs](packages/contract/src/access.ts) live beside it. |
-| Server behavior | [Procedures](apps/api/src/rpc) implement the contract. Authorization, storage and D1 access live in [server](apps/api/src/server) and [db](apps/api/src/db). |
-| Workspace pages | The [workspace layout](apps/web/src/routes/$workspace/route.tsx) resolves the slug, checks the session and owns the workspace connections. Write each page in [its route](apps/web/src/routes/$workspace). |
+| Server behavior | Each [module](apps/api/src/modules) owns one domain: its `procedures.ts` implements that part of the contract, and its other files hold the queries, storage and authorization it needs. Cross-cutting pieces live in [core](apps/api/src/core) and [db](apps/api/src/db). |
+| Workspace pages | The [workspace layout](apps/web/src/routes/$workspace/route.tsx) resolves the slug, checks the session and owns the workspace connections. Write each page in [its route](apps/web/src/routes/$workspace) and build its sections in the matching [feature](apps/web/src/features). |
 | Cached reads | [Query options](packages/client/src) take the API client as their first argument. [Query keys](packages/client/src/query-keys.ts) scope results by account and workspace. Use `invalidatePosts` after post changes so the feed, Ontology and Files stay in sync. |
 | UI and preferences | [shadcn primitives](apps/web/src/components/ui) provide controls. The [UI store](apps/web/src/store/ui.tsx) manages the theme. |
-| Posts and replies | [Post models](packages/client/src/posts.ts) group reactions and build threads. [Post writes](apps/api/src/server/post-write.ts) check the destination during the insert for messages, replies and Town invitations. |
-| Town and live updates | [Realtime schemas](packages/contract/src/realtime.ts) define commands and events. [Room socket](packages/client/src/room-socket.ts) handles heartbeat and cleanup. [Room protocol](apps/api/src/server/room-protocol.ts) validates private Worker requests and stored socket state. |
+| Posts and replies | [Post models](packages/client/src/posts.ts) group reactions and build threads. [Post writes](apps/api/src/modules/posts/write.ts) check the destination during the insert for messages, replies and Town invitations. |
+| Town and live updates | [Realtime schemas](packages/contract/src/realtime.ts) define commands and events. [Room socket](packages/client/src/room-socket.ts) handles heartbeat and cleanup. [Room protocol](apps/api/src/modules/realtime/protocol.ts) validates private Worker requests and stored socket state. |
 
 ## Google sign-in
 
@@ -98,6 +102,14 @@ The login and signup pages show Google when Better Auth has both credentials. Em
 3. Restart `bun run dev` and open [login](http://localhost:3000/login). For a deployed Worker, set both Google credentials as Worker secrets, set `BETTER_AUTH_URL` to the public origin and register that origin's `/api/auth/callback/google` URL with Google.
 
 See [Better Auth's Google provider guide](https://better-auth.com/docs/authentication/google) for the OAuth setup.
+
+## Transactional email
+
+The Worker uses the `EMAIL` binding in [wrangler.jsonc](apps/api/wrangler.jsonc) for invitations, welcome messages, password resets and password change notices. No email API key is needed.
+
+Before deploying, [onboard the sending domain](https://developers.cloudflare.com/email-service/get-started/send-emails/) in Cloudflare Email Service. Set `EMAIL_FROM` in the Worker configuration to an address on that domain, optionally with a display name. Set `BETTER_AUTH_URL` to the public origin so email links open the deployed app.
+
+[Workers Free](https://developers.cloudflare.com/email-service/platform/pricing/) can only send to destination addresses verified in your Cloudflare account. Verify each tester's address for a private pilot. Use Workers Paid before offering password recovery to the public. If Cloudflare rejects an invitation, the sender can still copy the link from workspace settings.
 
 ## Cloudflare deployment
 

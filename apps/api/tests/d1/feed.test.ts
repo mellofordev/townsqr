@@ -1,7 +1,7 @@
 import { conversations } from "@townsqr/client/posts";
 import type { PostId } from "@townsqr/contract/model";
 import { expect, test } from "vitest";
-import { newPostId } from "#/server/ids.ts";
+import { newPostId } from "#/core/ids.ts";
 import { api, client, itemAt, login, setup, summary } from "./fixtures.ts";
 
 test("posts, nested replies and reactions are scoped to a workspace and shared by members", async () => {

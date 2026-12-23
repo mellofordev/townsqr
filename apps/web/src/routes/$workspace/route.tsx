@@ -8,13 +8,13 @@ import {
 } from "@tanstack/react-router";
 import { workspaceOptions } from "@townsqr/client/workspace";
 import type { Workspace } from "@townsqr/contract/workspace";
-import { DirectNavigation } from "#/components/dm/contact-list.tsx";
-import { SettingsNavigation } from "#/components/settings/layout.tsx";
-import { Navigation } from "#/components/workspace/navigation.tsx";
-import { type Section, WorkspaceShell } from "#/components/workspace/shell.tsx";
+import { DirectNavigation } from "#/features/dm/contact-list.tsx";
+import { SettingsNavigation } from "#/features/settings/layout.tsx";
+import { CallContext, useCall } from "#/features/town/use-call.ts";
+import { Navigation } from "#/features/workspace/navigation.tsx";
+import { type Section, WorkspaceShell } from "#/features/workspace/shell.tsx";
 import { api } from "#/lib/api.ts";
 import { requireSessionRoute } from "#/lib/route-guards.ts";
-import { CallContext, useCall } from "#/store/call.ts";
 import { LiveTownContext, useRoom } from "#/store/room.ts";
 import { WorkspaceContext } from "#/store/workspace.ts";
 
@@ -39,7 +39,6 @@ function WorkspaceLayout() {
 		...workspaceOptions(api, initial.user.id, initial.slug),
 		initialData: initial,
 	});
-	// Losing membership while the workspace is open returns to the default one.
 	if (isError) return <Navigate to="/" replace />;
 	return (
 		<WorkspaceSession

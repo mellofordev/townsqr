@@ -9,7 +9,6 @@ import {
 type Subscription = {
 	workspaceId: WorkspaceId;
 	channelId?: ChannelId;
-	// Resolves a ticketed WebSocket URL for this workspace and channel.
 	connect: (target: {
 		organizationId: WorkspaceId;
 		channelId: ChannelId | null;
@@ -34,7 +33,12 @@ export function openRoomSocket({
 	let ws: WebSocket | null = null;
 	let lastSeen = Date.now();
 	let closed = false;
-	const isOpen = () => !closed && ws?.readyState === WebSocket.OPEN;
+	const isOpen = () =>
+		!closed && ws !== null && ws.readyState === WebSocket.OPEN;
+	// A stalled ticket or upgrade must not hold a pending join for a full heartbeat cycle.
+	const opening = setTimeout(() => {
+		if (!isOpen()) finish(4001);
+	}, 15_000);
 	const heartbeat = setInterval(() => {
 		if (Date.now() - lastSeen > 65_000) finish(4000);
 		else if (isOpen()) ws?.send("ping");
@@ -43,6 +47,7 @@ export function openRoomSocket({
 	function close() {
 		if (closed) return;
 		closed = true;
+		clearTimeout(opening);
 		clearInterval(heartbeat);
 		ws?.close();
 	}
@@ -56,10 +61,16 @@ export function openRoomSocket({
 	connect({ organizationId: workspaceId, channelId: channelId ?? null }).then(
 		(url) => {
 			if (closed) return;
-			const socket = new WebSocket(url);
+			let socket: WebSocket;
+			try {
+				socket = new WebSocket(url);
+			} catch {
+				return finish(4001);
+			}
 			ws = socket;
 			socket.onopen = () => {
 				if (closed) return;
+				clearTimeout(opening);
 				lastSeen = Date.now();
 				onOpen();
 			};

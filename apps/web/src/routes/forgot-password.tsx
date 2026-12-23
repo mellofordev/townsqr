@@ -1,14 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { Button } from "#/components/ui/button.tsx";
+import { Input } from "#/components/ui/input.tsx";
 import {
 	CenteredStep,
 	Field,
 	fieldClass,
 	stagger,
-} from "#/components/onboarding/shell.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Input } from "#/components/ui/input.tsx";
+} from "#/features/onboarding/centered-step.tsx";
 import { authClient } from "#/lib/auth-client.ts";
 
 export const Route = createFileRoute("/forgot-password")({

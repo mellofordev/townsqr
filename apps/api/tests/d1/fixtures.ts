@@ -3,8 +3,8 @@ import { createRouterClient } from "@orpc/server";
 import type { ChannelId, WorkspaceId } from "@townsqr/contract/model";
 import { Miniflare } from "miniflare";
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import { router } from "#/rpc/router.ts";
-import type { AppEnv } from "#/server/env.ts";
+import type { AppEnv } from "#/core/env.ts";
+import { router } from "#/router.ts";
 
 export let env: AppEnv & { WORKSPACE_DB_001: AppEnv["CORE_DB"] };
 
@@ -36,7 +36,7 @@ beforeEach(async () => {
 	vi.resetModules();
 	client.cookie = "";
 	background.length = 0;
-	// Without a Resend key, emails are printed instead of sent.
+	// Email delivery is skipped unless a test supplies the binding.
 	vi.spyOn(console, "info").mockImplementation(() => {});
 	mf = new Miniflare({
 		cf: false,
@@ -85,7 +85,7 @@ afterEach(async () => {
 });
 
 export async function login(name: string, action = "sign-up") {
-	const { auth } = await import("#/server/auth.ts");
+	const { auth } = await import("#/modules/auth/auth.ts");
 	const response = await auth.handler(
 		new Request(`http://localhost:3000/api/auth/${action}/email`, {
 			method: "POST",

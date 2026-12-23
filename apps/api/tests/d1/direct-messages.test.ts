@@ -1,7 +1,7 @@
 import { mergeHistory } from "@townsqr/client/direct-messages";
 import type { MessageId } from "@townsqr/contract/model";
 import { expect, test, vi } from "vitest";
-import { newMessageId } from "#/server/ids.ts";
+import { newMessageId } from "#/core/ids.ts";
 import {
 	api,
 	client,
@@ -16,7 +16,7 @@ import {
 
 test("direct messages persist across both ends, are retry-safe and stay private even from owners", async () => {
 	const { enableRoom } = await import("./room-worker.ts");
-	const { upgrade } = await import("#/server/realtime.ts");
+	const { upgrade } = await import("#/modules/realtime/gateway.ts");
 	await enableRoom(mf, env);
 	const owner = await login("dm-owner");
 	const { organizationId } = await setup("Studio");

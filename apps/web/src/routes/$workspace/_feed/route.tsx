@@ -1,11 +1,11 @@
 import { createFileRoute, Outlet, useParams } from "@tanstack/react-router";
-import { Feed } from "#/components/feed/feed.tsx";
+import { Feed } from "#/features/feed/feed.tsx";
 import {
 	FeedActions,
 	PostBreadcrumb,
 	useFeedControls,
-} from "#/components/feed/feed-actions.tsx";
-import { WorkspacePanel } from "#/components/workspace/shell.tsx";
+} from "#/features/feed/feed-actions.tsx";
+import { WorkspacePanel } from "#/features/workspace/shell.tsx";
 import { useWorkspace } from "#/store/workspace.ts";
 
 // The list and an open post share this page, so the panel, composer and

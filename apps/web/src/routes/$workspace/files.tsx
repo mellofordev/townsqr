@@ -1,12 +1,12 @@
 import { FolderSimpleIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { filesOptions } from "@townsqr/client/files";
-import { FileGallery } from "#/components/media/file-gallery.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
-import { WorkspacePanel } from "#/components/workspace/shell.tsx";
+import { FileGallery } from "#/features/files/file-gallery.tsx";
+import { useFiles } from "#/features/files/use-files.ts";
+import { WorkspacePanel } from "#/features/workspace/shell.tsx";
 import { api } from "#/lib/api.ts";
-import { useFiles } from "#/store/files.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 
 export const Route = createFileRoute("/$workspace/files")({

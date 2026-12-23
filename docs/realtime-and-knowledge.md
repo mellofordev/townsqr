@@ -4,22 +4,22 @@ A workspace is the company boundary. Each workspace has one D1 database for dura
 
 ## Follow a post through the system
 
-1. The existing composer calls the authenticated [post procedures](../apps/api/src/rpc/posts.ts). The server derives the user and D1 binding from the session and membership. An insert selects its destination only if the channel is visible. A reply inherits its parent’s channel and thread.
+1. The existing composer calls the authenticated [post procedures](../apps/api/src/modules/posts/procedures.ts). The server derives the user and D1 binding from the session and membership. An insert selects its destination only if the channel is visible. A reply inherits its parent’s channel and thread.
 2. The post, its ontology nodes, the author and mentioned person entities, and its structural links commit together in one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch). Every node statement re-reads the inserted post, so an unauthorized insert writes nothing.
-3. Only after commit does the Worker notify [WorkspaceRoom](../apps/api/src/server/workspace-room.ts). The room checks the channel audience and sends a content-free `feed.changed` to eligible feed and channel sockets. Replies, deletions and reactions follow the same path. A failed notification leaves the write successful.
+3. Only after commit does the Worker notify [WorkspaceRoom](../apps/api/src/modules/realtime/room.ts). The room checks the channel audience and sends a content-free `feed.changed` to eligible feed and channel sockets. Replies, deletions and reactions follow the same path. A failed notification leaves the write successful.
 4. [useRoom](../apps/web/src/store/room.ts) coalesces bursts and invalidates the signed-in user’s workspace queries. D1 reads apply current permissions and return viewer-specific reaction state. Reconnection forces a fresh read. Visible tabs reconcile about every two minutes, or every ten seconds while disconnected. These notifications are disposable and have no replay guarantee.
 
-The Worker accepts same-origin WebSocket upgrades at `/api/realtime?workspace=<id>&channel=<id>`. Omitting the channel subscribes to the workspace feed. The Worker verifies the session and membership and creates a fresh internal request. Only the Worker binding can reach the room’s change endpoint. Channel access changes and deletion cause the room to disconnect affected viewers and refresh the workspace.
+The Worker accepts WebSocket upgrades at `/api/realtime?ticket=<ticket>`. The short-lived ticket identifies the workspace and optional channel. A ticket without a channel subscribes to the workspace feed. The Worker verifies the session and membership and creates a fresh internal request. Only the Worker binding can reach the room’s change endpoint. Channel access changes and deletion cause the room to disconnect affected viewers and refresh the workspace.
 
 ## Direct messages
 
-The [DM procedures](../apps/api/src/rpc/dms.ts) derive one participant from the session and verify the other against current workspace membership. The ordered pair of membership IDs identifies the private conversation in the workspace’s `direct_message` table. **Yourself** uses the same membership twice. A replacement membership cannot inherit earlier conversations. A client-generated ID makes retries safe if the response gets lost.
+The [DM procedures](../apps/api/src/modules/dms/procedures.ts) derive one participant from the session and verify the other against current workspace membership. The ordered pair of membership IDs identifies the private conversation in the workspace’s `direct_message` table. **Yourself** uses the same membership twice. A replacement membership cannot inherit earlier conversations. A client-generated ID makes retries safe if the response gets lost.
 
-After commit, the room sends a content-free `dm.changed` event only to the participants’ workspace sockets. Each inbox reads the latest preview for each current contact. The open conversation reads messages in pages of 50. Reconnecting refreshes the inbox and conversation. DMs never become ontology nodes.
+After commit, the room sends a content-free `dm.changed` event only to the participants’ workspace sockets. Each inbox reads the latest preview for each current contact. The open conversation reads messages in pages of 50. Bursts of incoming messages share one refresh within 75 ms. Reconnecting, returning to a tab or coming back online refreshes the inbox and conversation. DMs never become ontology nodes.
 
 ## Town
 
-A Town is a channel conversation for up to six people with audio, optional cameras and screen sharing. The invitation is a durable post. Its live state comes from the room’s participant sockets. [How a Town works](town.md) traces a start and join, including the two connections that let people navigate during a Town, the media path, permission checks and TURN setup.
+A Town is a channel conversation for up to 50 people with audio, optional cameras and screen sharing. The invitation is a durable post. Its live state comes from the room’s participant sockets. [How a Town works](town.md) traces a start and join, including the two connections that let people navigate during a Town, distributed cameras and screen sharing, permission checks and TURN setup.
 
 ## What the ontology represents
 
@@ -35,12 +35,12 @@ The ontology is a graph of content, stored in each workspace's D1 database next 
 | `node_chunk` | Which Vectorize vectors belong to which node. It has no foreign key so vectors can be removed after their node is gone. |
 | `read_state` | When each member last opened catch-up. |
 
-[server/ontology](../apps/api/src/server/ontology) holds the pipeline:
+[server/ontology](../apps/api/src/modules/ontology) holds the pipeline:
 
-1. **Materialize.** [materialize.ts](../apps/api/src/server/ontology/materialize.ts) builds the statements that run in the post's write batch.
-2. **Ingest.** After commit the post's node IDs go to the `townsqr-knowledge` queue. [ingest.ts](../apps/api/src/server/ontology/ingest.ts) embeds text with `@cf/google/embeddinggemma-2`, and embeds image and video attachments natively in the same 768-dimension space. It stores the vectors in Vectorize under the workspace's namespace with a `channel_id` metadata field. It then finds the nearest earlier nodes and asks a Workers AI model to classify the new message and its relation to each candidate. The parent of a reply is always a candidate. Without AI bindings, a reply from someone else to a question counts as an answer and a simple pattern detects questions and decisions.
+1. **Materialize.** [materialize.ts](../apps/api/src/modules/ontology/materialize.ts) builds the statements that run in the post's write batch.
+2. **Ingest.** After commit the post's node IDs go to the `townsqr-knowledge` queue. [ingest.ts](../apps/api/src/modules/ontology/ingest.ts) embeds text with `@cf/google/embeddinggemma-2`, and embeds image and video attachments natively in the same 768-dimension space. It stores the vectors in Vectorize under the workspace's namespace with a `channel_id` metadata field. It then finds the nearest earlier nodes and asks a Workers AI model to classify the new message and its relation to each candidate. The parent of a reply is always a candidate. Without AI bindings, a reply from someone else to a question counts as an answer and a simple pattern detects questions and decisions.
 3. **Derive status.** A question becomes `answered` when an active `answers`, `resolves` or `duplicates` link points at it, and `stale` after 14 days without one. A decision becomes `superseded` when a later node supersedes it. Statuses are recomputed for the new node and every node it links to.
-4. **Consolidate.** An hourly cron in [consolidate.ts](../apps/api/src/server/ontology/consolidate.ts) adopts posts that have no node, retries pending or failed indexing, lets derived links below 0.6 confidence decay after 30 days without confirmation, ages open questions, recomputes weights from replies, reactions and inbound links, and deletes vectors of removed nodes. Re-ingesting a node replaces its derived links and confirms the ones that still hold.
+4. **Consolidate.** An hourly cron in [consolidate.ts](../apps/api/src/modules/ontology/consolidate.ts) adopts posts that have no node, retries pending or failed indexing, lets derived links below 0.6 confidence decay after 30 days without confirmation, ages open questions, recomputes weights from replies, reactions and inbound links, and deletes vectors of removed nodes. Re-ingesting a node replaces its derived links and confirms the ones that still hold.
 
 ### Access
 
@@ -48,7 +48,7 @@ A node's channel is its only access key. Every read applies the existing `visibl
 
 ### Retrieval
 
-[retrieve.ts](../apps/api/src/server/ontology/retrieve.ts) implements the `ontology` procedures. Search merges FTS5 and Vectorize candidates by reciprocal rank, then boosts decisions and open questions and demotes superseded nodes.
+[retrieve.ts](../apps/api/src/modules/ontology/retrieve.ts) implements the `ontology` procedures. Search merges FTS5 and Vectorize candidates by reciprocal rank, then boosts decisions and open questions and demotes superseded nodes.
 
 | Procedure | Returns |
 | --- | --- |
@@ -74,4 +74,4 @@ The [T3 Code provider adapter](https://github.com/pingdotgg/t3code/blob/main/pac
 
 Apply local migrations with `bun run db:migrate`, then run `bun run dev`. Use two browser profiles and two different workspace members. Open a channel in one profile and Feed in the other. Ask a question in one profile and answer it from the other, then check that Ontology shows it as answered. Start a Town in the composer and join it from the other profile. Mute one side, then remove that member’s channel access and check that audio stops and the source disappears. Use headphones if testing real microphones on nearby devices.
 
-The Miniflare tests exercise authentication, channel isolation, targeted signaling, access removal, ontology indexing with stand-ins for Workers AI and Vectorize, and source deletion. Run `bun run test`, `bun run typecheck` and `bun run build`. Remote releases need the workspace migrations and the Worker’s `v1` Durable Object migration in [wrangler.jsonc](../wrangler.jsonc).
+The Miniflare tests exercise authentication, channel isolation, targeted signaling, access removal, ontology indexing with stand-ins for Workers AI and Vectorize, and source deletion. Run `bun run test`, `bun run typecheck` and `bun run build`. Remote releases need the workspace migrations and the Worker’s `v1` Durable Object migration in [wrangler.jsonc](../apps/api/wrangler.jsonc).

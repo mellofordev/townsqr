@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { channelId, postId, workspaceTarget } from "./model.ts";
 
-export const callLimit = 6;
+export const callLimit = 50;
 // Video offers include codec descriptions for both camera and screen.
 export const signalLimit = 65_536;
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { getCoreDb } from "#/db/index.ts";
-import { workspaceInvitation } from "#/db/schema.ts";
+import { getCoreDb } from "#/db/client.ts";
+import { workspaceInvitation } from "#/db/schema/core.ts";
 import { api, client, env, itemAt, login, setup, summary } from "./fixtures.ts";
 
 test("personal invites require the matching account, work once and respect revocation and expiry", async () => {

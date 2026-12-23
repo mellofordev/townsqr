@@ -335,7 +335,7 @@ test("consolidation adopts posts without nodes and cleanup follows deletions", a
 	await env.WORKSPACE_DB_001.prepare("delete from node").run();
 	expect(await count("select count(*) as n from node")).toBe(0);
 	const { consolidateWorkspace } = await import(
-		"#/server/ontology/consolidate.ts"
+		"#/modules/ontology/consolidate.ts"
 	);
 	const binding = { organizationId, binding: "WORKSPACE_DB_001" };
 	await consolidateWorkspace(env, binding);

@@ -2,20 +2,20 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { invalidateProfile } from "@townsqr/client/query-keys";
 import { accountOptions } from "@townsqr/client/session";
-import { DeleteAccount } from "#/components/settings/danger-zone.tsx";
+import { Switch } from "#/components/ui/switch.tsx";
+import { DeleteAccount } from "#/features/settings/danger-zone.tsx";
 import {
 	SettingsGroup,
 	SettingsLayout,
 	SettingsRow,
 	settingsTabClass,
-} from "#/components/settings/layout.tsx";
-import { NameForm } from "#/components/settings/name-form.tsx";
-import { PictureEditor } from "#/components/settings/picture-editor.tsx";
+} from "#/features/settings/layout.tsx";
+import { NameForm } from "#/features/settings/name-form.tsx";
+import { PictureEditor } from "#/features/settings/picture-editor.tsx";
 import {
 	PasswordSettings,
 	SessionSettings,
-} from "#/components/settings/security.tsx";
-import { Switch } from "#/components/ui/switch.tsx";
+} from "#/features/settings/security.tsx";
 import { api } from "#/lib/api.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { useDarkMode } from "#/store/ui.tsx";

@@ -10,8 +10,8 @@ import { channelId, workspaceId } from "@townsqr/contract/model";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Attachments } from "#/components/media/attachments.tsx";
-import { FileGallery } from "#/components/media/file-gallery.tsx";
 import { PendingFiles } from "#/components/media/pending-files.tsx";
+import { FileGallery } from "#/features/files/file-gallery.tsx";
 import type { MediaItem } from "#/lib/media.ts";
 import { testPostId } from "./ids.ts";
 

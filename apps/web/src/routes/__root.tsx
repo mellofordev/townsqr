@@ -33,7 +33,9 @@ function App() {
 	useKeyboardInput();
 	const { dark } = useDarkMode();
 	return (
-		<IconContext value={{ "aria-hidden": true, size: "1em" }}>
+		<IconContext
+			value={{ "aria-hidden": true, size: "1em", style: { scale: 1.1 } }}
+		>
 			<TooltipProvider>
 				<Outlet />
 				<RouteProgress />

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { serveAvatar } from "#/server/avatar.ts";
+import { serveAvatar } from "#/modules/account/avatar.ts";
 import {
 	api,
 	client,
@@ -25,7 +25,7 @@ test("configured Google sign-in exposes only availability and starts OAuth", asy
 	env.GOOGLE_CLIENT_ID = "test-client.apps.googleusercontent.com";
 	env.GOOGLE_CLIENT_SECRET = "test-client-secret";
 	expect(await api.session.providers()).toEqual({ google: true });
-	const { auth } = await import("#/server/auth.ts");
+	const { auth } = await import("#/modules/auth/auth.ts");
 	const origin = "http://localhost:3000";
 	const response = await auth.handler(
 		new Request(`${origin}/api/auth/sign-in/social`, {

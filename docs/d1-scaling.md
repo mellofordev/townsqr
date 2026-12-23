@@ -6,16 +6,16 @@
 
 | Location | Data and responsibilities |
 | --- | --- |
-| [Core schema](../apps/api/src/db/schema.ts) | Better Auth users, accounts, sessions and verification records. Organization directory, invite codes, the workspace database registry, provisioning state, memberships, roles and each user's active workspace. |
+| [Core schema](../apps/api/src/db/schema/core.ts) | Better Auth users, accounts, sessions and verification records. Organization directory, invite codes, the workspace database registry, provisioning state, memberships, roles and each user's active workspace. |
 | [Workspace schema](../apps/api/src/db/schema/workspace.ts) | A singleton identity row, channels, posts with parent and root IDs, and per-user emoji reactions. Historical invitation tables are retained. User IDs are references to core data enforced by the app. |
-| [Worker](../apps/api/src/server/context.ts) | Authenticates the user and checks membership for the requested organization. Resolves a server-controlled binding and checks the workspace database's identity. |
+| [Worker](../apps/api/src/modules/workspaces/membership.ts) | Authenticates the user and checks membership for the requested organization. Resolves a server-controlled binding and checks the workspace database's identity. |
 
 The application uses [Drizzle's D1 driver](https://orm.drizzle.team/docs/sqlite/connect-cloudflare-d1) with [Better Auth's SQLite provider](https://better-auth.com/docs/adapters/drizzle). Text IDs are preserved. Dates use UTC epoch milliseconds and booleans use SQLite integers. The historical PostgreSQL migrations remain in `drizzle/` for reference. Only the two `drizzle/d1/` directories are applied to D1.
 
 ### Creation and recovery
 
-1. The [capacity job](../scripts/d1.ts) creates, migrates and deploys spare databases under `WORKSPACE_DB_<number>` bindings. Local development starts with two. The app Worker needs no Cloudflare management token.
-2. [Workspace creation](../apps/api/src/rpc/workspaces.ts) calls [provisionWorkspace](../apps/api/src/server/provision-workspace.ts). It picks and reserves one unused binding in a single core statement. It only considers bindings available to the running Worker. The reservation lives in `organization.database_binding`. Unique constraints protect the binding, invite code and one in-progress reservation per creator. A full pool returns `WORKSPACE_UNAVAILABLE`. There is no fallback to a shared database.
+1. The [capacity job](../apps/api/scripts/d1.ts) creates, migrates and deploys spare databases under `WORKSPACE_DB_<number>` bindings. Local development starts with two. The app Worker needs no Cloudflare management token.
+2. [Workspace creation](../apps/api/src/modules/workspaces/procedures.ts) calls [provisionWorkspace](../apps/api/src/modules/workspaces/provision.ts). It picks and reserves one unused binding in a single core statement. It only considers bindings available to the running Worker. The reservation lives in `organization.database_binding`. Unique constraints protect the binding, invite code and one in-progress reservation per creator. A full pool returns `WORKSPACE_UNAVAILABLE`. There is no fallback to a shared database.
 3. One [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch) writes the workspace identity, the initial general channel. The identity table permits only one organization. The rest of the schema references that identity. An unsuccessful batch leaves the reservation available for the same user to retry.
 4. A second batch in core activates the workspace, creates its owner membership and selects it. A retry after the first batch reuses the saved workspace data. Only active organizations can be accessed or joined.
 5. Joining by code resolves an active workspace through core. Membership and active selection commit together in core. A new membership has the member role. Joining again preserves the existing role.
@@ -32,11 +32,11 @@ Edit each Drizzle schema independently. Generate migrations with `bun run db:gen
 
 ### Remote setup
 
-[Cloudflare versions](https://developers.cloudflare.com/workers/versions-and-deployments/) include the Worker's bindings. Creating a D1 database alone does not make it available to a running Worker. The [runner](../scripts/d1.ts) builds a new version when it adds capacity. The [capacity calculation](../scripts/workspace-capacity.ts) counts every reservation, including unfinished onboarding.
+[Cloudflare versions](https://developers.cloudflare.com/workers/versions-and-deployments/) include the Worker's bindings. Creating a D1 database alone does not make it available to a running Worker. The [runner](../apps/api/scripts/d1.ts) builds a new version when it adds capacity. The [capacity calculation](../apps/api/scripts/workspace-capacity.ts) counts every reservation, including unfinished onboarding.
 
 1. Choose a Cloudflare account and create the shared database once with `bunx wrangler d1 create townsqr-core`. Keep the returned UUID. Keep the checked-in Wrangler file for local development. If Wrangler offers to edit it, decline.
 2. Configure the following variables on a trusted deployment runner. Use a separate account or a separate Worker name and core database for each environment.
-3. Configure `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` on the Worker before allowing traffic. Set Google and email secrets there if enabled. Keep the Cloudflare API token in the runner's secret store.
+3. Configure `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` on the Worker before allowing traffic. Set Google credentials if enabled and [configure Cloudflare Email Service](../README.md#transactional-email). Keep the Cloudflare API token in the runner's secret store.
 
 | Runner variable | Value |
 | --- | --- |

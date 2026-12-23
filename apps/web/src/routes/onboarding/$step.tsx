@@ -10,9 +10,9 @@ import {
 	workspaceOptions,
 } from "@townsqr/client/workspace";
 import { useEffect, useState } from "react";
-import { LogoIntro } from "#/components/onboarding/intro.tsx";
-import { Scenes } from "#/components/onboarding/scenes.tsx";
-import "#/components/onboarding/onboarding.css";
+import { LogoIntro } from "#/features/onboarding/intro.tsx";
+import { Scenes } from "#/features/onboarding/scenes.tsx";
+import "#/features/onboarding/onboarding.css";
 import {
 	AppearanceStep,
 	ChannelsStep,
@@ -20,8 +20,8 @@ import {
 	type Photo,
 	ProfileStep,
 	StepDots,
-} from "#/components/onboarding/step-forms.tsx";
-import { isOnboardingStep, stepsFor } from "#/components/onboarding/steps.ts";
+} from "#/features/onboarding/step-forms.tsx";
+import { isOnboardingStep, stepsFor } from "#/features/onboarding/steps.ts";
 import { api } from "#/lib/api.ts";
 import { requireSessionRoute } from "#/lib/route-guards.ts";
 import { cn } from "#/lib/utils.ts";

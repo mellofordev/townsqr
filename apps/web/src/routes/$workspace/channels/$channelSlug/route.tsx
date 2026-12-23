@@ -7,15 +7,15 @@ import {
 	useParams,
 } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { Feed } from "#/components/feed/feed.tsx";
+import { ChannelIcon } from "#/components/channel-icon.tsx";
+import { ChannelMenu } from "#/features/feed/channel-menu.tsx";
+import { Feed } from "#/features/feed/feed.tsx";
 import {
 	FeedActions,
 	PostBreadcrumb,
 	useFeedControls,
-} from "#/components/feed/feed-actions.tsx";
-import { ChannelIcon } from "#/components/workspace/channel-icon.tsx";
-import { ChannelMenu } from "#/components/workspace/channel-menu.tsx";
-import { WorkspacePanel } from "#/components/workspace/shell.tsx";
+} from "#/features/feed/feed-actions.tsx";
+import { WorkspacePanel } from "#/features/workspace/shell.tsx";
 import { useWorkspace } from "#/store/workspace.ts";
 
 export const Route = createFileRoute("/$workspace/channels/$channelSlug")({

@@ -95,8 +95,50 @@
 			}
 		},
 		{
+			"includes": ["apps/web/src/routes/**", "apps/web/src/features/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["@base-ui/react", "@base-ui/react/**"],
+										"message": "Import a shadcn component from #/components/ui or extend it there."
+									},
+									{
+										"group": [
+											"drizzle-orm",
+											"drizzle-orm/**",
+											"cloudflare:workers",
+											"@orpc/server",
+											"@orpc/server/**",
+											"better-auth/plugins",
+											"better-auth/adapters/**",
+											"better-auth/minimal",
+											"@townsqr/api",
+											"@townsqr/api/**"
+										],
+										"message": "Call the API through the oRPC client in #/lib/api.ts."
+									},
+									{
+										"group": [
+											"#/routes/**",
+											"#/routeTree.gen*",
+											"**/routes/**"
+										],
+										"message": "Pages and their sections live in routes. Shared components never import from routes."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
 			"includes": [
-				"apps/web/src/routes/**/*.tsx",
 				"apps/web/src/components/**",
 				"apps/web/src/hooks/**",
 				"apps/web/src/store/**",
@@ -130,8 +172,16 @@
 										"message": "Call the API through the oRPC client in #/lib/api.ts."
 									},
 									{
-										"group": ["#/routes/**", "#/routeTree.gen*"],
-										"message": "Keep page composition in the route and pass data to shared components."
+										"group": [
+											"#/routes/**",
+											"#/routeTree.gen*",
+											"**/routes/**"
+										],
+										"message": "Pages and their sections live in routes. Shared components never import from routes."
+									},
+									{
+										"group": ["#/features/**", "**/features/**"],
+										"message": "Shared code never imports a feature. Move the shared piece into components, hooks, lib or store."
 									}
 								]
 							}

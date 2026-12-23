@@ -1,9 +1,11 @@
 import { expect, test, vi } from "vitest";
+import type { EmailBinding } from "#/core/env.ts";
 import {
 	api,
 	background,
 	client,
 	env,
+	itemAt,
 	login,
 	setup,
 	summary,
@@ -11,21 +13,22 @@ import {
 
 const origin = "http://localhost:3000";
 
-function useResend() {
-	env.RESEND_API_KEY = "re_test";
+function useEmail() {
+	const send = vi
+		.fn<EmailBinding["send"]>()
+		.mockResolvedValue({ messageId: "test" });
+	env.EMAIL = { send };
 	env.EMAIL_FROM = "TownSqr <notifications@townsqr.test>";
-	return vi
-		.spyOn(globalThis, "fetch")
-		.mockImplementation(async () => new Response("{}", { status: 200 }));
+	return send;
 }
 
-async function sent(fetch: ReturnType<typeof useResend>) {
+async function sent(send: ReturnType<typeof useEmail>) {
 	await Promise.all(background);
-	return fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+	return send.mock.calls.map(([message]) => message);
 }
 
 async function auth(path: string, body: object, cookie = "") {
-	const { auth } = await import("#/server/auth.ts");
+	const { auth } = await import("#/modules/auth/auth.ts");
 	return auth.handler(
 		new Request(`${origin}/api/auth${path}`, {
 			method: "POST",
@@ -36,12 +39,12 @@ async function auth(path: string, body: object, cookie = "") {
 }
 
 test("a new account gets a welcome email", async () => {
-	const fetch = useResend();
+	const send = useEmail();
 	await login("ana");
-	expect(await sent(fetch)).toMatchObject([
+	expect(await sent(send)).toMatchObject([
 		{
-			from: env.EMAIL_FROM,
-			to: ["ana@example.com"],
+			from: { name: "TownSqr", email: "notifications@townsqr.test" },
+			to: "ana@example.com",
 			subject: "Welcome to TownSqr",
 			text: expect.stringContaining(`Open TownSqr: ${origin}/`),
 		},
@@ -49,42 +52,42 @@ test("a new account gets a welcome email", async () => {
 });
 
 test("a password reset link sets a new password, signs out other sessions and confirms the change", async () => {
-	const fetch = useResend();
+	const send = useEmail();
 	const session = await login("ana");
-	fetch.mockClear();
+	send.mockClear();
 	const unknown = await auth("/request-password-reset", {
 		email: "nobody@example.com",
 		redirectTo: "/reset-password",
 	});
 	expect(unknown.status).toBe(200);
-	expect(await sent(fetch)).toEqual([]);
+	expect(await sent(send)).toEqual([]);
 
 	const request = await auth("/request-password-reset", {
 		email: "ana@example.com",
 		redirectTo: "/reset-password",
 	});
 	expect(request.status).toBe(200);
-	const [reset] = await sent(fetch);
+	const reset = itemAt(await sent(send));
 	expect(reset).toMatchObject({
-		to: ["ana@example.com"],
+		to: "ana@example.com",
 		subject: "Reset your TownSqr password",
 	});
 	const link = String(reset.text).match(/Choose a new password: (\S+)/)?.[1];
 	expect.assert(link);
-	const { auth: handler } = await import("#/server/auth.ts");
+	const { auth: handler } = await import("#/modules/auth/auth.ts");
 	const opened = await handler.handler(new Request(link));
 	const location = new URL(String(opened.headers.get("location")), origin);
 	expect(location.pathname).toBe("/reset-password");
 	const token = location.searchParams.get("token");
 	expect.assert(token);
 
-	fetch.mockClear();
+	send.mockClear();
 	const changed = await auth("/reset-password", {
 		newPassword: "brand-new-passphrase",
 		token,
 	});
 	expect(changed.status).toBe(200);
-	expect(await sent(fetch)).toMatchObject([
+	expect(await sent(send)).toMatchObject([
 		{ subject: "Your TownSqr password was changed" },
 	]);
 	expect(
@@ -104,16 +107,16 @@ test("a password reset link sets a new password, signs out other sessions and co
 });
 
 test("changing the password in settings sends a security notice only on success", async () => {
-	const fetch = useResend();
+	const send = useEmail();
 	const cookie = await login("ana");
-	fetch.mockClear();
+	send.mockClear();
 	const wrong = await auth(
 		"/change-password",
 		{ currentPassword: "not-my-password", newPassword: "brand-new-passphrase" },
 		cookie,
 	);
 	expect(wrong.status).toBe(400);
-	expect(await sent(fetch)).toEqual([]);
+	expect(await sent(send)).toEqual([]);
 	const right = await auth(
 		"/change-password",
 		{
@@ -123,12 +126,68 @@ test("changing the password in settings sends a security notice only on success"
 		cookie,
 	);
 	expect(right.status).toBe(200);
-	expect(await sent(fetch)).toMatchObject([
+	expect(await sent(send)).toMatchObject([
 		{
-			to: ["ana@example.com"],
+			to: "ana@example.com",
 			subject: "Your TownSqr password was changed",
 		},
 	]);
+});
+
+test("Cloudflare receives one invitation per new address with a reply-to and join link", async () => {
+	await login("owner");
+	const data = await setup("Studio");
+	const send = useEmail();
+	env.EMAIL_FROM = "hello@townsqr.test";
+	const result = await api.members.invite({
+		...data,
+		emails: [
+			"Ana@example.com",
+			"ana@example.com",
+			"owner@example.com",
+			"kai@example.com",
+		],
+	});
+	expect(result.alreadyMembers).toEqual(["owner@example.com"]);
+	expect(result.invitations).toEqual([
+		{ email: "ana@example.com", code: expect.any(String), emailed: true },
+		{ email: "kai@example.com", code: expect.any(String), emailed: true },
+	]);
+	expect(send).toHaveBeenCalledTimes(2);
+	const link = `${origin}/join/${itemAt(result.invitations).code}`;
+	expect(itemAt(send.mock.calls)[0]).toMatchObject({
+		from: "hello@townsqr.test",
+		to: "ana@example.com",
+		replyTo: "owner@example.com",
+		subject: "owner invited you to Studio on TownSqr",
+		text: expect.stringContaining(link),
+		html: expect.stringContaining(link),
+	});
+});
+
+test("a recipient rejected by the plan can still use the saved invitation link", async () => {
+	await login("owner");
+	const data = await setup("Studio");
+	const send = useEmail();
+	const code = "E_RECIPIENT_PLAN_RESTRICTED";
+	send.mockRejectedValueOnce(
+		Object.assign(new Error("lee@example.com"), { code }),
+	);
+	const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+	const result = await api.members.invite({
+		...data,
+		emails: ["lee@example.com", "kai@example.com"],
+	});
+	expect(result.invitations).toEqual([
+		{ email: "lee@example.com", code: expect.any(String), emailed: false },
+		{ email: "kai@example.com", code: expect.any(String), emailed: true },
+	]);
+	expect(warn).toHaveBeenCalledWith("Email delivery failed", code);
+	const inviteCode = itemAt(result.invitations).code;
+	expect(await api.workspaces.previewInvite({ inviteCode })).toMatchObject({
+		workspace: "Studio",
+		email: "lee@example.com",
+	});
 });
 
 test("anyone holding an invite code can preview the workspace before signing in", async () => {

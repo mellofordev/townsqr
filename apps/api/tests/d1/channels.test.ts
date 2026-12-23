@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { getCoreDb } from "#/db/index.ts";
-import { organizationMember } from "#/db/schema.ts";
+import { getCoreDb } from "#/db/client.ts";
+import { organizationMember } from "#/db/schema/core.ts";
 import { api, client, env, itemAt, login, setup, summary } from "./fixtures.ts";
 
 test("the workspace card edits one grant at a time and only on restricted channels", async () => {

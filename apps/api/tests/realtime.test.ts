@@ -6,9 +6,9 @@ import {
 	townSnapshot,
 } from "@townsqr/contract/realtime";
 import { expect, test } from "vitest";
-import { newPostId } from "#/server/ids.ts";
-import { townStatusFor } from "#/server/posts.ts";
-import { connection, notification } from "#/server/room-protocol.ts";
+import { newPostId } from "#/core/ids.ts";
+import { townStatusFor } from "#/modules/posts/feed.ts";
+import { connection, notification } from "#/modules/realtime/protocol.ts";
 
 const livePost = newPostId();
 const peer = {

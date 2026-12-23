@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import type { Miniflare } from "miniflare";
 import { build } from "vite";
-import type { AppEnv } from "#/server/env.ts";
+import type { AppEnv } from "#/core/env.ts";
 
 // Route the test binding through Miniflare so WebSocketPair, hibernation,
 // alarms, attachments and D1 run inside workerd. Only the dispatch shim is fake.
@@ -13,7 +13,7 @@ export async function enableRoom(mf: Miniflare, env: AppEnv) {
 		logLevel: "error",
 		build: {
 			write: false,
-			lib: { entry: "src/server/workspace-room.ts", formats: ["es"] },
+			lib: { entry: "src/modules/realtime/room.ts", formats: ["es"] },
 			rolldownOptions: { external: ["cloudflare:workers"] },
 		},
 	});

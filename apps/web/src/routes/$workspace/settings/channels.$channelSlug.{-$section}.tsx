@@ -9,14 +9,14 @@ import { channelAccessOptions } from "@townsqr/client/access";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
 import { useEffect } from "react";
 import { DeleteAction } from "#/components/delete-menu.tsx";
-import { ChannelAccess } from "#/components/settings/channel-access.tsx";
+import { ChannelAccess } from "#/features/settings/channel-access.tsx";
 import {
 	SettingsGroup,
 	SettingsLayout,
 	SettingsRow,
 	settingsTabClass,
-} from "#/components/settings/layout.tsx";
-import { NameForm } from "#/components/settings/name-form.tsx";
+} from "#/features/settings/layout.tsx";
+import { NameForm } from "#/features/settings/name-form.tsx";
 import { api } from "#/lib/api.ts";
 import { channelSettingsLink } from "#/lib/links.ts";
 import { useWorkspace } from "#/store/workspace.ts";

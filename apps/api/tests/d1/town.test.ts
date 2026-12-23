@@ -1,6 +1,6 @@
 import { roomEvent } from "@townsqr/contract/realtime";
 import { expect, test, vi } from "vitest";
-import { newPostId } from "#/server/ids.ts";
+import { newPostId } from "#/core/ids.ts";
 import {
 	api,
 	client,
@@ -14,7 +14,7 @@ import {
 
 test("Town messages, live updates and video signals are limited to authorized channels", async () => {
 	const { enableRoom } = await import("./room-worker.ts");
-	const { upgrade } = await import("#/server/realtime.ts");
+	const { upgrade } = await import("#/modules/realtime/gateway.ts");
 	await enableRoom(mf, env);
 	const owner = await login("room-owner");
 	const { organizationId } = await setup("Live");

@@ -1,74 +1,16 @@
-import { expect, test, vi } from "vitest";
-import { bindWorkspace, getCoreDb } from "#/db/index.ts";
+import { expect, test } from "vitest";
+import { bindWorkspace, getCoreDb } from "#/db/client.ts";
+import { organization, session } from "#/db/schema/core.ts";
 import {
 	organizationChannel,
 	workspaceIdentity,
 } from "#/db/schema/workspace.ts";
-import { organization, session } from "#/db/schema.ts";
-import {
-	api,
-	background,
-	client,
-	env,
-	itemAt,
-	login,
-	setup,
-	summary,
-} from "./fixtures.ts";
+import { api, client, env, itemAt, login, setup, summary } from "./fixtures.ts";
 
 const stored = async (prefix = "") =>
 	((await env.ATTACHMENTS?.list({ prefix }))?.objects ?? []).map(
 		(object) => object.key,
 	);
-
-test("invitations are emailed through Resend when configured", async () => {
-	env.RESEND_API_KEY = "re_test";
-	env.EMAIL_FROM = "TownSqr <hello@townsqr.test>";
-	const fetch = vi
-		.spyOn(globalThis, "fetch")
-		.mockImplementation(async () => new Response("{}", { status: 200 }));
-	await login("owner");
-	const data = await setup("Studio");
-	await Promise.all(background);
-	fetch.mockClear();
-	const result = await api.members.invite({
-		...data,
-		emails: [
-			"Ana@example.com",
-			"ana@example.com",
-			"owner@example.com",
-			"kai@example.com",
-		],
-	});
-	expect(result.alreadyMembers).toEqual(["owner@example.com"]);
-	expect(result.invitations).toEqual([
-		{ email: "ana@example.com", code: expect.any(String), emailed: true },
-		{ email: "kai@example.com", code: expect.any(String), emailed: true },
-	]);
-	expect(fetch).toHaveBeenCalledTimes(2);
-	const [url, init] = itemAt(fetch.mock.calls);
-	expect(url).toBe("https://api.resend.com/emails");
-	expect(init?.headers).toMatchObject({ Authorization: "Bearer re_test" });
-	const body = JSON.parse(String(init?.body));
-	expect(body).toMatchObject({
-		from: env.EMAIL_FROM,
-		to: ["ana@example.com"],
-		reply_to: "owner@example.com",
-		subject: "owner invited you to Studio on TownSqr",
-	});
-	expect(body.text).toContain(
-		`http://localhost:3000/join/${itemAt(result.invitations).code}`,
-	);
-
-	fetch.mockImplementation(async () => new Response("down", { status: 500 }));
-	vi.spyOn(console, "warn").mockImplementation(() => {});
-	const failed = await api.members.invite({
-		...data,
-		emails: ["lee@example.com"],
-	});
-	expect(failed.invitations).toMatchObject([{ emailed: false }]);
-	expect((await api.members.access(data)).invitations).toHaveLength(3);
-});
 
 test("only the owner deletes a workspace, which removes its data and moves members elsewhere", async () => {
 	const owner = await login("owner");
@@ -176,7 +118,7 @@ test("account deletion requires the password, refuses workspace owners and leave
 test("accounts without a password need a recent sign-in to delete", async () => {
 	await login("google");
 	const core = getCoreDb(env);
-	const { account } = await import("#/db/schema.ts");
+	const { account } = await import("#/db/schema/core.ts");
 	await core.delete(account);
 	await core.update(session).set({ createdAt: new Date(0) });
 	await expect(api.account.remove({})).rejects.toMatchObject({

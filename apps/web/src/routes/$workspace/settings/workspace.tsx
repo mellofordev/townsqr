@@ -2,14 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Navigate, redirect } from "@tanstack/react-router";
 import { workspaceAccessOptions } from "@townsqr/client/access";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
-import { DeleteWorkspace } from "#/components/settings/danger-zone.tsx";
-import {
-	SettingsGroup,
-	SettingsLayout,
-} from "#/components/settings/layout.tsx";
-import { NameForm } from "#/components/settings/name-form.tsx";
-import { PictureEditor } from "#/components/settings/picture-editor.tsx";
-import { WorkspaceAccess } from "#/components/settings/workspace-access.tsx";
+import { DeleteWorkspace } from "#/features/settings/danger-zone.tsx";
+import { SettingsGroup, SettingsLayout } from "#/features/settings/layout.tsx";
+import { NameForm } from "#/features/settings/name-form.tsx";
+import { PictureEditor } from "#/features/settings/picture-editor.tsx";
+import { WorkspaceAccess } from "#/features/settings/workspace-access.tsx";
 import { api } from "#/lib/api.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 

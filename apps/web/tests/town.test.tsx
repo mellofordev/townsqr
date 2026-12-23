@@ -10,9 +10,9 @@ import {
 import { channelId, workspaceId } from "@townsqr/contract/model";
 import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
-import { TownButton } from "#/components/town/live-room.tsx";
+import { TownButton } from "#/features/town/live-room.tsx";
+import { CallContext, useCall } from "#/features/town/use-call.ts";
 import { connectRealtime } from "#/lib/api.ts";
-import { CallContext, useCall } from "#/store/call.ts";
 import { testPostId } from "./ids.ts";
 
 vi.mock("#/lib/api.ts", async () => (await import("./api-mock.ts")).apiModule);
@@ -53,11 +53,15 @@ function device() {
 	return { track, stream };
 }
 
-function Town() {
+function Town({ count }: { count?: number }) {
 	const call = useCall(workspaceId.parse(workspace.id), workspace.user.id);
 	return (
 		<CallContext value={call}>
-			<TownButton mode="composer" channel={origin} />
+			<TownButton
+				mode="composer"
+				channel={origin}
+				town={count ? { postId: testPostId(5), count } : undefined}
+			/>
 
 			{call.channel && (
 				<button type="button" onClick={call.leave}>
@@ -82,7 +86,7 @@ function Town() {
 	);
 }
 
-function setup() {
+function setup(count?: number) {
 	const mic = device(),
 		camera = device(),
 		display = device();
@@ -96,9 +100,9 @@ function setup() {
 	vi.stubGlobal("WebSocket", Socket);
 	vi.stubGlobal("RTCPeerConnection", class {});
 	const client = new QueryClient();
-	const view = () => (
+	const view = (current = count) => (
 		<QueryClientProvider client={client}>
-			<Town />
+			<Town count={current} />
 		</QueryClientProvider>
 	);
 	const { rerender } = render(view());
@@ -109,6 +113,7 @@ function setup() {
 		getUserMedia,
 		getDisplayMedia,
 		navigate: () => rerender(view()),
+		roster: (size: number) => rerender(view(size)),
 	};
 }
 
@@ -117,6 +122,20 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 	workspace = { ...workspace, id: "studio" };
+});
+
+test("a full Town blocks microphone access and reopens at 49 participants", async () => {
+	const { getUserMedia, roster } = setup(50);
+	fireEvent.click(screen.getByRole("button", { name: "Town full" }));
+	expect(getUserMedia).not.toHaveBeenCalled();
+	expect(connectRealtime).not.toHaveBeenCalled();
+	roster(49);
+	fireEvent.click(screen.getByRole("button", { name: "Join Town" }));
+	await act(async () => {});
+	expect(getUserMedia).toHaveBeenCalledTimes(1);
+	expect(send).toHaveBeenCalledWith(
+		JSON.stringify({ type: "join", postId: testPostId(5) }),
+	);
 });
 
 test("Town stays on the original channel and releases all devices on revocation", async () => {
@@ -240,4 +259,14 @@ test("pongs keep the call alive until the server stops responding", async () => 
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+test("a microphone which has already ended never starts a Town", async () => {
+	const { mic } = setup();
+	Object.assign(mic.track, { readyState: "ended" });
+	fireEvent.click(screen.getByText("Start Town"));
+	await act(async () => {});
+	expect(send).not.toHaveBeenCalledWith(JSON.stringify({ type: "start" }));
+	expect(close).toHaveBeenCalledOnce();
+	expect(mic.track.stop).toHaveBeenCalledOnce();
 });

@@ -11,7 +11,7 @@ import {
 } from "./fixtures.ts";
 
 test("private files and mentions follow channel grants, including file-only messages", async () => {
-	const { serveAttachment } = await import("#/server/post-media.ts");
+	const { serveAttachment } = await import("#/modules/posts/attachments.ts");
 	const owner = await login("owner");
 	const { organizationId } = await setup("Studio");
 	const team = await summary();
@@ -133,7 +133,7 @@ test("server rejects empty, oversized and excessive drafts before uploading file
 });
 
 test("video previews verify their bytes and stream only authorized ranges", async () => {
-	const { serveAttachment } = await import("#/server/post-media.ts");
+	const { serveAttachment } = await import("#/modules/posts/attachments.ts");
 	const owner = await login("producer");
 	const { organizationId } = await setup("Studio");
 	const team = await summary();

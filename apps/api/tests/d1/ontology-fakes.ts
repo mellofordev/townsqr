@@ -1,4 +1,4 @@
-import type { AiBinding, AppEnv } from "#/server/env.ts";
+import type { AiBinding, AppEnv } from "#/core/env.ts";
 
 const dims = 768;
 const prefixes = ["title: none | text: ", "task: search result | query: "];

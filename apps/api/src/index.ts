@@ -4,16 +4,16 @@ import {
 	SimpleCsrfProtectionHandlerPlugin,
 	StrictGetMethodPlugin,
 } from "@orpc/server/plugins";
-import { router } from "#/rpc/router.ts";
-import { serveAvatar } from "#/server/avatar.ts";
-import type { AppEnv } from "#/server/env.ts";
-import { consolidate } from "#/server/ontology/consolidate.ts";
-import { consume, type IngestMessage } from "#/server/ontology/queue.ts";
-import { serveAttachment } from "#/server/post-media.ts";
-import { upgrade } from "#/server/realtime.ts";
-import { serveWorkspaceLogo } from "#/server/workspace-logo.ts";
+import type { AppEnv } from "#/core/env.ts";
+import { serveAvatar } from "#/modules/account/avatar.ts";
+import { consolidate } from "#/modules/ontology/consolidate.ts";
+import { consume, type IngestMessage } from "#/modules/ontology/queue.ts";
+import { serveAttachment } from "#/modules/posts/attachments.ts";
+import { upgrade } from "#/modules/realtime/gateway.ts";
+import { serveWorkspaceLogo } from "#/modules/workspaces/logo.ts";
+import { router } from "#/router.ts";
 
-export { WorkspaceRoom } from "#/server/workspace-room.ts";
+export { WorkspaceRoom } from "#/modules/realtime/room.ts";
 
 export const rpc = new RPCHandler(router, {
 	plugins: [
@@ -33,7 +33,7 @@ export default {
 	async fetch(request: Request, env: AppEnv) {
 		const { pathname } = new URL(request.url);
 		if (pathname.startsWith("/api/auth/")) {
-			const { auth } = await import("#/server/auth.ts");
+			const { auth } = await import("#/modules/auth/auth.ts");
 			return auth.handler(request);
 		}
 		if (pathname === "/api/realtime") return upgrade(request, env);

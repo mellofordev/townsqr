@@ -12,8 +12,8 @@ import type { Post } from "@townsqr/contract/posts";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
-import { CommentComposer } from "#/components/composer/comment-composer.tsx";
-import { NewPostDialog } from "#/components/composer/new-post-dialog.tsx";
+import { CommentComposer } from "#/features/composer/comment-composer.tsx";
+import { NewPostDialog } from "#/features/composer/new-post-dialog.tsx";
 import { api } from "#/lib/api.ts";
 import { testPostId } from "./ids.ts";
 
