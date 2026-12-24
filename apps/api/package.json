@@ -10,9 +10,7 @@
 		"deploy": "tsx scripts/d1.ts deploy --remote",
 		"db:generate": "drizzle-kit generate --config=drizzle.config.ts && drizzle-kit generate --config=drizzle.workspace.config.ts",
 		"db:migrate": "tsx scripts/d1.ts migrate --local",
-		"db:migrate:remote": "tsx scripts/d1.ts migrate --remote",
-		"db:capacity": "tsx scripts/d1.ts capacity --local",
-		"db:scale:remote": "tsx scripts/d1.ts scale --remote"
+		"db:migrate:remote": "tsx scripts/d1.ts migrate --remote"
 	},
 	"dependencies": {
 		"@orpc/server": "1.17.3",

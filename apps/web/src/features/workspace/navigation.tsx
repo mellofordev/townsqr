@@ -49,9 +49,14 @@ export function Navigation({ close }: { close?: () => void }) {
 			className="workspace-nav flex h-full min-h-0 flex-col px-2 pb-2"
 		>
 			<div className="mb-2 flex h-14 shrink-0 items-center px-2">
-				<h2 className="truncate text-body font-semibold tracking-[-0.01em]">
-					{workspace.name}
-				</h2>
+				<Link
+					to="/$workspace"
+					params={{ workspace: workspace.slug }}
+					onClick={close}
+					className="rounded-md font-brand text-body font-semibold tracking-[-0.01em] outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+				>
+					TownSqr
+				</Link>
 			</div>
 			<Link
 				{...feedLink(workspace.slug, null)}

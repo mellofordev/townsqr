@@ -9,7 +9,6 @@ export function workspaceAccessOptions(api: Api, workspace: Workspace) {
 		queryFn: () => api.members.access({ organizationId: workspace.id }),
 		...routeQueryTiming,
 		retry: false,
-		refetchInterval: 60_000,
 	});
 }
 

@@ -2,6 +2,7 @@ import { and, eq, gt } from "drizzle-orm";
 import { type AppEnv, getEnvValue } from "#/core/env.ts";
 import { getCoreDb } from "#/db/client.ts";
 import { session, user } from "#/db/schema/core.ts";
+import { workspaceStub } from "#/engine/client.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
 import type { Viewer } from "#/modules/realtime/protocol.ts";
 import { verifyTicket } from "#/modules/realtime/ticket.ts";
@@ -16,8 +17,7 @@ export async function upgrade(request: Request, env: AppEnv) {
 	)
 		return new Response(null, { status: 426 });
 	const secret = getEnvValue("BETTER_AUTH_SECRET");
-	if (!secret || !env.WORKSPACE_ROOMS)
-		return new Response(null, { status: 503 });
+	if (!secret || !env.WORKSPACES) return new Response(null, { status: 503 });
 	const claims = await verifyTicket(secret, url.searchParams.get("ticket"));
 	if (!claims) return new Response(null, { status: 401 });
 
@@ -55,13 +55,12 @@ export async function upgrade(request: Request, env: AppEnv) {
 	};
 	// Only pass server-derived identity to the private DO binding. Never proxy
 	// arbitrary paths, headers, client-provided names, or session cookies.
-	return env.WORKSPACE_ROOMS.getByName(workspace.id).fetch(
-		"https://room/connect",
-		{
+	return workspaceStub(env, workspace.id).fetch(
+		new Request("https://workspace/connect", {
 			headers: {
 				Upgrade: "websocket",
 				"X-Viewer": encodeURIComponent(JSON.stringify(viewer)),
 			},
-		},
+		}),
 	);
 }

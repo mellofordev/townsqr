@@ -6,20 +6,41 @@
 	}
 }
 
-@keyframes ob-draw {
-	to {
-		stroke-dashoffset: 0;
+@keyframes ob-wipe {
+	from {
+		clip-path: inset(0 100% 0 0);
 	}
 }
 
-@keyframes ob-focus {
+@keyframes ob-punch {
 	from {
 		opacity: 0;
-		transform: scale(1.6);
-		filter: blur(22px);
 	}
-	60% {
-		filter: blur(1px);
+}
+
+@keyframes ob-wave-in {
+	from {
+		opacity: 0;
+		transform: scale(1.06);
+	}
+}
+
+@keyframes ob-wave-morph {
+	to {
+		clip-path: inset(calc(50% - var(--ob-mark) / 2));
+	}
+}
+
+@keyframes ob-wave-dim {
+	to {
+		filter: brightness(0.68);
+	}
+}
+
+@keyframes ob-letter {
+	from {
+		opacity: 0;
+		transform: translateY(2px);
 	}
 }
 
@@ -28,20 +49,6 @@
 		opacity: 0;
 		transform: scale(0.92);
 		filter: blur(12px);
-	}
-}
-
-@keyframes ob-glow {
-	from {
-		opacity: 0;
-		transform: scale(0.6);
-	}
-	50% {
-		opacity: 1;
-	}
-	to {
-		opacity: 0.45;
-		transform: scale(1);
 	}
 }
 
@@ -59,26 +66,44 @@
 		animation-delay: calc(var(--i, 0) * 55ms);
 	}
 
-	.ob-mark-draw :is(rect, path) {
-		stroke-dasharray: 1;
-		stroke-dashoffset: 1;
-		animation: ob-draw 820ms var(--ui-ease-in-out) forwards;
-		animation-delay: calc(var(--i, 0) * 120ms + 150ms);
-	}
-
 	.ob-intro {
-		animation:
-			ob-focus 1100ms var(--ui-ease-out) both,
-			ob-leave 460ms var(--ui-ease-in-out) 1750ms forwards;
+		--ob-mark: 7rem;
 	}
 
-	.ob-intro-glow {
-		background: radial-gradient(
-			circle,
-			color-mix(in oklch, var(--foreground) 16%, transparent),
-			transparent 65%
-		);
-		animation: ob-glow 1600ms var(--ui-ease-out) 250ms both;
+	.ob-intro-video {
+		opacity: 0;
+		clip-path: inset(0);
+	}
+
+	.ob-intro-word path {
+		opacity: 0;
+	}
+
+	.ob-intro[data-started] {
+		animation: ob-leave 460ms var(--ui-ease-in-out) 5000ms forwards;
+	}
+
+	.ob-intro[data-started] .ob-intro-video {
+		opacity: 1;
+		animation:
+			ob-wave-in 700ms var(--ui-ease-out) both,
+			ob-wave-morph 950ms var(--ui-ease-in-out) 2300ms forwards,
+			ob-wave-dim 500ms var(--ui-ease-out) 3800ms forwards;
+	}
+
+	.ob-intro[data-started] .ob-intro-word path {
+		opacity: 1;
+		animation: ob-letter 320ms var(--ui-ease-out) both;
+		animation-delay: calc(var(--i, 0) * 90ms + 3800ms);
+	}
+
+	.ob-mark-draw > rect {
+		animation: ob-wipe 560ms var(--ui-ease-in-out) 150ms both;
+	}
+
+	.ob-mark-draw mask path {
+		animation: ob-punch 220ms var(--ui-ease-out) both;
+		animation-delay: calc(var(--i, 0) * 90ms + 620ms);
 	}
 
 	.ob-leaving {
@@ -93,15 +118,12 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.ob-enter,
-		.ob-intro,
-		.ob-intro-glow,
 		.ob-leaving {
 			animation: none;
 		}
 
 		.ob-mark-draw :is(rect, path) {
 			animation: none;
-			stroke-dashoffset: 0;
 		}
 	}
 }

@@ -55,7 +55,7 @@ See [Live collaboration and company knowledge](docs/realtime-and-knowledge.md) f
 
 ## Local development
 
-Use Bun and Node.js 22.13 or later. Wrangler uses the binding names in [apps/api/wrangler.jsonc](apps/api/wrangler.jsonc) for local storage. You get one core database and two workspace databases without a Cloudflare account. `bun run dev` starts Vite with the Cloudflare plugin, so the SPA and the Worker share one origin on port 3000.
+Use Bun and Node.js 22.13 or later. Wrangler keeps the core database and every workspace object's storage under `apps/api/.wrangler/state`, so no Cloudflare account is needed. `bun run dev` starts Vite with the Cloudflare plugin, so the SPA and the Worker share one origin on port 3000.
 
 ```sh
 bun install
@@ -67,17 +67,14 @@ bun run dev
 
 Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [apps/api/.env.example](apps/api/.env.example) for optional Google sign-in and sender configuration. The [local email simulator](https://developers.cloudflare.com/email-service/observability/local-development/sending/) saves messages to temporary files and prints the paths in the dev console. Open the text file for a reset or invite link. Local messages never reach an inbox.
 
-Migrations were re-baselined for the platform refactor. Delete `apps/api/.wrangler/state` once if your local databases predate it, then run `bun run db:migrate`.
+Workspace data moved from per-workspace D1 databases into workspace Durable Objects. Delete `apps/api/.wrangler/state` once if your local data predates the move, then run `bun run db:migrate`.
 
 - `bun run db:generate` generates separate core and workspace migrations after schema changes.
-- `bun run db:migrate` applies pending migrations to every configured **local** D1 binding.
-- `bun run db:capacity` lists free local workspace bindings.
+- `bun run db:migrate` applies pending migrations to the **local** core database. Workspace objects apply their own migrations when they start. See [Storage](docs/storage.md).
 - `bun run check` checks formatting, imports and lint rules in application code, scripts, tests and TypeScript configuration files. Use `bun run check --write` to apply safe fixes.
-- `bun run test` runs every Vitest project: `web` (UI and router), `client` (shared client logic), `api` (Worker units) and `d1` (Worker integrations against disposable databases). Pass `--project <name>` to run one.
+- `bun run test` runs every Vitest project: `web` (UI and router), `client` (shared client logic), `api` (Worker units) and `integration` (the real router against disposable storage, with workspace objects in workerd for socket tests). Pass `--project <name>` to run one.
 - `bun run typecheck` checks every package. `bun run build` builds the SPA and the Worker.
 - `bun run verify` runs the Biome checks, TypeScript, the full test suite and the production build in order.
-
-To add local capacity, copy a workspace entry in [wrangler.jsonc](apps/api/wrangler.jsonc). Give it a new numeric suffix and database name. Keep `drizzle/d1/workspace`, run `bun run db:migrate` and restart the dev server. Keep existing binding names stable.
 
 ## Where shared code lives
 
@@ -86,12 +83,12 @@ Read the [structure guide](docs/structure.md) for the route, state, validation a
 | When changing | Start here |
 | --- | --- |
 | API surface | The [contract](packages/contract/src/contract.ts) lists every procedure with its input and output schemas. [IDs](packages/contract/src/model.ts), [posts](packages/contract/src/posts.ts) and [access inputs](packages/contract/src/access.ts) live beside it. |
-| Server behavior | Each [module](apps/api/src/modules) owns one domain: its `procedures.ts` implements that part of the contract, and its other files hold the queries, storage and authorization it needs. Cross-cutting pieces live in [core](apps/api/src/core) and [db](apps/api/src/db). |
+| Server behavior | Each [module](apps/api/src/modules) owns one domain. Its `procedures.ts` implements that part of the contract in the Worker, and its `operations.ts` reads and writes the workspace's own tables inside the [workspace object](apps/api/src/engine/object.ts). Cross-cutting pieces live in [core](apps/api/src/core), [db](apps/api/src/db) and [engine](apps/api/src/engine). |
 | Workspace pages | The [workspace layout](apps/web/src/routes/$workspace/route.tsx) resolves the slug, checks the session and owns the workspace connections. Write each page in [its route](apps/web/src/routes/$workspace) and build its sections in the matching [feature](apps/web/src/features). |
 | Cached reads | [Query options](packages/client/src) take the API client as their first argument. [Query keys](packages/client/src/query-keys.ts) scope results by account and workspace. Use `invalidatePosts` after post changes so the feed, Ontology and Files stay in sync. |
 | UI and preferences | [shadcn primitives](apps/web/src/components/ui) provide controls. The [UI store](apps/web/src/store/ui.tsx) manages the theme. |
 | Posts and replies | [Post models](packages/client/src/posts.ts) group reactions and build threads. [Post writes](apps/api/src/modules/posts/write.ts) check the destination during the insert for messages, replies and Town invitations. |
-| Town and live updates | [Realtime schemas](packages/contract/src/realtime.ts) define commands and events. [Room socket](packages/client/src/room-socket.ts) handles heartbeat and cleanup. [Room protocol](apps/api/src/modules/realtime/protocol.ts) validates private Worker requests and stored socket state. |
+| Town and live updates | [Realtime schemas](packages/contract/src/realtime.ts) define Town commands and events, and [sync schemas](packages/contract/src/sync.ts) the change stream. [Room socket](packages/client/src/room-socket.ts) handles heartbeat and cleanup. The [sync engine](packages/client/src/sync/engine.ts) applies changes to the query cache. [Room protocol](apps/api/src/modules/realtime/protocol.ts) validates stored socket state. |
 
 ## Google sign-in
 
@@ -125,6 +122,4 @@ wrangler vectorize create-metadata-index townsqr-knowledge --property-name=chann
 
 The deployment config adds the `AI` and `KNOWLEDGE_INDEX` bindings. Locally there is no Workers AI or Vectorize simulation, so `bun run dev` indexes with keyword search and simple question and decision heuristics.
 
-The [D1 setup guide](docs/d1-scaling.md#remote-setup) covers the core database, runner credentials and capacity ceiling. The deployment runner generates the remote bindings from the core registry. Leave the checked-in configuration local.
-
-After setup, `bun run db:scale:remote` previews capacity changes. Adding `--apply` can create databases and deploy the checked-out Worker. Add `--watch` after `--apply` to check every five minutes. Keep one runner on the approved release. For normal releases use `bun run db:migrate:remote` followed by `bun run deploy`.
+The [storage guide](docs/storage.md#remote-setup) covers the core database and runner credentials. The deployment runner generates the remote configuration. Leave the checked-in configuration local. For each release, run `bun run db:migrate:remote` followed by `bun run deploy`.

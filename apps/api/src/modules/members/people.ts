@@ -5,11 +5,9 @@ import { appError } from "#/core/errors.ts";
 import type { CoreDatabase } from "#/db/client.ts";
 import { organizationMember, user } from "#/db/schema/core.ts";
 import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
+import type { WorkspaceScope } from "#/engine/scope.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
-import type {
-	WorkspaceContext,
-	WorkspaceScope,
-} from "#/modules/workspaces/membership.ts";
+import type { WorkspaceContext } from "#/modules/workspaces/membership.ts";
 import {
 	assertCanManageWorkspace,
 	visibleChannel,

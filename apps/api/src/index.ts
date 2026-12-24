@@ -13,7 +13,7 @@ import { upgrade } from "#/modules/realtime/gateway.ts";
 import { serveWorkspaceLogo } from "#/modules/workspaces/logo.ts";
 import { router } from "#/router.ts";
 
-export { WorkspaceRoom } from "#/modules/realtime/room.ts";
+export { Workspace } from "#/engine/object.ts";
 
 export const rpc = new RPCHandler(router, {
 	plugins: [

@@ -1,21 +1,21 @@
 # Live collaboration and company knowledge
 
-A workspace is the company boundary. Each workspace has one D1 database for durable content and one named Durable Object for live coordination. The core database owns identities, sessions and memberships. The provider bridge is the next stage.
+A workspace is the company boundary. Each workspace has one named Durable Object that stores its content in SQLite and coordinates its live sockets. The core D1 database owns identities, sessions and memberships. See [Storage](storage.md). The provider bridge is the next stage.
 
 ## Follow a post through the system
 
-1. The existing composer calls the authenticated [post procedures](../apps/api/src/modules/posts/procedures.ts). The server derives the user and D1 binding from the session and membership. An insert selects its destination only if the channel is visible. A reply inherits its parent’s channel and thread.
-2. The post, its ontology nodes, the author and mentioned person entities, and its structural links commit together in one [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch). Every node statement re-reads the inserted post, so an unauthorized insert writes nothing.
-3. Only after commit does the Worker notify [WorkspaceRoom](../apps/api/src/modules/realtime/room.ts). The room checks the channel audience and sends a content-free `feed.changed` to eligible feed and channel sockets. Replies, deletions and reactions follow the same path. A failed notification leaves the write successful.
-4. [useRoom](../apps/web/src/store/room.ts) coalesces bursts and invalidates the signed-in user’s workspace queries. D1 reads apply current permissions and return viewer-specific reaction state. Reconnection forces a fresh read. Visible tabs reconcile about every two minutes, or every ten seconds while disconnected. These notifications are disposable and have no replay guarantee.
+1. The existing composer calls the authenticated [post procedures](../apps/api/src/modules/posts/procedures.ts). The Worker derives the user and membership from the session, then calls the workspace object. An insert selects its destination only if the channel is visible. A reply inherits its parent’s channel and thread.
+2. The post, its ontology nodes, the author and mentioned person entities, and its structural links commit together in one transaction in the [post operations](../apps/api/src/modules/posts/operations.ts). Every node statement re-reads the inserted post, so an unauthorized insert writes nothing.
+3. Right after the write, the object appends a `post.created` row to its [change log](../apps/api/src/engine/changes.ts). The [Room](../apps/api/src/modules/realtime/room.ts) then sends it to every workspace socket whose member can read the channel, shaped for that viewer, for example with `canDelete`. Replies, deletions, reactions and Town counts follow the same path.
+4. The [sync engine](../packages/client/src/sync/engine.ts) patches the change into cached queries with [applyChange](../packages/client/src/sync/apply.ts), so other tabs show the post without refetching the feed. The ontology and file gallery are derived too indirectly to patch, so they refetch after a short delay. The same socket serves every screen, and switching channel sends `subscribe` instead of reconnecting.
 
-The Worker accepts WebSocket upgrades at `/api/realtime?ticket=<ticket>`. The short-lived ticket identifies the workspace and optional channel. A ticket without a channel subscribes to the workspace feed. The Worker verifies the session and membership and creates a fresh internal request. Only the Worker binding can reach the room’s change endpoint. Channel access changes and deletion cause the room to disconnect affected viewers and refresh the workspace.
+The Worker accepts WebSocket upgrades at `/api/realtime?ticket=<ticket>`. The short-lived ticket identifies the workspace, and a channel only for a Town call. The Worker verifies the session and membership and creates a fresh internal request to the object. A workspace socket starts with `hello`, giving the last sequence number it applied. The object answers with the changes it missed, filtered by current permissions, or with `reset` when it has no position, is too far behind or is ahead of the log. A reset makes the client reload what it shows. Channel access changes and deletion close affected Town calls and refresh the workspace.
 
 ## Direct messages
 
-The [DM procedures](../apps/api/src/modules/dms/procedures.ts) derive one participant from the session and verify the other against current workspace membership. The ordered pair of membership IDs identifies the private conversation in the workspace’s `direct_message` table. **Yourself** uses the same membership twice. A replacement membership cannot inherit earlier conversations. A client-generated ID makes retries safe if the response gets lost.
+The [DM operations](../apps/api/src/modules/dms/operations.ts) derive one participant from the session and verify the other against current workspace membership. The ordered pair of membership IDs identifies the private conversation in the workspace’s `direct_message` table. **Yourself** uses the same membership twice. A replacement membership cannot inherit earlier conversations. A client-generated ID makes retries safe if the response gets lost.
 
-After commit, the room sends a content-free `dm.changed` event only to the participants’ workspace sockets. Each inbox reads the latest preview for each current contact. The open conversation reads messages in pages of 50. Bursts of incoming messages share one refresh within 75 ms. Reconnecting, returning to a tab or coming back online refreshes the inbox and conversation. DMs never become ontology nodes.
+After the write, a `dm.created` change goes only to the two participants’ workspace sockets. Each receives the message with its own `mine` flag and the other member as the peer. The client appends it to the open conversation and moves the inbox preview. The inbox reads the latest preview for each current contact, and the open conversation reads messages in pages of 50. DMs never become ontology nodes.
 
 ## Town
 
@@ -23,7 +23,7 @@ A Town is a channel conversation for up to 50 people with audio, optional camera
 
 ## What the ontology represents
 
-The ontology is a graph of content, stored in each workspace's D1 database next to the posts it describes. It builds and corrects itself from channel activity. No person or agent creates nodes, links or tags.
+The ontology is a graph of content, stored in each workspace's Durable Object next to the posts it describes. It builds and corrects itself from channel activity. No person or agent creates nodes, links or tags.
 
 | Table | Holds |
 | --- | --- |

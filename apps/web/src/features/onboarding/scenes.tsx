@@ -22,7 +22,6 @@ import {
 	WaveformIcon,
 } from "@phosphor-icons/react";
 import { type CSSProperties, useState } from "react";
-import { Logo } from "#/components/logo.tsx";
 import { ontologyEnabled } from "#/lib/feature-flags.ts";
 import { type OnboardingStep, onboardingSteps } from "./steps.ts";
 import "./scenes.css";
@@ -84,8 +83,9 @@ function Dashboard() {
 				<span className="size-[0.72em] rounded-full bg-[#28c840]" />
 			</div>
 			<div className="mt-[1.4em] mb-[0.85em] flex items-center gap-[0.7em]">
-				<Logo className="ob-reveal size-[1.5em]" />
-				<span className="ob-wordmark text-[1.15em] font-semibold">TownSqr</span>
+				<span className="ob-wordmark font-brand text-[1.15em] font-semibold">
+					TownSqr
+				</span>
 				<CaretDownIcon className="ob-reveal opacity-60" style={cue(1750)} />
 				<MagnifyingGlassIcon
 					className="ob-reveal ml-auto opacity-60"

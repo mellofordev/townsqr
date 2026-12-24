@@ -18,11 +18,15 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "WORKSPACE_ROOMS", "class_name": "WorkspaceRoom" }
+      { "name": "WORKSPACES", "class_name": "Workspace" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["WorkspaceRoom"] }
+    { "tag": "v1", "new_sqlite_classes": ["WorkspaceRoom"] },
+    {
+      "tag": "v2",
+      "renamed_classes": [{ "from": "WorkspaceRoom", "to": "Workspace" }]
+    }
   ],
   "queues": {
     "producers": [
@@ -45,17 +49,7 @@
     {
       "binding": "CORE_DB",
       "database_name": "townsqr-core",
-      "migrations_dir": "drizzle/d1/core"
-    },
-    {
-      "binding": "WORKSPACE_DB_001",
-      "database_name": "townsqr-workspace-001",
-      "migrations_dir": "drizzle/d1/workspace"
-    },
-    {
-      "binding": "WORKSPACE_DB_002",
-      "database_name": "townsqr-workspace-002",
-      "migrations_dir": "drizzle/d1/workspace"
+      "migrations_dir": "drizzle/core"
     }
   ]
 }

@@ -178,9 +178,9 @@ test("joining a first workspace from an invite continues to member onboarding", 
 	expect(api.workspaces.join).toHaveBeenCalledWith({
 		inviteCode: "IBOBINVITE",
 	});
-	expect(screen.getAllByRole("link", { name: /^Step \d of 2$/ })).toHaveLength(
-		2,
-	);
+	expect(
+		screen.getAllByRole("button", { name: /^Step \d of 2$/ }),
+	).toHaveLength(2);
 	fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 	expect(
 		await screen.findByRole("heading", { name: "Choose your style" }),

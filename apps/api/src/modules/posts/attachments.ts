@@ -4,14 +4,11 @@ import {
 	videoHint,
 } from "@townsqr/contract/attachments";
 import { postId, type WorkspaceId, workspaceId } from "@townsqr/contract/model";
-import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createRequestContext } from "#/core/context.ts";
 import { getEnv } from "#/core/env.ts";
 import { appError, isAppError } from "#/core/errors.ts";
-import { post } from "#/db/schema/workspace.ts";
-import { openWorkspace } from "#/modules/workspaces/membership.ts";
-import { visiblePost } from "#/modules/workspaces/permissions.ts";
+import { openWorkspace } from "#/engine/client.ts";
 
 // Choose inline content types from the bytes, never from a client MIME type.
 // Unknown content (including HTML and SVG) must stay download-only.
@@ -52,7 +49,7 @@ export async function removeFiles(
 			);
 		}
 	} catch (error) {
-		// The D1 delete has already removed access, even if storage is down.
+		// The post update has already removed access, even if storage is down.
 		console.warn("Attachment cleanup failed", error);
 	}
 }
@@ -114,16 +111,14 @@ export async function serveAttachment(request: Request) {
 	if (!parsed.success) return missing();
 	const query = parsed.data;
 	try {
-		const { db, workspace } = await openWorkspace(
+		const { workspace, run } = await openWorkspace(
 			await createRequestContext(request.headers),
 			query.workspace,
 		);
-		const message = await db
-			.select({ files: post.attachments })
-			.from(post)
-			.where(and(eq(post.id, query.post), visiblePost(workspace)))
-			.get();
-		const file = message?.files.find((item) => item.id === query.file);
+		const file = await run("posts.attachment", {
+			postId: query.post,
+			fileId: query.file,
+		});
 		if (!file) return missing();
 		const range = byteRange(request.headers.get("range"), file.size);
 		if (range === null)

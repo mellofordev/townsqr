@@ -8,7 +8,7 @@ import {
 import { expect, test } from "vitest";
 import { newPostId } from "#/core/ids.ts";
 import { townStatusFor } from "#/modules/posts/feed.ts";
-import { connection, notification } from "#/modules/realtime/protocol.ts";
+import { connection } from "#/modules/realtime/protocol.ts";
 
 const livePost = newPostId();
 const peer = {
@@ -82,7 +82,7 @@ test("a saved socket cannot have a half-joined or conflicting membership", () =>
 		expiresAt: Date.now() + 60_000,
 		name: peer.name,
 	};
-	const town = { postId: livePost, databaseBinding: "WORKSPACE_DB_001" };
+	const town = { postId: livePost };
 	const active = { ...viewer, town, peer };
 	expect(connection.parse(active)).toEqual(active);
 	expect(connection.parse(viewer)).toEqual(viewer);
@@ -97,12 +97,6 @@ test("a saved socket cannot have a half-joined or conflicting membership", () =>
 	]) {
 		expect(connection.safeParse(bad).success).toBe(false);
 	}
-	expect(
-		notification.safeParse({
-			change: { type: "feed.changed", channelId: "general" },
-			databaseBinding: "CORE_DB",
-		}).success,
-	).toBe(false);
 });
 
 test("a missing snapshot differs from a confirmed end to a Town", () => {

@@ -1,4 +1,9 @@
-import { oc } from "@orpc/contract";
+import {
+	type AnyContractRouter,
+	type ContractProcedure,
+	type InferSchemaOutput,
+	oc,
+} from "@orpc/contract";
 import { z } from "zod";
 import {
 	channelAccess,
@@ -131,3 +136,18 @@ export const contract = {
 };
 
 export type Contract = typeof contract;
+
+// What each handler receives after the input schema has parsed the request.
+type ParsedInputs<T extends AnyContractRouter> = {
+	[K in keyof T]: T[K] extends ContractProcedure<
+		infer Input,
+		infer _Output,
+		infer _Errors,
+		infer _Meta
+	>
+		? InferSchemaOutput<Input>
+		: T[K] extends AnyContractRouter
+			? ParsedInputs<T[K]>
+			: never;
+};
+export type ContractInputs = ParsedInputs<Contract>;

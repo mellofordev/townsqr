@@ -6,7 +6,7 @@ TownSqr is a Bun workspace with two apps and two shared packages.
 | --- | --- | --- |
 | [packages/contract](../packages/contract) | Zod schemas, branded IDs, error codes, deep-link paths and the oRPC [contract](../packages/contract/src/contract.ts) | `zod`, `@orpc/contract` |
 | [packages/client](../packages/client) | API client factory, TanStack Query options and keys, the realtime socket and pure view logic such as [thread assembly](../packages/client/src/posts.ts) | contract, `@orpc/client`, `@tanstack/react-query` |
-| [apps/api](../apps/api) | The Cloudflare Worker: oRPC procedures, Better Auth, D1, R2, the workspace Durable Object and media routes | contract and server libraries |
+| [apps/api](../apps/api) | The Cloudflare Worker: oRPC procedures, Better Auth, core D1, R2, the workspace Durable Object and media routes | contract and server libraries |
 | [apps/web](../apps/web) | The Vite single-page app with TanStack Router | everything above except server code |
 
 Biome enforces these boundaries. Shared packages cannot import React UI, the router or server code, and cannot touch `window`, `document`, `localStorage`, `location` or `navigator`. A desktop or mobile client reuses them by passing its own base URL and headers.
@@ -47,15 +47,16 @@ Biome enforces the last two rows: shared code never imports a feature or a route
 
 Query options live in [packages/client](../packages/client/src) and take the API client as their first argument, for example `feedOptions(api, view)`. The web app passes its singleton from [lib/api.ts](../apps/web/src/lib/api.ts). Use [userKeys and workspaceKeys](../packages/client/src/query-keys.ts) with the signed-in account and workspace IDs. Mutations and socket events invalidate the same keys. For example, `invalidatePosts` also refreshes Files and Ontology. When a live event arrives during a read, the refresh helpers wait for that read to settle before requesting fresh data.
 
-The [access store](../apps/web/src/features/settings/use-access.ts) coordinates the workspace card and channel editor. The editor submits only the grants and revocations a manager selected. The [server](../apps/api/src/modules/channels/procedures.ts) checks the channel's visibility in the same D1 batch and rejects a stale save with `CHANNEL_ACCESS_CONFLICT`.
+The [access store](../apps/web/src/features/settings/use-access.ts) coordinates the workspace card and channel editor. The editor submits only the grants and revocations a manager selected. The [server](../apps/api/src/modules/channels/operations.ts) checks the channel's visibility in the same transaction and rejects a stale save with `CHANNEL_ACCESS_CONFLICT`.
 
 ## Changing the API
 
 1. Add or change the schemas and the procedure in [packages/contract](../packages/contract/src). Use `z.input` for values before parsing and `z.infer` for validated values. Keep database rows and credentials out of the contract. Responses carry data, not web URLs; clients build paths with [links](../packages/contract/src/links.ts).
 2. Implement it in the `procedures.ts` of the matching [module](../apps/api/src/modules) with `os.<namespace>.<procedure>.handler(...)`, and register new namespaces in the [router](../apps/api/src/router.ts). Verify session, membership and resource permissions there, even when the UI hides the control. Throw `appError(code, status, message)` with a code from [errors.ts](../packages/contract/src/errors.ts).
+   - If it reads or writes the workspace's own tables, put that part in the module's `operations.ts` and register the module in the [operation registry](../apps/api/src/engine/operations.ts). The procedure calls it with `runInWorkspace(ctx, "<module>.<operation>", input)`, which checks membership in core first. Operations receive a `WorkspaceScope` with the workspace's database and `record`, which logs a change right after the write and sends it to every socket allowed to see it. File bodies and core-only writes stay in the Worker.
 3. Call it from a client as `api.<namespace>.<procedure>(input)`. Files can be nested anywhere in the input, and oRPC sends them as multipart.
 
-Keep a procedure thin when its logic is shared or long: queries, storage and authorization helpers go in a sibling file of the same module, for example [posts/write.ts](../apps/api/src/modules/posts/write.ts) or [workspaces/permissions.ts](../apps/api/src/modules/workspaces/permissions.ts). Request context, environment bindings, error helpers and ID generators live in [core](../apps/api/src/core). Drizzle schemas and the database clients live in [db](../apps/api/src/db).
+Keep a procedure thin when its logic is shared or long: queries, storage and authorization helpers go in a sibling file of the same module, for example [posts/write.ts](../apps/api/src/modules/posts/write.ts) or [workspaces/permissions.ts](../apps/api/src/modules/workspaces/permissions.ts). Request context, environment bindings, error helpers and ID generators live in [core](../apps/api/src/core). Drizzle schemas and the core database client live in [db](../apps/api/src/db). The workspace Durable Object, its storage and the Worker-side client live in [engine](../apps/api/src/engine).
 
 | API module | Owns |
 | --- | --- |
@@ -64,7 +65,7 @@ Keep a procedure thin when its logic is shared or long: queries, storage and aut
 | [workspaces](../apps/api/src/modules/workspaces) | Membership lookup, permissions, provisioning, deletion and logos |
 | [members](../apps/api/src/modules/members) | Invitations, roles and member profiles |
 | [channels](../apps/api/src/modules/channels), [posts](../apps/api/src/modules/posts), [dms](../apps/api/src/modules/dms) | Channels and access grants, the feed, post writes and attachments, direct messages |
-| [realtime](../apps/api/src/modules/realtime) | Tickets, the WebSocket gateway, the workspace Durable Object, Town access and TURN |
+| [realtime](../apps/api/src/modules/realtime) | Tickets, the WebSocket gateway, the workspace's sockets and Town signaling, Town access and TURN |
 | [ontology](../apps/api/src/modules/ontology) | Knowledge ingestion, consolidation and retrieval |
 | [email](../apps/api/src/modules/email), [storage](../apps/api/src/modules/storage) | Email delivery and templates, R2 thumbnails |
 
@@ -74,5 +75,5 @@ Start with the [shadcn configuration](../apps/web/components.json), [UI primitiv
 
 - Run `bun run check --write` to format code, organize imports and apply safe lint fixes.
 - Test page transitions and cache updates with the [router tests](../apps/web/tests/workspace-routes.test.tsx). They render the real route tree against a [contract-shaped API mock](../apps/web/tests/api-mock.ts).
-- Test authorization, persistence and validation under [apps/api/tests/d1](../apps/api/tests/d1). The [fixtures](../apps/api/tests/d1/fixtures.ts) create fresh local bindings, apply migrations per test and call the real router through `createRouterClient`.
+- Test authorization, persistence and validation under [apps/api/tests/integration](../apps/api/tests/integration). The [fixtures](../apps/api/tests/integration/fixtures.ts) create a fresh core database per test, run workspace objects in-process on `node:sqlite` and call the real router through `createRouterClient`. Socket tests call `enableRoom()` to move workspace objects into workerd.
 - Run `bun run verify` before opening a pull request.

@@ -6,14 +6,8 @@ import type {
 } from "@townsqr/contract/ontology";
 import { and, eq, inArray, lt, ne, notInArray, sql } from "drizzle-orm";
 import type { AppEnv } from "#/core/env.ts";
-import { bindWorkspace, statement, type WorkspaceDb } from "#/db/client.ts";
-import {
-	link,
-	node,
-	nodeChunk,
-	post,
-	workspaceIdentity,
-} from "#/db/schema/workspace.ts";
+import { link, node, nodeChunk, post } from "#/db/schema/workspace.ts";
+import { runAll, type WorkspaceDb } from "#/engine/storage.ts";
 import {
 	type Candidate,
 	type Embedder,
@@ -28,8 +22,6 @@ import {
 	vectorStore,
 } from "./models.ts";
 
-export type Placement = { organizationId: string; binding: string };
-
 const day = 24 * 60 * 60 * 1000;
 export const staleAfter = 14 * day;
 const chunkSize = 4000;
@@ -37,15 +29,6 @@ const maxMediaBytes = 10 * 1024 * 1024;
 const relateThreshold = 0.5;
 const similarThreshold = 0.8;
 const mediaSimilarThreshold = 0.7;
-
-export async function openPlacement(env: AppEnv, placement: Placement) {
-	const db = bindWorkspace(env, placement.binding);
-	const identity = await db
-		.select({ organizationId: workspaceIdentity.organizationId })
-		.from(workspaceIdentity)
-		.get();
-	return identity?.organizationId === placement.organizationId ? db : null;
-}
 
 function chunks(text: string) {
 	const trimmed = text.trim();
@@ -78,7 +61,7 @@ type Services = {
 async function storeVectors(
 	db: WorkspaceDb,
 	services: Services,
-	placement: Placement,
+	organizationId: string,
 	row: Row,
 	values: number[][],
 ) {
@@ -86,7 +69,7 @@ async function storeVectors(
 	if (!vectors) return;
 	const ids = values.map((_, i) => vectorId(row.id, i));
 	await vectors.upsert(
-		placement.organizationId,
+		organizationId,
 		values.map((v, i) => ({
 			id: ids[i] ?? vectorId(row.id, i),
 			values: v,
@@ -103,14 +86,13 @@ async function storeVectors(
 			),
 		);
 	if (stale.length) await vectors.remove(stale.map((s) => s.id));
-	await db.batch([
-		db.delete(nodeChunk).where(eq(nodeChunk.nodeId, row.id)),
-		...ids.map((id) =>
-			db
-				.insert(nodeChunk)
-				.values({ vectorId: id, nodeId: row.id, model: vectorModel }),
-		),
-	]);
+	db.transaction(() => {
+		db.delete(nodeChunk).where(eq(nodeChunk.nodeId, row.id)).run();
+		for (const id of ids)
+			db.insert(nodeChunk)
+				.values({ vectorId: id, nodeId: row.id, model: vectorModel })
+				.run();
+	});
 }
 
 async function candidatesFor(
@@ -152,7 +134,7 @@ async function parentOf(db: WorkspaceDb, id: NodeId) {
 async function analyzeText(
 	db: WorkspaceDb,
 	services: Services,
-	placement: Placement,
+	organizationId: string,
 	row: Row,
 ): Promise<{ act: SpeechAct; links: Derived[] }> {
 	const parts = chunks(row.text);
@@ -160,11 +142,11 @@ async function analyzeText(
 	let neighbors: { nodeId: NodeId; score: number }[] = [];
 	if (embed && vectors && parts.length) {
 		const values = await embed.documents(parts);
-		await storeVectors(db, services, placement, row, values);
+		await storeVectors(db, services, organizationId, row, values);
 		const first = values[0];
 		if (first)
 			neighbors = (
-				await vectors.query(placement.organizationId, first, { topK: 12 })
+				await vectors.query(organizationId, first, { topK: 12 })
 			).filter((match) => match.nodeId !== row.id);
 	}
 	const parentId = await parentOf(db, row.id);
@@ -207,14 +189,14 @@ async function analyzeMedia(
 	env: AppEnv,
 	db: WorkspaceDb,
 	services: Services,
-	placement: Placement,
+	organizationId: string,
 	row: Row,
 ): Promise<Derived[]> {
 	const { embed, vectors } = services;
 	const bucket = env.ATTACHMENTS;
 	if (!embed || !vectors || !bucket) return [];
 	if (row.modality !== "image" && row.modality !== "video") return [];
-	const object = await bucket.get(`${placement.organizationId}/${row.id}`);
+	const object = await bucket.get(`${organizationId}/${row.id}`);
 	if (!object || object.size > maxMediaBytes) return [];
 	const owner = await db
 		.select({ attachments: post.attachments })
@@ -228,8 +210,8 @@ async function analyzeMedia(
 		type: row.modality,
 		dataUri: `data:${type};base64,${Buffer.from(bytes).toString("base64")}`,
 	});
-	await storeVectors(db, services, placement, row, [vector]);
-	const matches = await vectors.query(placement.organizationId, vector, {
+	await storeVectors(db, services, organizationId, row, [vector]);
+	const matches = await vectors.query(organizationId, vector, {
 		topK: 6,
 	});
 	return matches
@@ -245,24 +227,19 @@ async function saveLinks(
 ) {
 	const kept = links.filter((l) => l.id !== row.id && l.confidence >= 0.5);
 	const now = new Date();
-	await db.$client.batch([
-		statement(
-			db,
-			db
-				.delete(link)
-				.where(
-					and(
-						eq(link.fromId, row.id),
-						eq(link.origin, "derived"),
-						kept.length
-							? sql`(${link.toId}, ${link.type}) not in (select value ->> 'id', value ->> 'type' from json_each(${JSON.stringify(kept)}))`
-							: undefined,
-					),
+	runAll(db, [
+		db
+			.delete(link)
+			.where(
+				and(
+					eq(link.fromId, row.id),
+					eq(link.origin, "derived"),
+					kept.length
+						? sql`(${link.toId}, ${link.type}) not in (select value ->> 'id', value ->> 'type' from json_each(${JSON.stringify(kept)}))`
+						: undefined,
 				),
-		),
-		statement(
-			db,
-			sql`
+			),
+		sql`
 			insert into ${link} (from_id, to_id, type, origin, confidence, model, state, created_at, confirmed_at)
 			select ${row.id}, value ->> 'id', value ->> 'type', 'derived', value ->> 'confidence', ${model}, 'active', ${now.getTime()}, ${now.getTime()}
 			from json_each(${JSON.stringify(kept)})
@@ -271,7 +248,6 @@ async function saveLinks(
 				confidence = excluded.confidence, model = excluded.model,
 				state = 'active', confirmed_at = excluded.confirmed_at
 		`,
-		),
 	]);
 	return kept.map((l) => l.id);
 }
@@ -300,12 +276,11 @@ export function refreshStatus(db: WorkspaceDb, ids: readonly NodeId[]) {
 
 export async function ingest(
 	env: AppEnv,
-	placement: Placement,
+	db: WorkspaceDb,
+	organizationId: string,
 	nodeIds: readonly NodeId[],
 ) {
 	if (!nodeIds.length) return;
-	const db = await openPlacement(env, placement);
-	if (!db) return;
 	const services: Services = {
 		embed: embedder(env),
 		vectors: vectorStore(env),
@@ -335,12 +310,12 @@ export async function ingest(
 			let links: Derived[] = [];
 			let model = "heuristic";
 			if (row.kind === "post" || row.kind === "reply") {
-				const result = await analyzeText(db, services, placement, row);
+				const result = await analyzeText(db, services, organizationId, row);
 				act = result.act;
 				links = result.links;
 				if (services.label) model = labelModel;
 			} else if (row.kind === "artifact") {
-				links = await analyzeMedia(env, db, services, placement, row);
+				links = await analyzeMedia(env, db, services, organizationId, row);
 				model = vectorModel;
 			}
 			const targets = await saveLinks(db, row, links, model);

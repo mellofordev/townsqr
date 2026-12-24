@@ -7,7 +7,6 @@ import type {
 	R2Bucket,
 	Vectorize,
 } from "@cloudflare/workers-types";
-import type { WorkspaceBinding } from "#/db/bindings.ts";
 import type { Email } from "#/modules/email/send.ts";
 import type { IngestMessage } from "#/modules/ontology/queue.ts";
 
@@ -27,13 +26,12 @@ export interface AppEnv {
 	BETTER_AUTH_URL?: string;
 	CORE_DB: D1Database;
 	ATTACHMENTS?: R2Bucket;
-	WORKSPACE_ROOMS?: DurableObjectNamespace;
+	WORKSPACES?: DurableObjectNamespace;
 	AI?: AiBinding;
 	KNOWLEDGE_INDEX?: Vectorize;
 	KNOWLEDGE_QUEUE?: Queue<IngestMessage>;
 	TURN_KEY_ID?: string;
 	TURN_KEY_API_TOKEN?: string;
-	[key: WorkspaceBinding]: D1Database;
 	GOOGLE_CLIENT_ID?: string;
 	GOOGLE_CLIENT_SECRET?: string;
 	EMAIL?: EmailBinding;

@@ -1,4 +1,5 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { hasErrorCode } from "@townsqr/contract/errors";
 import type { Workspace } from "@townsqr/contract/workspace";
 import type { Api } from "./api.ts";
 import { userKeys } from "./query-keys.ts";
@@ -16,8 +17,17 @@ export function workspaceOptions(api: Api, userId: string, slug: string) {
 		queryKey: [...userKeys(userId).workspace, "summary", slug],
 		queryFn: () => api.workspaces.get({ slug }),
 		staleTime: 15_000,
-		retry: false,
+		retry: (failures, error) => !isWorkspaceGone(error) && failures < 3,
 	});
+}
+
+// Only these mean the workspace is closed to this user. Anything else is a
+// failed request, and the workspace stays on screen with its last data.
+export function isWorkspaceGone(error: unknown) {
+	return (
+		hasErrorCode(error, "WORKSPACE_NOT_FOUND") ||
+		hasErrorCode(error, "AUTH_REQUIRED")
+	);
 }
 
 export function workspacePeopleOptions(api: Api, workspace: Workspace) {

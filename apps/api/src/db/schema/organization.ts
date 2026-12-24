@@ -18,7 +18,6 @@ export const organization = sqliteTable(
 		name: text("name").notNull(),
 		logoId: text("logo_id"),
 		type: text("type").notNull(),
-		databaseBinding: text("database_binding").notNull().unique(),
 		state: text("state", { enum: ["provisioning", "active"] })
 			.notNull()
 			.default("provisioning"),
@@ -64,7 +63,7 @@ export const organizationMember = sqliteTable(
 	],
 );
 
-// Invitations must be resolvable before the recipient has a workspace binding.
+// Invitations must be resolvable before the recipient is a member.
 export const workspaceInvitation = sqliteTable(
 	"workspace_invitation",
 	{
@@ -107,11 +106,3 @@ export const activeWorkspace = sqliteTable(
 
 export type Organization = typeof organization.$inferSelect;
 export type OrganizationMember = typeof organizationMember.$inferSelect;
-
-// The deployment job keeps Cloudflare UUIDs here. App requests use only the
-// binding stored on the organization, so they need no management API token.
-export const workspaceDatabase = sqliteTable("workspace_database", {
-	binding: text("binding").primaryKey(),
-	databaseId: text("database_id").notNull().unique(),
-	deployed: integer("deployed", { mode: "boolean" }).notNull().default(false),
-});

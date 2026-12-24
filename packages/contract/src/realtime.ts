@@ -63,7 +63,8 @@ export type LiveTown = z.infer<typeof liveTown>;
 export const townSnapshot = z.record(postId, liveTown.shape.count);
 export type TownSnapshot = z.infer<typeof townSnapshot>;
 
-const observer = z.object({ self: z.null(), peers: z.tuple([]) });
+const about = { channelId: channelId.optional() };
+const observer = z.object({ ...about, self: z.null(), peers: z.tuple([]) });
 const townEvent = z.union([
 	observer.extend({
 		type: z.literal("town"),
@@ -73,6 +74,7 @@ const townEvent = z.union([
 	observer.extend({ type: z.literal("town"), ...liveTown.shape }),
 	liveTown
 		.extend({
+			...about,
 			type: z.literal("town"),
 			self: participant.shape.id,
 			peers: participant.array().min(1).max(callLimit),
@@ -84,14 +86,7 @@ const townEvent = z.union([
 ]);
 
 export const roomEvent = z.union([
-	z.object({
-		type: z.enum([
-			"feed.changed",
-			"workspace.changed",
-			"workspace.removed",
-			"dm.changed",
-		]),
-	}),
+	z.object({ type: z.literal("workspace.removed") }),
 	townEvent,
 	z.object({ type: z.literal("iceServers"), servers: iceServers }),
 	z.object({ type: z.literal("denied"), reason: z.string() }),

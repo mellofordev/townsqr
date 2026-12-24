@@ -6,6 +6,8 @@
 
 @import "@fontsource-variable/inter/opsz.css";
 
+@import "@fontsource-variable/dm-sans/opsz.css";
+
 @custom-variant dark (&:is(.dark *));
 
 :root {
@@ -87,6 +89,7 @@
 
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-brand: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-weight-normal: 430;
   --font-weight-medium: 540;
   --font-weight-semibold: 620;
@@ -125,7 +128,7 @@
   --radius-2xl: 16px;
   --radius-3xl: 24px;
   --radius-4xl: 32px;
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-brand);
 }
 
 @layer base {

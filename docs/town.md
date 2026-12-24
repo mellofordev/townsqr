@@ -8,16 +8,16 @@ Imagine Alex opens a Town in #general and Sam joins. Three systems share the wor
 
 | System | Job | Lifetime |
 | --- | --- | --- |
-| Workspace D1 | Stores Alex’s Town post, replies and reactions. Checks who can see the channel. | The message can outlive the call. |
-| WorkspaceRoom | Coordinates membership and pairs browsers over WebSockets. | A Town lasts while at least one participant socket remains. |
+| Workspace object storage | Stores Alex’s Town post, replies and reactions. Checks who can see the channel. | The message can outlive the call. |
+| Workspace object sockets | Coordinate membership and pair browsers over WebSockets. | A Town lasts while at least one participant socket remains. |
 | WebRTC in each browser | Captures and plays media. Negotiates a network path for each pair. | Capture lasts until the user stops it or leaves. |
 
 ```mermaid
 sequenceDiagram
     participant A as Alex
     participant W as Worker
-    participant R as WorkspaceRoom
-    participant D as D1
+    participant R as Workspace object
+    participant D as Workspace tables
     participant S as Sam
     A->>W: Open WebSocket for #general
     W->>R: Verified session and membership
@@ -47,12 +47,12 @@ The arrows to the room represent WebSocket messages over the connections accepte
 ## Read the code in this order
 
 1. **Start from the composer.** [TownButton](../apps/web/src/features/town/live-room.tsx) calls [useCall](../apps/web/src/features/town/use-call.ts). The browser requests a microphone. Only after the socket opens and permission succeeds does it send a start or join command. Starting sends a separate invitation and leaves the current draft untouched.
-2. **Find the room.** The client first asks [realtime.ticket](../apps/api/src/modules/realtime/procedures.ts) for a signed one-minute ticket. The [Worker](../apps/api/src/index.ts) routes the upgrade to [upgrade](../apps/api/src/modules/realtime/gateway.ts), which verifies the ticket, the session and the membership. `getByName(workspace.id)` selects one Durable Object for this workspace. It tags each channel socket with its original channel ID.
-3. **Create one invitation.** [WorkspaceRoom](../apps/api/src/modules/realtime/room.ts) checks [access](../apps/api/src/modules/realtime/town-access.ts), reserves the channel during the database write and inserts a post with the Town flag. Joining requires that exact live post ID. Typing “Started a Town” in an ordinary message cannot create an invitation. A second start cannot create a competing live Town.
-4. **Keep the feed current.** Each participant socket carries its Town post ID and peer state as a [WebSocket attachment](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). These survive object hibernation. A join or departure triggers a feed refresh. The [post procedures](../apps/api/src/modules/posts/procedures.ts) reads visible posts from D1 and adds counts from the room’s private snapshot. The header also gets the current channel count directly. Only participants get names and media states. Once the last person leaves, the message shows **Town ended**.
+2. **Find the room.** The client first asks [realtime.ticket](../apps/api/src/modules/realtime/procedures.ts) for a signed one-minute ticket. The [Worker](../apps/api/src/index.ts) routes the upgrade to [upgrade](../apps/api/src/modules/realtime/gateway.ts), which verifies the ticket, the session and the membership. `getByName(workspace.id)` selects one Durable Object for this workspace. It tags each call socket with its channel ID.
+3. **Create one invitation.** The workspace object's [Room](../apps/api/src/modules/realtime/room.ts) checks [access](../apps/api/src/modules/realtime/town-access.ts), then checks for a live Town and inserts a post with the Town flag in one synchronous step. Joining requires that exact live post ID. Typing “Started a Town” in an ordinary message cannot create an invitation. A second start cannot create a competing live Town.
+4. **Keep the feed current.** Each participant socket carries its Town post ID and peer state as a [WebSocket attachment](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). These survive object hibernation. A join or departure records a `town.changed` count, which feeds patch in place. The [feed operation](../apps/api/src/modules/posts/operations.ts) reads visible posts and adds counts from the room’s snapshot, in the same object. The header gets the current channel count from the workspace socket, which watches the open channel. Only participants get names and media states. Once the last person leaves, the message shows **Town ended**.
 5. **Connect the browsers.** In [CallMedia](../apps/web/src/features/town/call/media.ts), each pair compares its random peer IDs. The lower ID sends an offer describing media formats. The other side answers. Both exchange ICE candidates, possible network addresses for reaching one another. The room forwards each [signaling message](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Signaling_and_video_calling) to its specific recipient in that channel. A stalled connection gets up to two [ICE restarts](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/restartIce).
 6. **Control the media.** The offer reserves two [video transceivers](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/addTransceiver), one for camera and one for screen. Each has a sender and a receiver. The browser uses [replaceTrack](https://developer.mozilla.org/en-US/docs/Web/API/RTCRtpSender/replaceTrack) to switch each source independently. Late joiners receive active sources when their connection is ready. The [screen picker](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia) is opened only by **Share screen** on supported browsers. Screen sharing sends video only. Muting disables the microphone track, leaving the camera and screen alone.
-7. **Switch channels.** The [workspace layout](../apps/web/src/routes/$workspace/route.tsx) keeps the media and the participation socket alive. The [page socket](../apps/web/src/store/room.ts) follows the channel you are viewing. If Alex goes to #design, Sam still hears Alex and #design members gain no access to #general. The [bottom bar](../apps/web/src/features/town/town-dock.tsx) links back to #general.
+7. **Switch channels.** The [workspace layout](../apps/web/src/routes/$workspace/route.tsx) keeps the media and the participation socket alive. The [workspace socket](../apps/web/src/store/room.ts) stays open and subscribes to the channel you are viewing. If Alex goes to #design, Sam still hears Alex and #design members gain no access to #general. The [bottom bar](../apps/web/src/features/town/town-dock.tsx) links back to #general.
 8. **Leave safely.** Leaving closes peer connections and stops capture, including devices that finish opening after cancellation. A page reload, sign-out, workspace switch or loss of the participation socket requires an explicit rejoin. Access changes can disconnect a member even while viewing another channel. The room rechecks active permissions every minute.
 
 ## Distributed cameras and screen sharing

@@ -266,3 +266,18 @@ export const readState = sqliteTable("read_state", {
 	memberId: text("member_id").primaryKey(),
 	seenAt: timestampNow("seen_at"),
 });
+
+// Every committed change in order. Sockets catch up from a sequence number,
+// and each row names who may see it: listed members, a channel's readers, or everyone.
+export const changeLog = sqliteTable(
+	"change_log",
+	{
+		seq: integer("seq").primaryKey({ autoIncrement: true }),
+		at: integer("at").notNull(),
+		kind: text("kind").notNull(),
+		channelId: text("channel_id").$type<ChannelId>(),
+		members: text("members", { mode: "json" }).$type<string[]>(),
+		data: text("data", { mode: "json" }).notNull(),
+	},
+	(table) => [index("change_log_at_idx").on(table.at)],
+);

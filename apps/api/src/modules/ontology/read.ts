@@ -15,8 +15,8 @@ import {
 	organizationChannel,
 	post,
 } from "#/db/schema/workspace.ts";
+import type { WorkspaceScope } from "#/engine/scope.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
-import type { WorkspaceScope } from "#/modules/workspaces/membership.ts";
 import {
 	type Membership,
 	visibleChannel,

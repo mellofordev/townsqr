@@ -1,21 +1,25 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { AppEnv } from "#/core/env.ts";
-import { getCoreDb, getWorkspaceDb } from "#/db/client.ts";
+import { getCoreDb } from "#/db/client.ts";
 import { organization, organizationMember, session } from "#/db/schema/core.ts";
 import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
+import type { WorkspaceDb } from "#/engine/storage.ts";
 import type { Viewer } from "#/modules/realtime/protocol.ts";
 import { canManageWorkspace } from "#/modules/workspaces/permissions.ts";
 
-// One workspace per Durable Object. A full Town needs the same three D1 reads
-// as a single join, even when many participants need their access rechecked.
-export async function townAccessBatch(env: AppEnv, viewers: Viewer[]) {
+// A full Town needs the same two reads as a single join, even when many
+// participants need their access rechecked.
+export async function townAccessBatch(
+	env: AppEnv,
+	db: WorkspaceDb,
+	viewers: Viewer[],
+) {
 	const first = viewers[0];
 	if (!first) return [];
 	const sessions = JSON.stringify(viewers.map((v) => v.sessionId));
 	const members = await getCoreDb(env)
 		.select({
 			id: organization.id,
-			databaseBinding: organization.databaseBinding,
 			memberId: organizationMember.id,
 			userId: organizationMember.userId,
 			memberRole: organizationMember.role,
@@ -37,7 +41,6 @@ export async function townAccessBatch(env: AppEnv, viewers: Viewer[]) {
 		);
 	if (!members[0]) return [];
 	const bySession = new Map(members.map((m) => [m.sessionId, m]));
-	const db = await getWorkspaceDb(env, members[0]);
 	const channels = JSON.stringify(viewers.map((v) => v.channelId));
 	const ids = JSON.stringify(members.map((m) => m.memberId));
 	const grants = await db
@@ -72,10 +75,10 @@ export async function townAccessBatch(env: AppEnv, viewers: Viewer[]) {
 					canManageWorkspace(membership.memberRole) ||
 					g.member === membership.memberId),
 		);
-		return allowed ? { db, membership } : null;
+		return allowed ? { membership } : null;
 	});
 }
 
-export async function townAccess(env: AppEnv, viewer: Viewer) {
-	return (await townAccessBatch(env, [viewer]))[0] ?? null;
+export async function townAccess(env: AppEnv, db: WorkspaceDb, viewer: Viewer) {
+	return (await townAccessBatch(env, db, [viewer]))[0] ?? null;
 }

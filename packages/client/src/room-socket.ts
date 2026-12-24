@@ -1,10 +1,10 @@
 import type { ChannelId, WorkspaceId } from "@townsqr/contract/model";
+import { type Command, decodeFrame } from "@townsqr/contract/realtime";
 import {
-	type Command,
-	decodeFrame,
-	type RoomEvent,
-	roomEvent,
-} from "@townsqr/contract/realtime";
+	type ServerEvent,
+	type SyncCommand,
+	serverEvent,
+} from "@townsqr/contract/sync";
 
 type Subscription = {
 	workspaceId: WorkspaceId;
@@ -14,14 +14,14 @@ type Subscription = {
 		channelId: ChannelId | null;
 	}) => Promise<string>;
 	onOpen: () => void;
-	onEvent: (event: RoomEvent) => void;
+	onEvent: (event: ServerEvent) => void;
 	onClose: (code: number) => void;
 };
 
 export type RoomSocket = ReturnType<typeof openRoomSocket>;
 
-// Feed observers reconnect. A call ends on disconnect and must be rejoined
-// explicitly. The transport only owns the frame format and heartbeat.
+// The workspace socket reconnects. A call ends on disconnect and must be
+// rejoined explicitly. The transport only owns the frame format and heartbeat.
 export function openRoomSocket({
 	workspaceId,
 	channelId,
@@ -78,7 +78,7 @@ export function openRoomSocket({
 				if (closed) return;
 				lastSeen = Date.now();
 				if (data === "pong") return;
-				const event = decodeFrame(roomEvent, data);
+				const event = decodeFrame(serverEvent, data);
 				if (!event) return finish(4002);
 				onEvent(event);
 			};
@@ -90,7 +90,7 @@ export function openRoomSocket({
 	return {
 		close,
 		isOpen,
-		send(command: Command) {
+		send(command: Command | SyncCommand) {
 			if (isOpen()) ws?.send(JSON.stringify(command));
 		},
 	};

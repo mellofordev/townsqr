@@ -4,7 +4,6 @@ import { type RequestContext, requireSession } from "#/core/context.ts";
 import { appError } from "#/core/errors.ts";
 import { os } from "#/core/procedure.ts";
 import type { CoreDatabase } from "#/db/client.ts";
-import { getWorkspaceDb } from "#/db/client.ts";
 import {
 	activeWorkspace,
 	organization,
@@ -12,10 +11,9 @@ import {
 	user,
 	workspaceInvitation,
 } from "#/db/schema/core.ts";
-import { organizationChannel } from "#/db/schema/workspace.ts";
+import { callerFor, callWorkspace, workspaceChanged } from "#/engine/client.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
 import { workspacePeople } from "#/modules/members/people.ts";
-import { notify } from "#/modules/realtime/room-client.ts";
 import { destroyWorkspace } from "#/modules/workspaces/destroy.ts";
 import { logoFor, saveWorkspaceLogo } from "#/modules/workspaces/logo.ts";
 import {
@@ -25,7 +23,6 @@ import {
 import {
 	assertCanManageWorkspace,
 	canManageWorkspace,
-	visibleChannel,
 } from "#/modules/workspaces/permissions.ts";
 import { provisionWorkspace } from "#/modules/workspaces/provision.ts";
 
@@ -93,11 +90,7 @@ async function joinWithCode(ctx: RequestContext, inviteCode: string) {
 			),
 		);
 	const [workspace] = await ctx.core
-		.select({
-			id: organization.id,
-			slug: organization.slug,
-			databaseBinding: organization.databaseBinding,
-		})
+		.select({ id: organization.id, slug: organization.slug })
 		.from(organization)
 		.where(eligible(new Date()));
 	const invalid = () =>
@@ -107,10 +100,9 @@ async function joinWithCode(ctx: RequestContext, inviteCode: string) {
 			"This invite is unavailable for your account.",
 		);
 	if (!workspace) throw invalid();
-	await getWorkspaceDb(ctx.env, workspace);
 
 	// Recheck the link inside the batch in case it was disabled, used or
-	// revoked during the binding check. Rejoining preserves an existing role.
+	// revoked since it was read. Rejoining preserves an existing role.
 	const valid = and(eq(organization.id, workspace.id), eligible(new Date()));
 	const [joined, selected] = await ctx.core.batch([
 		ctx.core
@@ -153,15 +145,7 @@ async function joinWithCode(ctx: RequestContext, inviteCode: string) {
 		),
 	]);
 	if (!selected.length) throw invalid();
-	if (joined.length) {
-		await notify(
-			{
-				id: workspaceId.parse(workspace.id),
-				databaseBinding: workspace.databaseBinding,
-			},
-			{ type: "workspace.changed" },
-		);
-	}
+	if (joined.length) await workspaceChanged(ctx.env, workspace.id);
 	return {
 		organizationId: workspaceId.parse(workspace.id),
 		slug: workspace.slug,
@@ -175,17 +159,10 @@ export const workspaces = {
 	get: os.workspaces.get.handler(async ({ input, context: { ctx } }) => {
 		const { user } = requireSession(ctx);
 		const workspace = await requireWorkspace(ctx, { slug: input.slug });
-		const db = await getWorkspaceDb(ctx.env, workspace);
-		const channels = await db
-			.select({
-				id: organizationChannel.id,
-				name: organizationChannel.name,
-				slug: organizationChannel.slug,
-				restricted: organizationChannel.restricted,
-			})
-			.from(organizationChannel)
-			.where(visibleChannel(workspace))
-			.orderBy(asc(organizationChannel.name));
+		const channels = await callWorkspace(
+			ctx.env,
+			callerFor(ctx, workspace),
+		).run("workspaces.channels", undefined);
 		const manager = canManageWorkspace(workspace.memberRole);
 		return {
 			id: workspace.id,
@@ -205,7 +182,7 @@ export const workspaces = {
 			channels,
 		};
 	}),
-	// One workspace per account while capacity is provisioned by hand.
+	// An account creates at most one workspace.
 	create: os.workspaces.create.handler(async ({ input, context: { ctx } }) => {
 		const { user } = requireSession(ctx);
 		const { items, defaultSlug } = await memberships(ctx.core, user.id);
@@ -285,7 +262,7 @@ export const workspaces = {
 			.update(organization)
 			.set({ name: input.name, updatedAt: new Date() })
 			.where(eq(organization.id, workspace.id));
-		await notify(workspace, { type: "workspace.changed" });
+		await workspaceChanged(ctx.env, workspace.id);
 	}),
 	setLogo: os.workspaces.setLogo.handler(({ input, context: { ctx } }) =>
 		saveWorkspaceLogo(ctx, input),

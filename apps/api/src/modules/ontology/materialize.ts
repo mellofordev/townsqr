@@ -2,9 +2,10 @@ import type { PostId } from "@townsqr/contract/model";
 import type { NodeId } from "@townsqr/contract/ontology";
 import type { Mention } from "@townsqr/contract/posts";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { type CoreDatabase, statement, type WorkspaceDb } from "#/db/client.ts";
+import type { CoreDatabase } from "#/db/client.ts";
 import { organizationMember } from "#/db/schema/core.ts";
 import { entity, node, post } from "#/db/schema/workspace.ts";
+import type { WorkspaceDb } from "#/engine/storage.ts";
 
 export type Source = {
 	id: PostId;
@@ -49,7 +50,6 @@ const personFor = (column: unknown) =>
 	sql`(select ${entity.id} from ${entity} where ${entity.type} = 'person' and ${entity.refId} = ${column})`;
 
 export function nodeStatements(
-	db: WorkspaceDb,
 	sources: readonly Source[],
 	users: Map<string, string>,
 ) {
@@ -76,17 +76,12 @@ export function nodeStatements(
 	);
 	const thread = sql`coalesce(${post.rootId}, ${post.id})`;
 	return [
-		statement(
-			db,
-			sql`
+		sql`
 			insert into ${entity} (id, type, ref_id)
 			select value ->> 'id', 'person', value ->> 'ref' from json_each(${entities}) where true
 			on conflict (type, ref_id) do nothing
 		`,
-		),
-		statement(
-			db,
-			sql`
+		sql`
 			insert into ${node} (id, kind, post_id, channel_id, thread_id, author_id, modality, text, created_at)
 			select ${post.id},
 				case when ${post.town} then 'town' when ${post.parentId} is null then 'post' else 'reply' end,
@@ -95,10 +90,7 @@ export function nodeStatements(
 			from ${post} where ${live}
 			on conflict (id) do nothing
 		`,
-		),
-		statement(
-			db,
-			sql`
+		sql`
 			insert into ${node} (id, kind, post_id, channel_id, thread_id, author_id, modality, text, created_at)
 			select file.value ->> 'id', 'artifact', ${post.id}, ${post.channelId}, ${thread},
 				${personFor(post.authorId)},
@@ -111,10 +103,7 @@ export function nodeStatements(
 			from ${post}, json_each(${post.attachments}) file where ${live}
 			on conflict (id) do nothing
 		`,
-		),
-		statement(
-			db,
-			sql`
+		sql`
 			insert into link (from_id, to_id, type, origin)
 			select ${post.id}, ${post.parentId}, 'reply_to', 'structural' from ${post}
 			where ${live}
@@ -122,10 +111,7 @@ export function nodeStatements(
 				and exists (select 1 from ${node} where ${node.id} = ${post.parentId})
 			on conflict do nothing
 		`,
-		),
-		statement(
-			db,
-			sql`
+		sql`
 			insert into link (from_id, to_id, type, origin)
 			select ${post.id}, file.value ->> 'id', 'attaches', 'structural'
 			from ${post}, json_each(${post.attachments}) file
@@ -134,10 +120,7 @@ export function nodeStatements(
 				and exists (select 1 from ${node} where ${node.id} = file.value ->> 'id')
 			on conflict do nothing
 		`,
-		),
-		statement(
-			db,
-			sql`
+		sql`
 			insert into link (from_id, to_id, type, origin)
 			select value ->> 'from', value ->> 'to', 'links_to', 'structural'
 			from json_each(${JSON.stringify(links)})
@@ -145,17 +128,13 @@ export function nodeStatements(
 				and exists (select 1 from ${node} where ${node.id} = value ->> 'to')
 			on conflict do nothing
 		`,
-		),
-		statement(
-			db,
-			sql`
+		sql`
 			insert into node_mention (node_id, person_id)
 			select value ->> 'node', ${personFor(sql`value ->> 'user'`)}
 			from json_each(${JSON.stringify(mentions)})
 			where exists (select 1 from ${node} where ${node.id} = value ->> 'node')
 			on conflict do nothing
 		`,
-		),
 	];
 }
 

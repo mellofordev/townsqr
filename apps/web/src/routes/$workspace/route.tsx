@@ -6,7 +6,7 @@ import {
 	redirect,
 	useMatches,
 } from "@tanstack/react-router";
-import { workspaceOptions } from "@townsqr/client/workspace";
+import { isWorkspaceGone, workspaceOptions } from "@townsqr/client/workspace";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { DirectNavigation } from "#/features/dm/contact-list.tsx";
 import { SettingsNavigation } from "#/features/settings/layout.tsx";
@@ -26,8 +26,9 @@ export const Route = createFileRoute("/$workspace")({
 				workspaceOptions(api, user.id, params.workspace),
 			);
 			return { workspace };
-		} catch {
-			throw redirect({ to: "/" });
+		} catch (error) {
+			if (isWorkspaceGone(error)) throw redirect({ to: "/" });
+			throw error;
 		}
 	},
 	component: WorkspaceLayout,
@@ -35,11 +36,11 @@ export const Route = createFileRoute("/$workspace")({
 
 function WorkspaceLayout() {
 	const { workspace: initial } = Route.useRouteContext();
-	const { data: workspace, isError } = useQuery({
+	const { data: workspace, error } = useQuery({
 		...workspaceOptions(api, initial.user.id, initial.slug),
 		initialData: initial,
 	});
-	if (isError) return <Navigate to="/" replace />;
+	if (isWorkspaceGone(error)) return <Navigate to="/" replace />;
 	return (
 		<WorkspaceSession
 			key={JSON.stringify([workspace.user.id, workspace.id])}

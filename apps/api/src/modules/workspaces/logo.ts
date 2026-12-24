@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createRequestContext, type RequestContext } from "#/core/context.ts";
 import { appError } from "#/core/errors.ts";
 import { organization } from "#/db/schema/core.ts";
-import { notify } from "#/modules/realtime/room-client.ts";
+import { workspaceChanged } from "#/engine/client.ts";
 import {
 	readThumbnail,
 	replaceThumbnail,
@@ -82,7 +82,7 @@ export async function saveWorkspaceLogo(
 			return !!updated;
 		},
 	});
-	await notify(workspace, { type: "workspace.changed" });
+	await workspaceChanged(ctx.env, workspace.id);
 }
 
 export async function serveWorkspaceLogo(request: Request) {

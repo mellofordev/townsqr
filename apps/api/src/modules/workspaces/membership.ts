@@ -2,7 +2,7 @@ import { type WorkspaceId, workspaceId } from "@townsqr/contract/model";
 import { and, eq } from "drizzle-orm";
 import { type RequestContext, requireSession } from "#/core/context.ts";
 import { appError } from "#/core/errors.ts";
-import { type CoreDatabase, getWorkspaceDb } from "#/db/client.ts";
+import type { CoreDatabase } from "#/db/client.ts";
 import {
 	activeWorkspace,
 	organization,
@@ -14,7 +14,6 @@ export type WorkspaceTarget = { id: WorkspaceId } | { slug: string };
 const workspaceFields = {
 	id: organization.id,
 	slug: organization.slug,
-	databaseBinding: organization.databaseBinding,
 	inviteCode: organization.inviteCode,
 	sharedInvitesEnabled: organization.sharedInvitesEnabled,
 	memberId: organizationMember.id,
@@ -23,8 +22,7 @@ const workspaceFields = {
 	logoId: organization.logoId,
 };
 
-// The client names a workspace by ID or slug, never by database binding.
-// Membership is checked in the same query.
+// Membership is checked in the same query that resolves the workspace.
 export async function findMembership(
 	core: CoreDatabase,
 	userId: string,
@@ -66,23 +64,14 @@ export async function requireWorkspace(
 	return workspace;
 }
 
-export async function openWorkspace(
-	ctx: RequestContext,
-	organizationId: WorkspaceId,
-) {
-	const workspace = await requireWorkspace(ctx, { id: organizationId });
-	const db = await getWorkspaceDb(ctx.env, workspace);
-	return { db, core: ctx.core, workspace, user: requireSession(ctx).user };
-}
-
-export type WorkspaceScope = Awaited<ReturnType<typeof openWorkspace>>;
-export type WorkspaceContext = WorkspaceScope["workspace"];
+export type WorkspaceContext = NonNullable<
+	Awaited<ReturnType<typeof findMembership>>
+>;
 
 export async function activeMemberships(core: CoreDatabase, userId: string) {
 	const rows = await core
 		.select({
 			id: organization.id,
-			databaseBinding: organization.databaseBinding,
 			memberId: organizationMember.id,
 		})
 		.from(organizationMember)

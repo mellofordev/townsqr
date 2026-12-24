@@ -4,14 +4,9 @@ import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type RequestContext, requireSession } from "#/core/context.ts";
 import { appError } from "#/core/errors.ts";
-import { newChannelId, newInviteCode } from "#/core/ids.ts";
-import { bindWorkspace, workspaceBindings } from "#/db/client.ts";
+import { newInviteCode } from "#/core/ids.ts";
 import { organization, organizationMember } from "#/db/schema/core.ts";
-import {
-	organizationChannel,
-	workspaceIdentity,
-} from "#/db/schema/workspace.ts";
-import { wipeWorkspaceDatabase } from "#/modules/workspaces/destroy.ts";
+import { workspaceStub } from "#/engine/client.ts";
 import { selectWorkspace } from "#/modules/workspaces/membership.ts";
 
 type WorkspaceSetup = z.infer<typeof newWorkspace>;
@@ -37,26 +32,17 @@ async function reserve(
 	owner: string,
 	setup: WorkspaceSetup,
 ) {
-	// Pick and claim a deployed binding in one statement. A retry with a pending
-	// reservation hits the unique creator index and resumes the original setup.
-	const available = workspaceBindings(ctx.env);
-	const inviteCode = newInviteCode();
+	// A retry with a pending reservation hits the unique creator index and
+	// resumes the original setup.
 	const slug = await availableSlug(ctx, setup);
 	await ctx.core.run(sql`
-		INSERT INTO organization (id, slug, created_by_user_id, database_binding, name, type, invite_code)
-		SELECT ${crypto.randomUUID()}, ${slug}, ${owner}, slot.value, ${setup.name}, 'team', ${inviteCode}
-		FROM json_each(${JSON.stringify(available)}) AS slot
-		WHERE NOT EXISTS (SELECT 1 FROM organization WHERE database_binding = slot.value)
-			AND NOT EXISTS (SELECT 1 FROM organization_member WHERE user_id = ${owner})
-		LIMIT 1 ON CONFLICT DO NOTHING
+		INSERT INTO organization (id, slug, created_by_user_id, name, type, invite_code)
+		SELECT ${crypto.randomUUID()}, ${slug}, ${owner}, ${setup.name}, 'team', ${newInviteCode()}
+		WHERE NOT EXISTS (SELECT 1 FROM organization_member WHERE user_id = ${owner})
+		ON CONFLICT DO NOTHING
 	`);
-
 	const pending = await ctx.core
-		.select({
-			id: organization.id,
-			slug: organization.slug,
-			databaseBinding: organization.databaseBinding,
-		})
+		.select({ id: organization.id, slug: organization.slug })
 		.from(organization)
 		.where(
 			and(
@@ -66,14 +52,15 @@ async function reserve(
 		)
 		.get();
 	if (pending) return pending;
-
 	throw appError(
-		"WORKSPACE_UNAVAILABLE",
-		503,
-		"No workspace database is available. Ask the operator to add capacity.",
+		"WORKSPACE_FORBIDDEN",
+		403,
+		"This account already belongs to a workspace.",
 	);
 }
 
+// The workspace object seeds its own tables before core activates the
+// workspace. If activation fails, a retry resumes with the same object.
 export async function provisionWorkspace(
 	ctx: RequestContext,
 	setup: WorkspaceSetup,
@@ -81,43 +68,10 @@ export async function provisionWorkspace(
 	const { user } = requireSession(ctx);
 	const workspace = await reserve(ctx, user.id, setup);
 	const organizationId = workspace.id;
-	const db = bindWorkspace(ctx.env, workspace.databaseBinding);
-	let [identity] = await db.select().from(workspaceIdentity);
-	if (identity && identity.organizationId !== organizationId) {
-		const assigned = await ctx.core
-			.select({ id: organization.id })
-			.from(organization)
-			.where(eq(organization.id, identity.organizationId))
-			.get();
-		if (assigned)
-			throw appError(
-				"WORKSPACE_UNAVAILABLE",
-				503,
-				"Workspace database is already assigned.",
-			);
-		// Left behind by a deleted workspace whose cleanup did not finish.
-		await wipeWorkspaceDatabase(
-			ctx.env,
-			workspace.databaseBinding,
-			identity.organizationId,
-		);
-		identity = undefined;
-	}
-
-	// The identity and seed data commit together. If activation failed previously,
-	// resume from this point without creating a second set of channels.
-	if (!identity) {
-		await db.batch([
-			db.insert(workspaceIdentity).values({ organizationId }),
-			db.insert(organizationChannel).values({
-				id: newChannelId(),
-				organizationId,
-				name: "general",
-				slug: "general",
-				createdByUserId: user.id,
-			}),
-		]);
-	}
+	await workspaceStub(ctx.env, organizationId).initialize(
+		organizationId,
+		user.id,
+	);
 	await ctx.core.batch([
 		ctx.core
 			.update(organization)
@@ -139,6 +93,5 @@ export async function provisionWorkspace(
 			.onConflictDoNothing(),
 		selectWorkspace(ctx.core, { userId: user.id, organizationId }),
 	]);
-
 	return workspace;
 }

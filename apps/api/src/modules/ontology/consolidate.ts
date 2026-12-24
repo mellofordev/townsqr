@@ -1,26 +1,27 @@
-import type { NodeId } from "@townsqr/contract/ontology";
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { AppEnv } from "#/core/env.ts";
-import type { WorkspaceDb } from "#/db/client.ts";
 import { getCoreDb } from "#/db/client.ts";
 import { organization } from "#/db/schema/core.ts";
 import { link, node, post } from "#/db/schema/workspace.ts";
+import { workspaceStub } from "#/engine/client.ts";
+import type { WorkspaceScope } from "#/engine/scope.ts";
+import { runAll, type WorkspaceDb } from "#/engine/storage.ts";
 import {
 	decayLinks,
-	ingest,
-	openPlacement,
-	type Placement,
 	purgeVectors,
 	refreshStatus,
 	staleAfter,
 } from "./ingest.ts";
 import { mentionedUsers, nodeIdsFor, nodeStatements } from "./materialize.ts";
-import { enqueue } from "./queue.ts";
 
 const batchSize = 100;
 const day = 24 * 60 * 60 * 1000;
 
-async function adoptPosts(env: AppEnv, db: WorkspaceDb, placement: Placement) {
+async function adoptPosts(
+	env: AppEnv,
+	db: WorkspaceDb,
+	organizationId: string,
+) {
 	const sources = await db
 		.select({
 			id: post.id,
@@ -38,12 +39,8 @@ async function adoptPosts(env: AppEnv, db: WorkspaceDb, placement: Placement) {
 		.orderBy(post.id)
 		.limit(batchSize);
 	if (!sources.length) return [];
-	const users = await mentionedUsers(
-		getCoreDb(env),
-		placement.organizationId,
-		sources,
-	);
-	await db.$client.batch(nodeStatements(db, sources, users));
+	const users = await mentionedUsers(getCoreDb(env), organizationId, sources);
+	runAll(db, nodeStatements(sources, users));
 	return nodeIdsFor(
 		db,
 		sources.map((s) => s.id),
@@ -86,14 +83,19 @@ function refreshWeights(db: WorkspaceDb) {
 		);
 }
 
-export async function consolidateWorkspace(env: AppEnv, placement: Placement) {
-	const db = await openPlacement(env, placement);
-	if (!db) return;
-	const adopted = await adoptPosts(env, db, placement);
+type Maintenance = Pick<WorkspaceScope, "env" | "db" | "index"> & {
+	organizationId: string;
+};
+
+export async function consolidateWorkspace({
+	env,
+	db,
+	organizationId,
+	index,
+}: Maintenance) {
+	const adopted = await adoptPosts(env, db, organizationId);
 	const retry = await retryable(db);
-	const work: NodeId[] = [...new Set([...adopted, ...retry])];
-	if (env.KNOWLEDGE_QUEUE) await enqueue(env, placement, work);
-	else await ingest(env, placement, work);
+	await index([...new Set([...adopted, ...retry])]);
 	const decayed = await decayLinks(db).returning({ id: link.toId });
 	const aging = await db
 		.select({ id: node.id })
@@ -113,15 +115,12 @@ export async function consolidateWorkspace(env: AppEnv, placement: Placement) {
 
 export async function consolidate(env: AppEnv) {
 	const workspaces = await getCoreDb(env)
-		.select({ id: organization.id, binding: organization.databaseBinding })
+		.select({ id: organization.id })
 		.from(organization)
 		.where(eq(organization.state, "active"));
 	for (const workspace of workspaces) {
 		try {
-			await consolidateWorkspace(env, {
-				organizationId: workspace.id,
-				binding: workspace.binding,
-			});
+			await workspaceStub(env, workspace.id).consolidate();
 		} catch (error) {
 			console.warn("Knowledge consolidation failed", workspace.id, error);
 		}

@@ -7,6 +7,7 @@ import {
 	MoonIcon,
 	PlusIcon,
 	SignOutIcon,
+	SparkleIcon,
 	SquaresFourIcon,
 	UserPlusIcon,
 } from "@phosphor-icons/react";
@@ -36,6 +37,7 @@ import {
 } from "#/components/ui/tooltip.tsx";
 import { useSignOut } from "#/hooks/use-account.ts";
 import { api } from "#/lib/api.ts";
+import { onboardingReplayEnabled } from "#/lib/feature-flags.ts";
 import { useDarkMode } from "#/store/ui.tsx";
 import { Invite } from "./invite.tsx";
 
@@ -144,6 +146,21 @@ export function ProfileMenu({ workspace, close }: MenuProps) {
 						</DropdownMenuItem>
 					)}
 					<WorkspaceSwitcher workspace={workspace} close={close} />
+					{onboardingReplayEnabled() && (
+						<DropdownMenuItem
+							render={
+								<Link
+									to="/onboarding/$step"
+									params={{ step: "profile" }}
+									state={{ intro: true }}
+									onClick={close}
+								/>
+							}
+						>
+							<SparkleIcon className="text-muted-foreground" />
+							Replay onboarding
+						</DropdownMenuItem>
+					)}
 					<DropdownMenuSeparator />
 					<DropdownMenuItem
 						closeOnClick={false}

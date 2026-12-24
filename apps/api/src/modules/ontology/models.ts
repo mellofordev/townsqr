@@ -70,7 +70,7 @@ export function vectorId(nodeId: NodeId, chunk: number) {
 }
 
 // Vectorize rejects filters over 2048 bytes. Larger channel lists are
-// filtered by D1 after the query instead.
+// filtered against the workspace's tables after the query instead.
 const maxFilteredChannels = 40;
 
 export function vectorStore(env: AppEnv) {

@@ -6,7 +6,6 @@ import { type RequestContext, requireSession } from "#/core/context.ts";
 import { appError } from "#/core/errors.ts";
 import { newInviteCode } from "#/core/ids.ts";
 import { os } from "#/core/procedure.ts";
-import { getWorkspaceDb } from "#/db/client.ts";
 import {
 	activeWorkspace,
 	organization,
@@ -14,12 +13,19 @@ import {
 	user,
 	workspaceInvitation,
 } from "#/db/schema/core.ts";
-import { channelMember } from "#/db/schema/workspace.ts";
+import {
+	callerFor,
+	callWorkspace,
+	memberChanged,
+	workspaceChanged,
+} from "#/engine/client.ts";
 import { appOrigin, sendEmail } from "#/modules/email/send.ts";
 import { invitationEmail } from "#/modules/email/templates.ts";
 import { workspaceRoster } from "#/modules/members/people.ts";
-import { notify } from "#/modules/realtime/room-client.ts";
-import { requireWorkspace } from "#/modules/workspaces/membership.ts";
+import {
+	requireWorkspace,
+	type WorkspaceContext,
+} from "#/modules/workspaces/membership.ts";
 import {
 	assertCanManageWorkspace,
 	canManageWorkspace,
@@ -31,12 +37,16 @@ async function requireManager(ctx: RequestContext, id: WorkspaceId) {
 	return { core: ctx.core, env: ctx.env, workspace };
 }
 
+function channelGrants(ctx: RequestContext, workspace: WorkspaceContext) {
+	return callWorkspace(ctx.env, callerFor(ctx, workspace)).run(
+		"members.grants",
+		undefined,
+	);
+}
+
 const access = os.members.access.handler(
 	async ({ input: data, context: { ctx } }) => {
-		const { core, env, workspace } = await requireManager(
-			ctx,
-			data.organizationId,
-		);
+		const { core, workspace } = await requireManager(ctx, data.organizationId);
 		const [members, invitations, grants] = await Promise.all([
 			workspaceRoster(core, workspace),
 			core
@@ -55,9 +65,7 @@ const access = os.members.access.handler(
 					),
 				)
 				.orderBy(desc(workspaceInvitation.createdAt)),
-			getWorkspaceDb(env, workspace).then((db) =>
-				db.select().from(channelMember),
-			),
+			channelGrants(ctx, workspace),
 		]);
 		// Read grants once for the whole card, even with many restricted channels.
 		const channels = new Map<string, string[]>();
@@ -204,7 +212,7 @@ const changeSharedInvite = os.members.changeSharedInvite.handler(
 				409,
 				"Shared invite settings have changed. Refresh and try again.",
 			);
-		await notify(workspace, { type: "workspace.changed" });
+		await workspaceChanged(ctx.env, workspace.id);
 	},
 );
 
@@ -240,10 +248,7 @@ const changeRole = os.members.changeRole.handler(
 			.where(where)
 			.returning({ id: organizationMember.id });
 		if (!updated) throw missingMember();
-		await notify(workspace, {
-			type: "workspace.changed",
-			roleChanged: updated.id,
-		});
+		await memberChanged(ctx.env, workspace.id, updated.id, data.role);
 	},
 );
 
@@ -274,10 +279,7 @@ const remove = os.members.remove.handler(
 				.onConflictDoNothing(),
 		]);
 		if (!removed) throw missingMember();
-		await notify(workspace, {
-			type: "workspace.changed",
-			removedMember: removed.id,
-		});
+		await memberChanged(ctx.env, workspace.id, removed.id, null);
 	},
 );
 

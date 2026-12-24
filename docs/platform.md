@@ -17,7 +17,7 @@ The [Worker](../apps/api/src/index.ts) serves the built SPA as static assets and
 | --- | --- |
 | `/api/rpc/*` | oRPC procedures from the [contract](../packages/contract/src/contract.ts) |
 | `/api/auth/*` | Better Auth |
-| `/api/realtime?ticket=…` | Workspace WebSocket, routed to the `WorkspaceRoom` Durable Object |
+| `/api/realtime?ticket=…` | Workspace WebSocket, routed to the workspace's `Workspace` Durable Object |
 | `/api/attachments`, `/api/avatar`, `/api/workspace-logo` | Authorized media reads from R2 |
 
 Unknown paths fall back to `index.html`, so deep links load the SPA. In development the Cloudflare Vite plugin runs the same Worker, which keeps one origin and one set of cookies.
@@ -53,7 +53,7 @@ WebSockets cannot carry custom headers from every runtime. A client calls `realt
 
 1. Create the API with the deployed origin and a header function that returns the bearer token.
 2. Reuse the query options from `@townsqr/client` with your QueryClient. They take the API as their first argument.
-3. Open the workspace socket with `openRoomSocket({ connect })`, where `connect` exchanges a ticket for `realtimeUrl(baseUrl, ticket)`.
+3. Open the workspace sync engine with `openWorkspaceSync({ client, connect, … })`, where `connect` exchanges a ticket for `realtimeUrl(baseUrl, ticket)`. It keeps your query caches current from the change stream.
 4. Map routes to the same paths as `links`.
 
 The client package has no DOM or browser-storage dependencies. Biome blocks them in `packages/*`.

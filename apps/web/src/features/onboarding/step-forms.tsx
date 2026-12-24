@@ -6,7 +6,7 @@ import {
 	PlusIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
 import { hasErrorCode } from "@townsqr/contract/errors";
 import { links } from "@townsqr/contract/links";
@@ -591,20 +591,23 @@ export function StepDots({
 	step: OnboardingStep;
 	steps: readonly OnboardingStep[];
 }) {
+	const navigate = useNavigate();
 	return (
 		<nav
 			aria-label="Onboarding steps"
 			className="absolute inset-x-0 bottom-8 flex justify-center gap-1.5"
 		>
 			{steps.map((item, i) => (
-				<Link
+				<button
 					key={item}
-					to="/onboarding/$step"
-					params={{ step: item }}
+					type="button"
+					onClick={() =>
+						void navigate({ to: "/onboarding/$step", params: { step: item } })
+					}
 					aria-label={`Step ${i + 1} of ${steps.length}`}
 					aria-current={item === step ? "step" : undefined}
 					className={cn(
-						"ob-dot h-1.5 rounded-full",
+						"ob-dot h-1.5 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
 						item === step
 							? "w-5 bg-foreground/80"
 							: "w-1.5 bg-foreground/20 hover:bg-foreground/45",

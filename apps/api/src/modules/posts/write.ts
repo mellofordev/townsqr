@@ -2,10 +2,11 @@ import type { ChannelId, PostId } from "@townsqr/contract/model";
 import type { PostTarget } from "@townsqr/contract/posts";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { newPostId } from "#/core/ids.ts";
-import { statement } from "#/db/client.ts";
 import { organizationChannel, post } from "#/db/schema/workspace.ts";
+import type { PostRecord } from "#/engine/changes.ts";
+import type { WorkspaceScope } from "#/engine/scope.ts";
+import { runAll } from "#/engine/storage.ts";
 import { nodeStatements } from "#/modules/ontology/materialize.ts";
-import type { WorkspaceScope } from "#/modules/workspaces/membership.ts";
 import {
 	type Membership,
 	visibleChannel,
@@ -62,7 +63,7 @@ export function findDestination({ db, workspace }: Writer, target: PostTarget) {
 	return db.select({ id: fields.channelId }).from(table).where(where).get();
 }
 
-export async function insertPost(
+export function insertPost(
 	{ db, workspace, user }: Writer,
 	content: Content,
 	users = new Map<string, string>(),
@@ -98,13 +99,35 @@ export async function insertPost(
 		.select(source)
 		.returning({ id: post.id, channelId: post.channelId });
 	// A denied insert writes no post, so the node statements find no source row.
-	const [created] = await db.$client.batch<{
-		id: PostId;
-		channel_id: ChannelId;
-	}>([
-		statement(db, write),
-		...nodeStatements(db, [{ id, authorId: user.id, body, mentions }], users),
+	const [created] = runAll(db, [
+		write,
+		...nodeStatements([{ id, authorId: user.id, body, mentions }], users),
 	]);
-	const row = created?.results[0];
-	return row ? { id: row.id, channelId: row.channel_id } : undefined;
+	const row = created?.[0];
+	return row
+		? { id: row.id as PostId, channelId: row.channel_id as ChannelId }
+		: undefined;
+}
+
+// The new post as every reader's feed shows it, for the change log.
+export function createdPost(
+	db: WorkspaceScope["db"],
+	id: PostId,
+	author: { memberId: string; image?: string },
+): PostRecord {
+	const row = db.select().from(post).where(eq(post.id, id)).get();
+	if (!row) throw new Error("The new post is missing.");
+	return {
+		id: row.id,
+		channelId: row.channelId,
+		parentId: row.parentId,
+		body: row.body,
+		attachments: row.attachments,
+		mentions: row.mentions,
+		authorName: row.authorName,
+		authorImage: author.image,
+		authorMemberId: author.memberId,
+		createdAt: row.createdAt.getTime(),
+		town: row.town,
+	};
 }

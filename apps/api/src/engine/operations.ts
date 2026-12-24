@@ -1,0 +1,47 @@
+import type { WorkspaceScope } from "#/engine/scope.ts";
+import { channelOperations } from "#/modules/channels/operations.ts";
+import { dmOperations } from "#/modules/dms/operations.ts";
+import { memberOperations } from "#/modules/members/operations.ts";
+import { ontologyOperations } from "#/modules/ontology/operations.ts";
+import { postOperations } from "#/modules/posts/operations.ts";
+import { workspaceOperations } from "#/modules/workspaces/operations.ts";
+
+// Everything that reads or writes a workspace's own tables runs inside its
+// object. Procedures in the Worker call these by name.
+const modules = {
+	channels: channelOperations,
+	dms: dmOperations,
+	members: memberOperations,
+	ontology: ontologyOperations,
+	posts: postOperations,
+	workspaces: workspaceOperations,
+};
+
+type Modules = typeof modules;
+type Operation = (scope: WorkspaceScope, input: never) => unknown;
+
+export type OperationName = {
+	[M in keyof Modules]: `${M}.${keyof Modules[M] & string}`;
+}[keyof Modules];
+
+type Resolve<N extends OperationName> =
+	N extends `${infer M extends keyof Modules}.${infer K}`
+		? Modules[M][K & keyof Modules[M]]
+		: never;
+
+export type OperationInput<N extends OperationName> =
+	Resolve<N> extends (scope: WorkspaceScope, input: infer I) => unknown
+		? I
+		: never;
+
+export type OperationOutput<N extends OperationName> =
+	Resolve<N> extends (...args: never[]) => infer Output
+		? Awaited<Output>
+		: never;
+
+export function operation(name: OperationName): Operation | undefined {
+	const [module, key] = name.split(".");
+	const operations: Record<string, Operation> | undefined =
+		modules[module as keyof Modules];
+	return key ? operations?.[key] : undefined;
+}

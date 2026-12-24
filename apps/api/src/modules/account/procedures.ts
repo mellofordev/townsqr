@@ -1,4 +1,3 @@
-import { workspaceId } from "@townsqr/contract/model";
 import { and, eq } from "drizzle-orm";
 import { requireSession } from "#/core/context.ts";
 import { appError } from "#/core/errors.ts";
@@ -10,8 +9,8 @@ import {
 	organizationMember,
 	user as userTable,
 } from "#/db/schema/core.ts";
+import { memberChanged } from "#/engine/client.ts";
 import { saveAvatar } from "#/modules/account/avatar.ts";
-import { notify } from "#/modules/realtime/room-client.ts";
 import {
 	deleteStoredFiles,
 	destroyWorkspace,
@@ -111,10 +110,7 @@ export const account = {
 		const [memberships, unfinished] = await Promise.all([
 			activeMemberships(core, user.id),
 			core
-				.select({
-					id: organization.id,
-					databaseBinding: organization.databaseBinding,
-				})
+				.select({ id: organization.id })
 				.from(organization)
 				.where(
 					and(
@@ -125,19 +121,13 @@ export const account = {
 		]);
 		// A setup that never activated still references the account.
 		for (const workspace of unfinished)
-			await destroyWorkspace(core, env, {
-				...workspace,
-				id: workspaceId.parse(workspace.id),
-			});
+			await destroyWorkspace(core, env, workspace);
 		// Sessions, sign-in methods, memberships and their invitations cascade.
 		await core.delete(userTable).where(eq(userTable.id, user.id));
 		await Promise.all([
 			deleteStoredFiles(env, [`avatars/${user.id}/`]),
 			...memberships.map((workspace) =>
-				notify(workspace, {
-					type: "workspace.changed",
-					removedMember: workspace.memberId,
-				}),
+				memberChanged(env, workspace.id, workspace.memberId, null),
 			),
 		]);
 	}),

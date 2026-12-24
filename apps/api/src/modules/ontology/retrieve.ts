@@ -21,7 +21,7 @@ import {
 	organizationChannel,
 	readState,
 } from "#/db/schema/workspace.ts";
-import type { WorkspaceScope } from "#/modules/workspaces/membership.ts";
+import type { WorkspaceScope } from "#/engine/scope.ts";
 import { visibleChannel } from "#/modules/workspaces/permissions.ts";
 import { embedder, vectorStore } from "./models.ts";
 import {

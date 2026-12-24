@@ -13,6 +13,7 @@ import {
 import { workspaceKeys } from "@townsqr/client/query-keys";
 import { openRoomSocket } from "@townsqr/client/room-socket";
 import { channelId, workspaceId } from "@townsqr/contract/model";
+import type { Change } from "@townsqr/contract/sync";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
@@ -24,7 +25,11 @@ import { testMessageId, testPostId } from "./ids.ts";
 
 vi.mock("#/lib/api.ts", async () => (await import("./api-mock.ts")).apiModule);
 vi.mock("@townsqr/client/room-socket", () => ({
-	openRoomSocket: vi.fn(() => ({ close: vi.fn(), isOpen: () => true })),
+	openRoomSocket: vi.fn(() => ({
+		close: vi.fn(),
+		isOpen: () => true,
+		send: vi.fn(),
+	})),
 }));
 vi.mock("#/lib/auth-client.ts", () => ({
 	authClient: {
@@ -41,6 +46,17 @@ const searchOntology = vi.mocked(api.ontology.search);
 const getDirectInbox = vi.mocked(api.dms.inbox);
 const getDirectMessages = vi.mocked(api.dms.history);
 const getFeed = vi.mocked(api.posts.feed);
+
+let seq = 0;
+function live(change: Change) {
+	seq += 1;
+	return { type: "change" as const, seq, change };
+}
+const workspaceChanged = live.bind(null, { kind: "workspace.changed" });
+function socketSends(index = 0) {
+	return vi.mocked(openRoomSocket).mock.results[index]?.value.send.mock
+		.calls as unknown[][];
+}
 const getAccountInfo = vi.mocked(api.account.get);
 const updateAvatar = vi.mocked(api.account.setAvatar);
 
@@ -135,7 +151,7 @@ test.each([
 		name: "Updated",
 	});
 	const room = vi.mocked(openRoomSocket).mock.calls[0]?.[0];
-	room?.onEvent({ type: "workspace.changed" });
+	room?.onEvent(workspaceChanged());
 	expect(
 		await screen.findByRole("button", {
 			name: "Updated workspace and account",
@@ -150,12 +166,14 @@ test("a live channel rename preserves the open thread and comment anchor", async
 	});
 	await screen.findByText("#General", { selector: "span" });
 	const room = vi.mocked(openRoomSocket).mock.calls[0]?.[0];
-	expect(room?.channelId).toBe(general.id);
+	expect(socketSends()).toContainEqual([
+		{ type: "subscribe", channelId: general.id },
+	]);
 	getWorkspaceSummary.mockResolvedValue({
 		...workspace,
 		channels: [{ ...general, name: "News", slug: "news" }],
 	});
-	room?.onEvent({ type: "workspace.changed" });
+	room?.onEvent(workspaceChanged());
 	await waitFor(() =>
 		expect(router.state.location.href).toBe(
 			`/studio/channels/news/posts/${testPostId(12)}#comment-${testPostId(14)}`,
@@ -174,14 +192,13 @@ test("channel access loss takes the reader back to the workspace feed", async ()
 		...workspace,
 		channels: [],
 	});
-	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({
-		type: "workspace.changed",
-	});
+	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent(workspaceChanged());
 	await screen.findByRole("heading", { name: "Feed" });
 	expect(router.state.location.pathname).toBe("/studio");
-	expect(
-		vi.mocked(openRoomSocket).mock.calls.at(-1)?.[0].channelId,
-	).toBeUndefined();
+	expect(socketSends().at(-1)).toEqual([
+		{ type: "subscribe", channelId: null },
+	]);
+	expect(openRoomSocket).toHaveBeenCalledTimes(1);
 });
 
 test("Files hides a revoked channel even if its previous page is still cached", async () => {
@@ -209,9 +226,7 @@ test("Files hides a revoked channel even if its previous page is still cached", 
 		...workspace,
 		channels: [],
 	});
-	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({
-		type: "workspace.changed",
-	});
+	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent(workspaceChanged());
 	await screen.findByText("No files yet");
 	expect(screen.queryByTitle("plan.pdf")).toBeNull();
 	expect(listFiles).toHaveBeenCalledTimes(2);
@@ -336,7 +351,10 @@ test.each([
 			before: testMessageId(2),
 		}),
 	);
-	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({ type: "dm.changed" });
+	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({
+		type: "reset",
+		seq: 1,
+	});
 	await screen.findByText(`Message ${refresh[1]}`);
 	await act(async () => {
 		release();
@@ -596,9 +614,7 @@ test("a live rename preserves the in-progress post for the same channel", async 
 		...workspace,
 		channels: [{ ...general, name: "News", slug: "news" }],
 	});
-	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({
-		type: "workspace.changed",
-	});
+	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent(workspaceChanged());
 	await waitFor(() =>
 		expect(router.state.location.href).toBe("/studio/channels/news"),
 	);
@@ -631,9 +647,7 @@ test("a live rename preserves the thread's navigation and reply state", async ()
 		...workspace,
 		channels: [{ ...general, name: "News", slug: "news" }],
 	});
-	vi.mocked(openRoomSocket)
-		.mock.calls.at(-1)?.[0]
-		.onEvent({ type: "workspace.changed" });
+	vi.mocked(openRoomSocket).mock.calls.at(-1)?.[0].onEvent(workspaceChanged());
 	await waitFor(() =>
 		expect(router.state.location.href).toBe(
 			`/studio/channels/news/posts/${testPostId(12)}`,
@@ -645,7 +659,7 @@ test("a live rename preserves the thread's navigation and reply state", async ()
 test.each([
 	"/studio",
 	"/studio/files",
-])("a feed change during the first read on %s is reconciled", async (url) => {
+])("a reset during the first read on %s is reconciled", async (url) => {
 	let release = () => {};
 	const gate = new Promise<void>((resolve) => {
 		release = resolve;
@@ -677,9 +691,10 @@ test.each([
 	const current = queryClient.getQueryCache().findAll({ queryKey: prefix })[0];
 	expect(current?.state.fetchStatus).toBe("fetching");
 	vi.mocked(openRoomSocket).mock.calls[0]?.[0].onEvent({
-		type: "feed.changed",
+		type: "reset",
+		seq: 1,
 	});
-	// Hold the stale response until the 100 ms socket debounce has elapsed.
+	// Hold the stale response well past the reset.
 	await act(async () => {
 		await new Promise((resolve) => setTimeout(resolve, 250));
 	});
@@ -844,19 +859,51 @@ test("deleting a workspace requires typing its URL and leaves for onboarding", a
 	});
 });
 
-test("a burst of DM events refreshes the inbox once and reconnect catches up immediately", async () => {
-	renderWorkspace("member", { url: "/studio/dm" });
-	await screen.findByRole("button", { name: "Studio workspace and account" });
-	await waitFor(() => expect(getDirectInbox).toHaveBeenCalled());
-	const before = getDirectInbox.mock.calls.length;
+test("DM changes patch the inbox without a refetch and a reconnect resumes from the last change", async () => {
+	const people = [
+		{ memberId: "bea", name: "Bea", image: undefined, latest: null },
+	];
+	getDirectInbox.mockResolvedValueOnce(people).mockResolvedValueOnce(people);
+	const { workspace, queryClient } = renderWorkspace("member", {
+		url: "/studio/dm",
+	});
+	const inbox = [
+		...workspaceKeys(workspace.user.id, workspace.id).dms,
+		"inbox",
+	];
+	await waitFor(() => expect(queryClient.getQueryData(inbox)).toBeTruthy());
+	const calls = getDirectInbox.mock.calls.length;
 	const room = vi.mocked(openRoomSocket).mock.calls[0]?.[0];
 	expect.assert(room);
-	for (let i = 0; i < 15; i++) room.onEvent({ type: "dm.changed" });
-	await waitFor(() => expect(getDirectInbox).toHaveBeenCalledTimes(before + 1));
+	act(() => {
+		room.onOpen();
+		room.onEvent({ type: "reset", seq: 4 });
+	});
+	await waitFor(() => expect(getDirectInbox).toHaveBeenCalledTimes(calls + 1));
+	const frame = live({
+		kind: "dm.created",
+		peerId: "bea",
+		message: {
+			id: testMessageId(9),
+			body: "Are you around?",
+			createdAt: Date.now(),
+			mine: false,
+		},
+	});
+	act(() => room.onEvent(frame));
+	expect(queryClient.getQueryData(inbox)).toMatchObject([
+		{ memberId: "bea", latest: { preview: "Are you around?", mine: false } },
+	]);
+	expect(getDirectInbox).toHaveBeenCalledTimes(calls + 1);
 	act(() => {
 		room.onClose(1006);
 		window.dispatchEvent(new Event("online"));
 	});
 	expect(openRoomSocket).toHaveBeenCalledTimes(2);
-	await waitFor(() => expect(getDirectInbox).toHaveBeenCalledTimes(before + 2));
+	const next = vi.mocked(openRoomSocket).mock.calls[1]?.[0];
+	act(() => next?.onOpen());
+	expect(socketSends(1)).toContainEqual([
+		{ type: "hello", since: frame.seq, channelId: null },
+	]);
+	expect(getDirectInbox).toHaveBeenCalledTimes(calls + 1);
 });

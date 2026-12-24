@@ -7,8 +7,8 @@ import {
 } from "#/core/context.ts";
 import { appError } from "#/core/errors.ts";
 import { organization, organizationMember, user } from "#/db/schema/core.ts";
+import { workspaceChanged } from "#/engine/client.ts";
 import { avatarPrefix, avatarRevision } from "#/modules/account/avatar-url.ts";
-import { notify } from "#/modules/realtime/room-client.ts";
 import {
 	readThumbnail,
 	replaceThumbnail,
@@ -64,9 +64,7 @@ export async function saveAvatar(
 	});
 	const workspaces = await activeMemberships(ctx.core, me.id);
 	await Promise.all(
-		workspaces.map((workspace) =>
-			notify(workspace, { type: "workspace.changed" }),
-		),
+		workspaces.map((workspace) => workspaceChanged(ctx.env, workspace.id)),
 	);
 }
 

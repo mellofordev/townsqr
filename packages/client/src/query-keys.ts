@@ -56,17 +56,28 @@ export function refreshDirectMessages(
 	return refreshQueries(client, workspaceKeys(userId, workspaceId).dms);
 }
 
-// The ontology and the file gallery are built from the same posts as the feed.
-export function invalidatePosts(
+// The ontology and the file gallery are built from the same posts as the
+// feed, but too indirectly to patch from a change.
+export function refreshDerived(
 	client: QueryClient,
 	userId: string,
 	workspaceId: WorkspaceId,
 ) {
 	const keys = workspaceKeys(userId, workspaceId);
 	return Promise.all([
-		refreshQueries(client, keys.feed),
 		refreshQueries(client, keys.ontology),
 		refreshQueries(client, keys.files),
+	]);
+}
+
+export function invalidatePosts(
+	client: QueryClient,
+	userId: string,
+	workspaceId: WorkspaceId,
+) {
+	return Promise.all([
+		refreshQueries(client, workspaceKeys(userId, workspaceId).feed),
+		refreshDerived(client, userId, workspaceId),
 	]);
 }
 

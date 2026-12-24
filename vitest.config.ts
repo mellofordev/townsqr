@@ -20,16 +20,16 @@ export default defineConfig({
 					name: "api",
 					root: "apps/api",
 					include: ["tests/**/*.test.ts"],
-					exclude: ["tests/d1/**"],
+					exclude: ["tests/integration/**"],
 				},
 			},
 			{
 				extends: true,
 				test: {
-					name: "d1",
+					name: "integration",
 					root: "apps/api",
-					include: ["tests/d1/**/*.test.ts"],
-					setupFiles: ["./tests/d1/fixtures.ts"],
+					include: ["tests/integration/**/*.test.ts"],
+					setupFiles: ["./tests/integration/fixtures.ts"],
 				},
 			},
 			{
