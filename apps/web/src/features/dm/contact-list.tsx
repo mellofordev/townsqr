@@ -56,8 +56,8 @@ export function ContactList({
 			return (b.latest?.id ?? "").localeCompare(a.latest?.id ?? "");
 		});
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-2">
-			<div className="relative mx-1">
+		<div className="flex min-h-0 flex-1 flex-col gap-3">
+			<div className="relative">
 				<MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
 				<Input
 					type="search"
@@ -68,7 +68,7 @@ export function ContactList({
 					onChange={(event) => setSearch(event.target.value)}
 				/>
 			</div>
-			<div className="min-h-0 overflow-y-auto overscroll-contain">
+			<div className="grid min-h-0 content-start gap-0.5 overflow-y-auto overscroll-contain">
 				{matches.map((person) => (
 					<Link
 						to="/$workspace/dm/{-$memberId}"

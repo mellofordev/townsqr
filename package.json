@@ -1,8 +1,12 @@
 {
 	"name": "townsqr",
+	"devDependencies": {
+		"@biomejs/biome": "2.4.5",
+		"@types/node": "^22.10.2",
+		"typescript": "^6.0.2",
+		"vitest": "^4.1.5"
+	},
 	"private": true,
-	"type": "module",
-	"workspaces": ["apps/*", "packages/*"],
 	"scripts": {
 		"dev": "bun run --cwd apps/web dev",
 		"build": "bun run --cwd apps/web build",
@@ -18,10 +22,6 @@
 		"db:migrate": "bun run --cwd apps/api db:migrate",
 		"db:migrate:remote": "bun run --cwd apps/api db:migrate:remote"
 	},
-	"devDependencies": {
-		"@biomejs/biome": "2.4.5",
-		"@types/node": "^22.10.2",
-		"typescript": "^6.0.2",
-		"vitest": "^4.1.5"
-	}
+	"type": "module",
+	"workspaces": ["apps/*", "packages/*"]
 }
