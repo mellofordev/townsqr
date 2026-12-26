@@ -15,6 +15,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { CommentComposer } from "#/features/composer/comment-composer.tsx";
 import { NewPostDialog } from "#/features/composer/new-post-dialog.tsx";
 import { api } from "#/lib/api.ts";
+import { append, draftOf, stubEditorLayout, typeInto } from "./editor.ts";
 import { testPostId } from "./ids.ts";
 
 vi.mock("#/lib/api.ts", async () => (await import("./api-mock.ts")).apiModule);
@@ -44,6 +45,8 @@ const workspace: Workspace = {
 	channels: [design, general],
 };
 
+stubEditorLayout();
+
 afterEach(() => {
 	cleanup();
 	vi.resetAllMocks();
@@ -69,14 +72,14 @@ function compose(channel: Channel | null) {
 test("expanding and restoring the composer preserves the draft and channel", async () => {
 	compose(null);
 	const field = await screen.findByLabelText("Write a post");
-	fireEvent.change(field, { target: { value: "Draft" } });
+	typeInto(field, "Draft");
 	fireEvent.click(screen.getByLabelText("Post to channel"));
 	fireEvent.click(await screen.findByRole("menuitem", { name: /Design$/ }));
 
 	for (const label of ["Expand composer", "Restore size"]) {
 		fireEvent.click(screen.getByRole("button", { name: label }));
 		expect(screen.getByLabelText("Write a post")).toBe(field);
-		expect(field).toHaveProperty("value", "Draft");
+		expect(draftOf(field)).toBe("Draft");
 		expect(screen.getByLabelText("Post to channel").textContent).toContain(
 			"Design",
 		);
@@ -98,9 +101,7 @@ test("Feed lets the author choose the post destination before submitting", async
 	);
 	const submit = screen.getByRole("button", { name: "Post" });
 	expect(submit.hasAttribute("disabled")).toBe(true);
-	fireEvent.change(screen.getByLabelText("Write a post"), {
-		target: { value: "Launch update" },
-	});
+	typeInto(screen.getByLabelText("Write a post"), "Launch update");
 	fireEvent.click(submit);
 	await waitFor(() => expect(onPosted).toHaveBeenCalledOnce());
 	expect(publish).toHaveBeenCalledWith({
@@ -115,12 +116,12 @@ test("channel posts stay in that channel and keep their draft if posting fails",
 	const onPosted = compose(design);
 	const field = await screen.findByLabelText("Write a post");
 	expect(screen.queryByLabelText("Post to channel")).toBeNull();
-	fireEvent.change(field, { target: { value: "Draft" } });
+	typeInto(field, "Draft");
 	fireEvent.keyDown(field, { key: "Enter", metaKey: true });
 	expect(
 		(await screen.findByText(/Could not send/)).closest('[data-type="error"]'),
 	).toBeTruthy();
-	expect(field).toHaveProperty("value", "Draft");
+	expect(draftOf(field)).toBe("Draft");
 	expect(onPosted).not.toHaveBeenCalled();
 	expect(publish).toHaveBeenCalledWith({
 		organizationId: workspace.id,
@@ -196,13 +197,13 @@ test("long comments support mentions without an expand button", async () => {
 	publish.mockResolvedValue(testPostId(2));
 	const { field, onSent } = comment();
 	const body = "Launch plan\n".repeat(900);
-	fireEvent.change(field, { target: { value: body } });
+	typeInto(field, body);
 	expect(screen.queryByLabelText("Expand composer")).toBeNull();
-	expect(field).toHaveProperty("value", body);
-	fireEvent.change(field, { target: { value: `${body}@Jo` } });
+	expect(draftOf(field)).toBe(body);
+	append(field, "@Jo");
 	await screen.findByRole("option", { name: "Jo Brown" });
 	fireEvent.keyDown(field, { key: "Enter" });
-	expect(field).toHaveProperty("value", `${body}@Jo Brown `);
+	expect(draftOf(field)).toBe(`${body}@Jo Brown `);
 	fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
 	await waitFor(() => expect(onSent).toHaveBeenCalledWith(testPostId(2)));
 	expect(publish).toHaveBeenCalledWith({
@@ -215,7 +216,7 @@ test("long comments support mentions without an expand button", async () => {
 
 test("rejects excess attachments and oversized pastes without changing the draft", async () => {
 	const { field } = comment();
-	fireEvent.change(field, { target: { value: "Keep this text" } });
+	typeInto(field, "Keep this text");
 	fireEvent.paste(field, {
 		clipboardData: { files: [], getData: () => "a".repeat(20_000) },
 	});
@@ -230,7 +231,7 @@ test("rejects excess attachments and oversized pastes without changing the draft
 	expect(
 		(await screen.findByText(/5 files/)).closest('[data-type="error"]'),
 	).toBeTruthy();
-	expect(field).toHaveProperty("value", "Keep this text");
+	expect(draftOf(field)).toBe("Keep this text");
 	expect(screen.getAllByLabelText("Remove keep.txt")).toHaveLength(1);
 	expect(publish).not.toHaveBeenCalled();
 });

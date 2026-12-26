@@ -1,10 +1,10 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
 	directMessageOptions,
 	inboxOptions,
 } from "@townsqr/client/direct-messages";
 import { Avatar } from "#/components/avatar.tsx";
+import { ArrowLeftIcon } from "#/components/icons.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import {
 	ContactList,
@@ -12,7 +12,10 @@ import {
 	useDirectory,
 } from "#/features/dm/contact-list.tsx";
 import { DirectConversation } from "#/features/dm/direct-conversation.tsx";
-import { WorkspacePanel } from "#/features/workspace/shell.tsx";
+import {
+	useNavigationControls,
+	WorkspacePanel,
+} from "#/features/workspace/shell.tsx";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";
 import { useWorkspace } from "#/store/workspace.ts";
@@ -27,16 +30,19 @@ export const Route = createFileRoute("/$workspace/dm/{-$memberId}")({
 		]);
 	},
 	component: DirectMessages,
-	head: () => ({ meta: [{ title: "Direct messages | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Messages | TownSqr" }] }),
 });
 
 function DirectMessages() {
 	const workspace = useWorkspace();
+	const controls = useNavigationControls();
 	const { directory, people, current, to } = useDirectory();
-	function renderConversation() {
+	function renderList() {
 		if (directory.isPending)
 			return (
-				<p className="m-auto text-sm text-muted-foreground">Loading people…</p>
+				<p className="px-2 py-3 text-sm text-muted-foreground">
+					Loading people…
+				</p>
 			);
 		if (directory.isError)
 			return (
@@ -48,6 +54,10 @@ function DirectMessages() {
 					Couldn’t load people. Try again
 				</Button>
 			);
+		return <ContactList people={people} current={current} />;
+	}
+	function renderConversation() {
+		if (directory.isPending || directory.isError) return null;
 		if (!current)
 			return (
 				<div className="m-auto grid justify-items-center gap-3 text-sm text-muted-foreground">
@@ -61,68 +71,61 @@ function DirectMessages() {
 					</Link>
 				</div>
 			);
-		return (
-			<>
-				{!to && (
-					<div className="mt-12 flex min-h-0 flex-1 flex-col px-3 py-2 md:hidden">
-						<ContactList people={people} current={current} />
-					</div>
-				)}
-				<section
-					className={cn(
-						"mt-12 flex min-h-0 flex-1 flex-col",
-						!to && "hidden md:flex",
-					)}
-				>
-					<DirectConversation workspace={workspace} person={current} />
-				</section>
-			</>
-		);
+		return <DirectConversation workspace={workspace} person={current} />;
 	}
 
 	return (
-		<WorkspacePanel
-			title={
-				<>
-					{to && (
-						<Link
-							to="/$workspace/dm/{-$memberId}"
-							params={{ workspace: workspace.slug }}
-							aria-label="All people"
-							className={buttonVariants({
-								variant: "ghost",
-								size: "icon-sm",
-								className: "md:hidden",
-							})}
-						>
-							<ArrowLeftIcon />
-						</Link>
-					)}
-					{(!to || !current) && (
-						<h1
-							className={cn(
-								"truncate px-1 text-md font-medium",
-								current && "md:hidden",
+		<div className="flex min-h-0 flex-1">
+			<aside
+				aria-label="Conversations"
+				className={cn(
+					"flex min-h-0 w-full flex-col md:w-72 md:shrink-0 md:border-r",
+					to && "max-md:hidden",
+				)}
+			>
+				<header className="flex h-12 shrink-0 items-center gap-1 px-2 sm:px-3">
+					{controls}
+					<h1 className="truncate px-1 text-md font-medium">Messages</h1>
+				</header>
+				<div className="flex min-h-0 flex-1 flex-col px-2 pb-2">
+					{renderList()}
+				</div>
+			</aside>
+			<div
+				className={cn(
+					"relative flex min-w-0 flex-1 flex-col",
+					!to && "max-md:hidden",
+				)}
+			>
+				<WorkspacePanel
+					leading={
+						<>
+							<Link
+								to="/$workspace/dm/{-$memberId}"
+								params={{ workspace: workspace.slug }}
+								aria-label="All conversations"
+								className={buttonVariants({
+									variant: "ghost",
+									size: "icon-sm",
+									className: "md:hidden",
+								})}
+							>
+								<ArrowLeftIcon />
+							</Link>
+							{current && (
+								<h2 className="flex min-w-0 items-center gap-2 px-1 text-md font-medium">
+									<Avatar name={current.name} image={current.image} small />
+									<span className="truncate">{label(current)}</span>
+								</h2>
 							)}
-						>
-							Direct messages
-						</h1>
-					)}
-					{current && (
-						<h1
-							className={cn(
-								"flex min-w-0 items-center gap-2 px-1 text-md font-medium",
-								!to && "hidden md:flex",
-							)}
-						>
-							<Avatar name={current.name} image={current.image} small />
-							<span className="truncate">{label(current)}</span>
-						</h1>
-					)}
-				</>
-			}
-		>
-			{renderConversation()}
-		</WorkspacePanel>
+						</>
+					}
+				>
+					<section className="mt-12 flex min-h-0 flex-1 flex-col">
+						{renderConversation()}
+					</section>
+				</WorkspacePanel>
+			</div>
+		</div>
 	);
 }

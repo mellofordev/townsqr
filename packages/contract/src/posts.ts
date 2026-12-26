@@ -79,9 +79,17 @@ export const mentionCandidate = mention.extend({
 });
 export type MentionCandidate = z.infer<typeof mentionCandidate>;
 
+export const townSummary = z.object({
+	duration: z.int().nonnegative(),
+	people: z
+		.object({ memberId, name: z.string(), image: z.string().optional() })
+		.array(),
+});
+export type TownSummary = z.infer<typeof townSummary>;
+
 export const townStatus = z.discriminatedUnion("status", [
 	z.object({ status: z.literal("unavailable") }),
-	z.object({ status: z.literal("ended") }),
+	z.object({ status: z.literal("ended"), summary: townSummary.optional() }),
 	z.object({ status: z.literal("live"), count: liveTown.shape.count }),
 ]);
 export type TownStatus = z.infer<typeof townStatus>;

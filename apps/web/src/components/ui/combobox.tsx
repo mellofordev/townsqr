@@ -1,5 +1,5 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
-import { CheckIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { CheckIcon, MagnifyingGlassIcon } from "#/components/icons.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { cn } from "#/lib/utils.ts";
 

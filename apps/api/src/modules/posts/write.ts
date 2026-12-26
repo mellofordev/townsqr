@@ -94,10 +94,11 @@ export function insertPost(
 		})
 		.from(table)
 		.where(where);
-	const write = db
-		.insert(post)
-		.select(source)
-		.returning({ id: post.id, channelId: post.channelId });
+	const write = db.insert(post).select(source).returning({
+		id: post.id,
+		channelId: post.channelId,
+		rootId: post.rootId,
+	});
 	// A denied insert writes no post, so the node statements find no source row.
 	const [created] = runAll(db, [
 		write,
@@ -105,7 +106,11 @@ export function insertPost(
 	]);
 	const row = created?.[0];
 	return row
-		? { id: row.id as PostId, channelId: row.channel_id as ChannelId }
+		? {
+				id: row.id as PostId,
+				channelId: row.channel_id as ChannelId,
+				rootId: row.root_id as PostId | null,
+			}
 		: undefined;
 }
 

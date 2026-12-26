@@ -3,16 +3,19 @@ import {
 	emoji as emojiSchema,
 	type Post,
 	type TownStatus,
+	type TownSummary,
 } from "@townsqr/contract/posts";
 import type { TownSnapshot } from "@townsqr/contract/realtime";
 
 export function townStatusFor(
 	counts: TownSnapshot | null,
 	id: PostId,
+	summary?: TownSummary,
 ): TownStatus {
 	if (!counts) return { status: "unavailable" };
 	const count = counts[id];
-	return count ? { status: "live", count } : { status: "ended" };
+	if (count) return { status: "live", count };
+	return summary ? { status: "ended", summary } : { status: "ended" };
 }
 
 type Row = Omit<Post, "reactions"> & {

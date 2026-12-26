@@ -29,6 +29,15 @@ import {
 import { files, filesPage } from "./files.ts";
 import { channelTarget, messageId, postId, workspaceTarget } from "./model.ts";
 import {
+	channelPreference,
+	channelPreferenceInput,
+	markReadInput,
+	notificationPage,
+	notificationPageInput,
+	ringInput,
+	ringResult,
+} from "./notifications.ts";
+import {
 	ontologyCatchUp,
 	ontologyContext,
 	ontologyContextInput,
@@ -129,6 +138,15 @@ export const contract = {
 		triage: oc.input(ontologyNodeInput).output(ontologyTriage),
 		catchUp: oc.input(workspaceTarget).output(ontologyCatchUp),
 		markSeen: oc.input(workspaceTarget).output(z.void()),
+	},
+	notifications: {
+		list: oc.input(notificationPageInput).output(notificationPage),
+		markRead: oc.input(markReadInput).output(z.void()),
+		preferences: oc.input(workspaceTarget).output(channelPreference.array()),
+		setPreference: oc.input(channelPreferenceInput).output(z.void()),
+	},
+	town: {
+		ring: oc.input(ringInput).output(ringResult),
 	},
 	realtime: {
 		ticket: oc.input(ticketRequest).output(ticket),

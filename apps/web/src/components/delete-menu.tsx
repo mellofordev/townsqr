@@ -1,11 +1,9 @@
-import { DotsThreeIcon, TrashIcon } from "@phosphor-icons/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { invalidatePosts } from "@townsqr/client/query-keys";
-import { invalidateWorkspace } from "@townsqr/client/workspace";
+import { useMutation } from "@tanstack/react-query";
 import type { Post } from "@townsqr/contract/posts";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { DotsThreeIcon, TrashIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Dialog,
@@ -36,7 +34,6 @@ export function DeleteAction({
 }) {
 	const [confirming, setConfirming] = useState(false);
 	const trigger = useRef<HTMLButtonElement>(null);
-	const client = useQueryClient();
 	const remove = useMutation({
 		onMutate: () => toast.loading(`Deleting ${target.kind}…`),
 		onError: (_, _variables, id) => {
@@ -56,7 +53,7 @@ export function DeleteAction({
 				await api.posts.remove({ organizationId, postId: target.post.id });
 			}
 		},
-		onSuccess: async (_, _variables, id) => {
+		onSuccess: (_, _variables, id) => {
 			toast.success(
 				{
 					channel: "Channel deleted.",
@@ -66,10 +63,6 @@ export function DeleteAction({
 				{ id },
 			);
 			setConfirming(false);
-			await Promise.all([
-				invalidatePosts(client, workspace.user.id, workspace.id),
-				target.kind === "channel" && invalidateWorkspace(client, workspace),
-			]);
 		},
 	});
 	const channel = target.kind === "channel";

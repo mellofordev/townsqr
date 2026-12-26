@@ -1,4 +1,3 @@
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import {
 	ontologyCatchUpOptions,
@@ -12,6 +11,7 @@ import {
 } from "@townsqr/contract/ontology";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { MagnifyingGlassIcon } from "#/components/icons.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Explorer, filtersFor } from "#/features/ontology/explorer.tsx";
 import { Focus } from "#/features/ontology/focus.tsx";

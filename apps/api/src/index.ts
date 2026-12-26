@@ -6,7 +6,6 @@ import {
 } from "@orpc/server/plugins";
 import type { AppEnv } from "#/core/env.ts";
 import { serveAvatar } from "#/modules/account/avatar.ts";
-import { consolidate } from "#/modules/ontology/consolidate.ts";
 import { consume, type IngestMessage } from "#/modules/ontology/queue.ts";
 import { serveAttachment } from "#/modules/posts/attachments.ts";
 import { upgrade } from "#/modules/realtime/gateway.ts";
@@ -47,8 +46,5 @@ export default {
 	},
 	queue(batch: MessageBatch<IngestMessage>, env: AppEnv) {
 		return consume(batch, env);
-	},
-	scheduled(_controller: unknown, env: AppEnv) {
-		return consolidate(env);
 	},
 };

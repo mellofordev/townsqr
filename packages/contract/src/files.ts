@@ -23,3 +23,4 @@ export const files = z.object({
 	sources: fileSource.array(),
 	before: postId.nullable(),
 });
+export type Files = z.infer<typeof files>;

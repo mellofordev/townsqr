@@ -1,11 +1,10 @@
-import { SmileyIcon } from "@phosphor-icons/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { workspaceKeys } from "@townsqr/client/query-keys";
+import { useMutation } from "@tanstack/react-query";
 import type { Post } from "@townsqr/contract/posts";
 import { type Emoji, reactions } from "@townsqr/contract/posts";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SmileyIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Popover,
@@ -23,7 +22,6 @@ import { cn } from "#/lib/utils.ts";
 type ReactionProps = { entry: Post; workspace: Workspace };
 
 function useReaction({ entry, workspace }: ReactionProps) {
-	const client = useQueryClient();
 	return useMutation({
 		mutationFn: (emoji: Emoji) =>
 			api.posts.react({
@@ -31,10 +29,6 @@ function useReaction({ entry, workspace }: ReactionProps) {
 				postId: entry.id,
 				emoji,
 				active: !entry.reactions.some((r) => r.emoji === emoji && r.mine),
-			}),
-		onSuccess: () =>
-			client.invalidateQueries({
-				queryKey: workspaceKeys(workspace.user.id, workspace.id).feed,
 			}),
 		onError: () => {
 			toast.error("Reaction failed. Try again.", { id: "reaction" });

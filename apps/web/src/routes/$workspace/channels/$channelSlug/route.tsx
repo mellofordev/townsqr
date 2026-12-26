@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { ChannelIcon } from "#/components/channel-icon.tsx";
+import { ChannelNotifications } from "#/features/activity/channel-notifications.tsx";
 import { ChannelMenu } from "#/features/feed/channel-menu.tsx";
 import { Feed } from "#/features/feed/feed.tsx";
 import {
@@ -80,12 +81,17 @@ function ChannelPage() {
 				</>
 			}
 			actions={
-				<FeedActions
-					workspace={workspace}
-					channel={channel}
-					postId={post}
-					controls={controls}
-				/>
+				<>
+					{!post && (
+						<ChannelNotifications workspace={workspace} channel={channel} />
+					)}
+					<FeedActions
+						workspace={workspace}
+						channel={channel}
+						postId={post}
+						controls={controls}
+					/>
+				</>
 			}
 		>
 			<Feed

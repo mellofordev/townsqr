@@ -166,7 +166,7 @@ test("the feed and post detail hide cached content when a channel is no longer a
 	expect(
 		await screen.findByText("This post is no longer available."),
 	).toBeTruthy();
-	expect(screen.getByText("No posts yet")).toBeTruthy();
+	expect(screen.getByText("Your feed")).toBeTruthy();
 	expect(screen.queryByText("Restricted content")).toBeNull();
 });
 

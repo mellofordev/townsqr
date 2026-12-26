@@ -21,7 +21,10 @@ import { NameForm } from "#/features/settings/name-form.tsx";
 import { api } from "#/lib/api.ts";
 import { authClient } from "#/lib/auth-client.ts";
 import { createAppRouter } from "#/router.tsx";
+import { draftOf, stubEditorLayout, typeInto } from "./editor.ts";
 import { testMessageId, testPostId } from "./ids.ts";
+
+stubEditorLayout();
 
 vi.mock("#/lib/api.ts", async () => (await import("./api-mock.ts")).apiModule);
 vi.mock("@townsqr/client/room-socket", () => ({
@@ -110,6 +113,12 @@ function renderWorkspace(
 	vi.mocked(api.ontology.markSeen).mockResolvedValue();
 	getDirectInbox.mockResolvedValue([]);
 	getFeed.mockResolvedValue({ posts: [], before: null });
+	vi.mocked(api.notifications.list).mockResolvedValue({
+		items: [],
+		before: null,
+		unread: 0,
+	});
+	vi.mocked(api.notifications.preferences).mockResolvedValue([]);
 	getAccountInfo.mockResolvedValue({
 		createdAt: new Date(),
 		hasGoogle: !hasPassword,
@@ -145,18 +154,18 @@ test.each([
 ])("refreshes the active workspace on %s when the room changes", async (url) => {
 	if (url === "/studio/ontology") vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	const { workspace } = renderWorkspace("member", { url });
-	await screen.findByRole("button", { name: "Studio workspace and account" });
+	const workspaceControl = (name: string) =>
+		url.includes("/settings/")
+			? screen.findByRole("main").then((main) => within(main).findByText(name))
+			: screen.findByRole("button", { name: `${name} workspace and account` });
+	await workspaceControl("Studio");
 	getWorkspaceSummary.mockResolvedValue({
 		...workspace,
 		name: "Updated",
 	});
 	const room = vi.mocked(openRoomSocket).mock.calls[0]?.[0];
 	room?.onEvent(workspaceChanged());
-	expect(
-		await screen.findByRole("button", {
-			name: "Updated workspace and account",
-		}),
-	).toBeTruthy();
+	expect(await workspaceControl("Updated")).toBeTruthy();
 	expect(openRoomSocket).toHaveBeenCalledTimes(1);
 });
 
@@ -238,7 +247,7 @@ test.each([
 ])("locked ontology redirects %s before querying knowledge", async (url) => {
 	vi.stubEnv("VITE_ENABLE_ONTOLOGY", undefined);
 	const { router } = renderWorkspace("member", { url });
-	await screen.findByRole("navigation", { name: "Channels" });
+	await screen.findByRole("navigation", { name: "Workspace" });
 	await waitFor(() => expect(router.state.location.href).toBe("/studio"));
 	expect(screen.queryByRole("link", { name: "Ontology" })).toBeNull();
 	expect(searchOntology).not.toHaveBeenCalled();
@@ -250,17 +259,17 @@ test("the sidebar stays mounted across pages without a collapse button", async (
 	vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	renderWorkspace("member", { url: "/studio" });
 	const navigation = await screen.findByRole("navigation", {
-		name: "Channels",
+		name: "Workspace",
 	});
 	expect(
 		screen.queryByRole("button", { name: /^(show|hide) sidebar$/i }),
 	).toBeNull();
 	expect(screen.getByRole("button", { name: "Open navigation" })).toBeTruthy();
-	const rail = screen.getByRole("navigation", { name: "Sections" });
 	fireEvent.click(screen.getByRole("link", { name: "Ontology" }));
 	await screen.findByRole("heading", { name: "Ontology" });
-	expect(screen.getByRole("navigation", { name: "Channels" })).toBe(navigation);
-	expect(screen.getByRole("navigation", { name: "Sections" })).toBe(rail);
+	expect(screen.getByRole("navigation", { name: "Workspace" })).toBe(
+		navigation,
+	);
 	expect(searchOntology).toHaveBeenCalledOnce();
 	expect(getWorkspaceSummary).toHaveBeenCalledOnce();
 	expect(openRoomSocket).toHaveBeenCalledOnce();
@@ -278,7 +287,7 @@ test("a late response cannot replace a newer destination or reset channel naviga
 	});
 	const { router } = renderWorkspace("member", { url: "/studio" });
 	const navigation = await screen.findByRole("navigation", {
-		name: "Channels",
+		name: "Workspace",
 	});
 	const channels = within(navigation).getByRole("button", { name: "Channels" });
 	fireEvent.click(channels);
@@ -292,7 +301,9 @@ test("a late response cannot replace a newer destination or reset channel naviga
 	});
 	expect(router.state.location.pathname).toBe("/studio/files");
 	expect(screen.getByRole("heading", { name: "Files" })).toBeTruthy();
-	expect(screen.getByRole("navigation", { name: "Channels" })).toBe(navigation);
+	expect(screen.getByRole("navigation", { name: "Workspace" })).toBe(
+		navigation,
+	);
 	expect(channels.getAttribute("aria-expanded")).toBe("false");
 	expect(screen.queryByRole("status", { name: "Loading page" })).toBeNull();
 });
@@ -606,10 +617,14 @@ test("a live rename preserves the in-progress post for the same channel", async 
 	const { workspace, router } = renderWorkspace("member", {
 		url: "/studio/channels/general",
 	});
-	fireEvent.click(await screen.findByRole("button", { name: "New post" }));
+	fireEvent.click(
+		within(await screen.findByRole("main")).getByRole("button", {
+			name: "New post",
+		}),
+	);
 	const draft = await screen.findByLabelText("Write a post");
-	fireEvent.change(draft, { target: { value: "Keep this draft" } });
-	expect(draft).toHaveProperty("value", "Keep this draft");
+	typeInto(draft, "Keep this draft");
+	expect(draftOf(draft)).toBe("Keep this draft");
 	getWorkspaceSummary.mockResolvedValue({
 		...workspace,
 		channels: [{ ...general, name: "News", slug: "news" }],
@@ -618,8 +633,7 @@ test("a live rename preserves the in-progress post for the same channel", async 
 	await waitFor(() =>
 		expect(router.state.location.href).toBe("/studio/channels/news"),
 	);
-	expect(await screen.findByLabelText("Write a post")).toHaveProperty(
-		"value",
+	expect(draftOf(await screen.findByLabelText("Write a post"))).toBe(
 		"Keep this draft",
 	);
 });
@@ -676,12 +690,12 @@ test.each([
 			return { posts: [], before: null };
 		});
 	// Keep the socket open on another page while the destination loads.
-	const { workspace, queryClient } = renderWorkspace("member", {
+	const { workspace, queryClient, router } = renderWorkspace("member", {
 		url: "/studio/settings/account",
 	});
 	await screen.findByRole("heading", { name: "Account" });
 	const main = screen.getByRole("main");
-	fireEvent.click(screen.getByRole("link", { name: files ? "Files" : "Home" }));
+	router.history.push(files ? "/studio/files" : "/studio");
 	await waitFor(() =>
 		expect(files ? listFiles : getFeed).toHaveBeenCalledOnce(),
 	);

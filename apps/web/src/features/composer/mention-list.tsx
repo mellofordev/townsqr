@@ -19,7 +19,7 @@ export function MentionList({
 	choose,
 	status,
 }: {
-	field: RefObject<HTMLTextAreaElement | null>;
+	field: RefObject<HTMLElement | null>;
 	isPost: boolean;
 	listId: string;
 	options: MentionCandidate[];

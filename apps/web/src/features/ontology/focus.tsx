@@ -1,4 +1,3 @@
-import { ArrowSquareOutIcon, XIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -8,6 +7,7 @@ import {
 import type { NodeId } from "@townsqr/contract/ontology";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowSquareOutIcon, XIcon } from "#/components/icons.tsx";
 import { buttonVariants } from "#/components/ui/button.tsx";
 import { api } from "#/lib/api.ts";
 import { ontologyLink } from "#/lib/links.ts";

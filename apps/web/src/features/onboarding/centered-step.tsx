@@ -1,6 +1,5 @@
 import "./onboarding.css";
 import type { CSSProperties, ReactNode } from "react";
-import { Logo } from "#/components/logo.tsx";
 import { cn } from "#/lib/utils.ts";
 
 export function stagger(index: number) {
@@ -10,20 +9,17 @@ export function stagger(index: number) {
 export function CenteredStep({
 	title,
 	description,
-	logo = false,
 	footer,
 	children,
 }: {
 	title: ReactNode;
 	description?: ReactNode;
-	logo?: boolean;
 	footer?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
 		<main className="relative flex min-h-svh flex-col items-center px-5">
 			<section className="flex w-full max-w-[22rem] flex-1 flex-col items-center justify-center py-16 text-center">
-				{logo && <Logo draw className="mb-7 size-12" />}
 				<h1
 					className="ob-enter text-[1.375rem] leading-tight font-medium tracking-[-0.02em]"
 					style={stagger(1)}

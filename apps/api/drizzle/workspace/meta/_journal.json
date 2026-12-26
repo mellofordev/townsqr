@@ -22,6 +22,27 @@
       "when": 1798111919106,
       "tag": "0002_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798181342845,
+      "tag": "0003_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798196180497,
+      "tag": "0004_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798254192765,
+      "tag": "0005_town_session",
+      "breakpoints": true
     }
   ]
 }

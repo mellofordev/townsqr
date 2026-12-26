@@ -1,12 +1,3 @@
-import {
-	ArrowBendDownRightIcon,
-	ArrowSquareOutIcon,
-	ChatTextIcon,
-	FileIcon,
-	ImageIcon,
-	VideoCameraIcon,
-	WaveformIcon,
-} from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { relationLabel } from "@townsqr/client/ontology";
 import type {
@@ -15,6 +6,15 @@ import type {
 	OntologyNode,
 } from "@townsqr/contract/ontology";
 import { Avatar } from "#/components/avatar.tsx";
+import {
+	ArrowBendDownRightIcon,
+	ArrowSquareOutIcon,
+	ChatTextIcon,
+	FileIcon,
+	ImageIcon,
+	VideoCameraIcon,
+	WaveformIcon,
+} from "#/components/icons.tsx";
 import { PostText } from "#/components/post-text.tsx";
 import { ontologyLink, postLink } from "#/lib/links.ts";
 import { cn } from "#/lib/utils.ts";

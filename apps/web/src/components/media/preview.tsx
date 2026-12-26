@@ -1,7 +1,7 @@
-import { PlayIcon } from "@phosphor-icons/react";
 import type { Attachment } from "@townsqr/contract/attachments";
 import { fileSize } from "@townsqr/contract/attachments";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { PlayIcon } from "#/components/icons.tsx";
 import type { MediaItem } from "#/lib/media.ts";
 
 export const MediaViewer = lazy(

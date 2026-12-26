@@ -1,10 +1,3 @@
-import {
-	CameraIcon,
-	CheckIcon,
-	HashIcon,
-	LinkSimpleIcon,
-	PlusIcon,
-} from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
@@ -19,6 +12,13 @@ import {
 	EmailChipsInput,
 	noEmailEntries,
 } from "#/components/email-chips-input.tsx";
+import {
+	CameraIcon,
+	CheckIcon,
+	HashIcon,
+	LinkSimpleIcon,
+	PlusIcon,
+} from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import {
@@ -607,10 +607,10 @@ export function StepDots({
 					aria-label={`Step ${i + 1} of ${steps.length}`}
 					aria-current={item === step ? "step" : undefined}
 					className={cn(
-						"ob-dot h-1.5 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+						"ob-dot relative h-1.5 cursor-pointer rounded-full outline-none before:absolute before:-inset-x-[3px] before:-inset-y-3 before:content-[''] focus-visible:ring-2 focus-visible:ring-ring/60",
 						item === step
 							? "w-5 bg-foreground/80"
-							: "w-1.5 bg-foreground/20 hover:bg-foreground/45",
+							: "w-1.5 bg-foreground/20 hover:w-3 hover:bg-foreground/45 hover:duration-200",
 					)}
 				/>
 			))}

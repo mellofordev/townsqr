@@ -1,12 +1,14 @@
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { inboxOptions } from "@townsqr/client/direct-messages";
 import type { Contact } from "@townsqr/contract/direct-messages";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
+import { MagnifyingGlassIcon } from "#/components/icons.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { useDirectUnread } from "#/features/activity/use-activity.ts";
 import { api } from "#/lib/api.ts";
+import { cn } from "#/lib/utils.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 
 export function label(person: Contact) {
@@ -27,23 +29,6 @@ export function useDirectory() {
 	);
 	return { directory, people, current, to };
 }
-export function DirectNavigation({ close }: { close?: () => void }) {
-	const { people, current } = useDirectory();
-	return (
-		<nav
-			aria-label="Direct messages"
-			className="workspace-nav flex h-full min-h-0 flex-col px-2 pb-2"
-		>
-			<h2 className="mb-2 flex h-14 shrink-0 items-center pl-2 text-body font-semibold tracking-[-0.01em]">
-				Direct messages
-			</h2>
-			{people.length > 0 && (
-				<ContactList people={people} current={current} close={close} />
-			)}
-		</nav>
-	);
-}
-
 export function ContactList({
 	people,
 	current,
@@ -54,6 +39,9 @@ export function ContactList({
 	close?: () => void;
 }) {
 	const workspace = useWorkspace();
+	const unread = useDirectUnread(workspace);
+	const unreadFrom = (person: Contact) =>
+		person.memberId ? (unread.get(person.memberId) ?? 0) : 0;
 	const [search, setSearch] = useState("");
 	const term = search.trim().toLowerCase();
 	const matches = people
@@ -90,14 +78,23 @@ export function ContactList({
 						}}
 						key={person.memberId ?? "self"}
 						aria-current={person === current ? "page" : undefined}
-						aria-label={label(person)}
+						aria-label={
+							unreadFrom(person)
+								? `${label(person)}, ${unreadFrom(person)} unread`
+								: label(person)
+						}
 						onClick={close}
 						className="flex min-h-12 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-md outline-none hover:bg-(--workspace-hover) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-sm md:aria-[current=page]:bg-(--workspace-selected)"
 					>
 						<Avatar name={person.name} image={person.image} />
 						<div className="min-w-0 flex-1">
 							<div className="flex items-baseline gap-1">
-								<span className="flex-1 truncate font-medium">
+								<span
+									className={cn(
+										"flex-1 truncate",
+										unreadFrom(person) ? "font-semibold" : "font-medium",
+									)}
+								>
 									{label(person)}
 								</span>
 								{person.latest && (
@@ -119,10 +116,27 @@ export function ContactList({
 								)}
 							</div>
 							{person.latest ? (
-								<p className="truncate text-xs text-muted-foreground">
-									{person.latest.mine && person.memberId !== null && "You: "}
-									{person.latest.preview}
-								</p>
+								<div className="flex items-center gap-2">
+									<p
+										className={cn(
+											"min-w-0 flex-1 truncate text-xs",
+											unreadFrom(person)
+												? "font-medium text-foreground"
+												: "text-muted-foreground",
+										)}
+									>
+										{person.latest.mine && person.memberId !== null && "You: "}
+										{person.latest.preview}
+									</p>
+									{unreadFrom(person) > 0 && (
+										<span
+											aria-hidden="true"
+											className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-destructive px-1 text-[10px] leading-none font-semibold text-white tabular-nums"
+										>
+											{unreadFrom(person) > 99 ? "99+" : unreadFrom(person)}
+										</span>
+									)}
+								</div>
 							) : (
 								person.memberId === null && (
 									<p className="text-xs text-muted-foreground">Private notes</p>

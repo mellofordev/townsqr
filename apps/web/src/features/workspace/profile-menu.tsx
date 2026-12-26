@@ -1,6 +1,15 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { userKeys } from "@townsqr/client/query-keys";
+import { workspaceListOptions } from "@townsqr/client/workspace";
+import type { Workspace, WorkspaceChoice } from "@townsqr/contract/workspace";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Avatar, WorkspaceAvatar } from "#/components/avatar.tsx";
 import {
 	BuildingsIcon,
 	CaretRightIcon,
+	CaretUpDownIcon,
 	CheckIcon,
 	GearSixIcon,
 	LockSimpleIcon,
@@ -10,15 +19,7 @@ import {
 	SparkleIcon,
 	SquaresFourIcon,
 	UserPlusIcon,
-} from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { userKeys } from "@townsqr/client/query-keys";
-import { workspaceListOptions } from "@townsqr/client/workspace";
-import type { Workspace, WorkspaceChoice } from "@townsqr/contract/workspace";
-import { useState } from "react";
-import { toast } from "sonner";
-import { Avatar, WorkspaceAvatar } from "#/components/avatar.tsx";
+} from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	DropdownMenu,
@@ -30,11 +31,6 @@ import {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "#/components/ui/tooltip.tsx";
 import { useSignOut } from "#/hooks/use-account.ts";
 import { api } from "#/lib/api.ts";
 import { onboardingReplayEnabled } from "#/lib/feature-flags.ts";
@@ -56,34 +52,28 @@ export function ProfileMenu({ workspace, close }: MenuProps) {
 	return (
 		<>
 			<DropdownMenu>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<DropdownMenuTrigger
-								render={
-									<Button
-										variant="ghost"
-										size="icon"
-										aria-label={`${workspace.name} workspace and account`}
-										className="size-9 rounded-full p-0 hover:bg-transparent aria-expanded:bg-transparent"
-									/>
-								}
-							/>
-						}
-					>
-						<WorkspaceAvatar
-							workspace={workspace}
-							className="size-9 text-sm ring-2 ring-transparent transition-shadow duration-100 group-hover/button:ring-foreground/10 group-aria-expanded/button:ring-foreground/15"
+				<DropdownMenuTrigger
+					render={
+						<Button
+							variant="ghost"
+							aria-label={`${workspace.name} workspace and account`}
+							className="h-9 w-full justify-start gap-2 rounded-lg px-1.5 text-sm font-semibold hover:bg-(--workspace-hover) aria-expanded:bg-(--workspace-hover)"
 						/>
-					</TooltipTrigger>
-					<TooltipContent side="right" sideOffset={8}>
-						Workspace and account
-					</TooltipContent>
-				</Tooltip>
+					}
+				>
+					<WorkspaceAvatar
+						workspace={workspace}
+						className="size-6 rounded-md text-[11px]"
+					/>
+					<span className="min-w-0 truncate tracking-[-0.01em]">
+						{workspace.name}
+					</span>
+					<CaretUpDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
+				</DropdownMenuTrigger>
 				<DropdownMenuContent
-					align="end"
-					side="right"
-					sideOffset={8}
+					align="start"
+					side="bottom"
+					sideOffset={6}
 					aria-label="Workspace and account"
 					className="w-64 min-w-0 max-w-[calc(100vw-4rem)]"
 				>

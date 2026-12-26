@@ -20,7 +20,7 @@ export const Route = createFileRoute("/signup")({
 		return invite;
 	},
 	component: SignupPage,
-	head: () => ({ meta: [{ title: "Create your account | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Create your workspace | TownSqr" }] }),
 });
 
 function SignupPage() {

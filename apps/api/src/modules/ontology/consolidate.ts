@@ -1,9 +1,7 @@
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { AppEnv } from "#/core/env.ts";
 import { getCoreDb } from "#/db/client.ts";
-import { organization } from "#/db/schema/core.ts";
 import { link, node, post } from "#/db/schema/workspace.ts";
-import { workspaceStub } from "#/engine/client.ts";
 import type { WorkspaceScope } from "#/engine/scope.ts";
 import { runAll, type WorkspaceDb } from "#/engine/storage.ts";
 import {
@@ -111,18 +109,4 @@ export async function consolidateWorkspace({
 	if (recheck.length) await refreshStatus(db, [...new Set(recheck)]);
 	await refreshWeights(db);
 	await purgeVectors(env, db);
-}
-
-export async function consolidate(env: AppEnv) {
-	const workspaces = await getCoreDb(env)
-		.select({ id: organization.id })
-		.from(organization)
-		.where(eq(organization.state, "active"));
-	for (const workspace of workspaces) {
-		try {
-			await workspaceStub(env, workspace.id).consolidate();
-		} catch (error) {
-			console.warn("Knowledge consolidation failed", workspace.id, error);
-		}
-	}
 }

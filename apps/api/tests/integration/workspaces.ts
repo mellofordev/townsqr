@@ -10,9 +10,13 @@ import { decode, encode } from "./wire.ts";
 type Row = Record<string, unknown>;
 type Exec = (query: string, params: unknown[]) => Promise<Row[]>;
 
-// Durable Object SQLite storage on node:sqlite. Sockets and alarms need
-// workerd, so those tests use the Miniflare namespace below instead.
-function memoryState(background: Promise<unknown>[]) {
+// Durable Object SQLite storage on node:sqlite. Sockets need workerd, so
+// those tests use the Miniflare namespace below instead. Alarms that are
+// already due run as background work, one at a time; later ones never fire.
+function memoryState(
+	background: Promise<unknown>[],
+	ring: () => Promise<void>,
+) {
 	let db = new DatabaseSync(":memory:");
 	let depth = 0;
 	function exec(query: string, ...params: unknown[]) {
@@ -60,12 +64,20 @@ function memoryState(background: Promise<unknown>[]) {
 		}
 	}
 	let alarm: number | null = null;
+	let ringing = Promise.resolve();
 	const storage = {
 		sql: { exec },
 		transactionSync,
 		getAlarm: async () => alarm,
 		setAlarm: async (at: number) => {
 			alarm = at;
+			if (at > Date.now()) return;
+			ringing = ringing.then(async () => {
+				if (alarm === null || alarm > Date.now()) return;
+				alarm = null;
+				await ring();
+			});
+			background.push(ringing);
 		},
 		deleteAlarm: async () => {
 			alarm = null;
@@ -104,6 +116,9 @@ function rpc<T extends object>(target: T) {
 export type Workspaces = {
 	namespace: DurableObjectNamespace;
 	exec(id?: string): Exec;
+	// A fresh object on the same storage, as after an eviction.
+	restart?(id?: string): void;
+	ring?(id?: string): Promise<void>;
 };
 
 export async function memoryWorkspaces(
@@ -111,28 +126,46 @@ export async function memoryWorkspaces(
 	background: Promise<unknown>[],
 ): Promise<Workspaces> {
 	const { Workspace } = await import("#/engine/object.ts");
-	const objects = new Map<
-		string,
-		{ stub: object; sql: Exec; state: DurableObjectState }
-	>();
+	type Entry = {
+		object: InstanceType<typeof Workspace>;
+		stub: object;
+		sql: Exec;
+		state: DurableObjectState;
+	};
+	const objects = new Map<string, Entry>();
+	function start(entry: Entry, state: DurableObjectState) {
+		entry.object = new Workspace(state, env);
+		entry.stub = rpc(entry.object);
+	}
 	function get(name: string) {
 		let entry = objects.get(name);
 		if (!entry) {
-			const { state, sql } = memoryState(background);
-			entry = { stub: rpc(new Workspace(state, env)), sql, state };
-			objects.set(name, entry);
+			const created = {} as Entry;
+			const { state, sql } = memoryState(background, () =>
+				created.object.alarm(),
+			);
+			Object.assign(created, { sql, state });
+			start(created, state);
+			objects.set(name, created);
+			entry = created;
 		}
 		return entry;
 	}
+	const named = (id?: string) => {
+		const name = id ?? [...objects.keys()][0];
+		if (!name) throw new Error("No workspace has been created");
+		return get(name);
+	};
 	return {
 		namespace: {
 			getByName: (name: string) => get(name).stub,
 		} as unknown as DurableObjectNamespace,
-		exec(id) {
-			const name = id ?? [...objects.keys()][0];
-			if (!name) throw new Error("No workspace has been created");
-			return get(name).sql;
+		exec: (id) => named(id).sql,
+		restart(id) {
+			const entry = named(id);
+			start(entry, entry.state);
 		},
+		ring: (id) => named(id).object.alarm(),
 	};
 }
 

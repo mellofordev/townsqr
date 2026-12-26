@@ -38,6 +38,8 @@ export const Route = createFileRoute("/join/{-$inviteCode}")({
 						.catch(() => null)
 				: null,
 		]);
+		if (invite && items.some((item) => item.slug === invite.slug))
+			throw redirect({ to: "/$workspace", params: { workspace: invite.slug } });
 		return { firstWorkspace: !items.length, invite };
 	},
 	component: JoinWorkspace,
@@ -84,7 +86,6 @@ function JoinWorkspace() {
 	if (invite && inviteCode)
 		return (
 			<CenteredStep
-				logo
 				title={`Join ${invite.workspace}`}
 				description={inviteDescription(invite)}
 				footer={
@@ -134,7 +135,6 @@ function JoinWorkspace() {
 		);
 	return (
 		<CenteredStep
-			logo
 			title="Join a workspace"
 			description={
 				inviteCode

@@ -1,6 +1,6 @@
-import { DownloadSimpleIcon, FileIcon } from "@phosphor-icons/react";
 import type { WorkspaceId } from "@townsqr/contract/model";
 import type { Post } from "@townsqr/contract/posts";
+import { DownloadSimpleIcon, FileIcon } from "#/components/icons.tsx";
 import {
 	FileLabel,
 	MediaPreview,
@@ -10,7 +10,7 @@ import type { MediaItem } from "#/lib/media.ts";
 import { attachmentSource } from "#/lib/media.ts";
 import { cn } from "#/lib/utils.ts";
 
-function Gallery({ items }: { items: MediaItem[] }) {
+function Gallery({ items, wide }: { items: MediaItem[]; wide?: boolean }) {
 	const { open, viewer } = useMediaViewer(items);
 	const single = items.length === 1;
 	const clip = single && items[0]?.type.startsWith("video/");
@@ -20,9 +20,16 @@ function Gallery({ items }: { items: MediaItem[] }) {
 		<>
 			<div
 				className={cn(
-					"relative z-10 w-full max-w-[min(100%,28rem)] overflow-hidden rounded-xl",
-					single && "aspect-[3/2] max-h-[min(22rem,50svh)]",
-					clip && "h-[min(22rem,50svh)] w-fit aspect-auto",
+					"relative z-10 w-full overflow-hidden rounded-xl",
+					wide ? "max-w-full" : "max-w-[min(100%,28rem)]",
+					single &&
+						(wide
+							? "aspect-[16/10] max-h-[min(28rem,60svh)]"
+							: "aspect-[3/2] max-h-[min(22rem,50svh)]"),
+					clip &&
+						(wide
+							? "h-[min(28rem,60svh)] w-fit aspect-auto"
+							: "h-[min(22rem,50svh)] w-fit aspect-auto"),
 					!single && "grid auto-rows-fr grid-cols-6 gap-1",
 					items.length === 2 ? "aspect-[2/1]" : !single && "aspect-[4/3]",
 				)}
@@ -68,9 +75,11 @@ function Gallery({ items }: { items: MediaItem[] }) {
 export function Attachments({
 	workspaceId,
 	entry,
+	wide,
 }: {
 	workspaceId: WorkspaceId;
 	entry: Pick<Post, "id" | "attachments">;
+	wide?: boolean;
 }) {
 	if (!entry.attachments.length) return null;
 	const media: MediaItem[] = [];
@@ -81,8 +90,10 @@ export function Attachments({
 		else documents.push({ file, url });
 	}
 	return (
-		<div className="mt-2 flex flex-col items-start gap-2">
-			{media.length > 0 && <Gallery items={media} />}
+		<div
+			className={cn("flex flex-col items-start gap-2", wide ? "mt-3" : "mt-2")}
+		>
+			{media.length > 0 && <Gallery items={media} wide={wide} />}
 			{documents.length > 0 && (
 				<div className="flex max-w-full flex-wrap gap-2">
 					{documents.map(({ file, url }) => (

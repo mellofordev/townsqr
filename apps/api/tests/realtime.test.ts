@@ -13,6 +13,7 @@ import { connection } from "#/modules/realtime/protocol.ts";
 const livePost = newPostId();
 const peer = {
 	id: crypto.randomUUID(),
+	memberId: "member",
 	name: "Alex",
 	muted: false,
 	camera: false,

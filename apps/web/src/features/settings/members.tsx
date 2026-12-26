@@ -1,7 +1,7 @@
-import { CaretDownIcon } from "@phosphor-icons/react";
 import type { WorkspaceAccessData as Access } from "@townsqr/contract/access";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
+import { CaretDownIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	DropdownMenu,

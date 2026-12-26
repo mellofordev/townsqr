@@ -162,6 +162,7 @@ test("Town stays on the original channel and releases all devices on revocation"
 				peers: [
 					{
 						id: "4add5a64-f981-4f43-9158-230b4414e149",
+						memberId: "member",
 						name: "Alex",
 						muted: false,
 						camera: false,

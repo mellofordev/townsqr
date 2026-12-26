@@ -1,3 +1,7 @@
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import type { PostId } from "@townsqr/contract/model";
+import type { Channel, WorkspaceView } from "@townsqr/contract/workspace";
+import { useContext, useRef, useState } from "react";
 import {
 	ArrowLeftIcon,
 	CaretRightIcon,
@@ -5,11 +9,7 @@ import {
 	NotePencilIcon,
 	PlusIcon,
 	SlidersHorizontalIcon,
-} from "@phosphor-icons/react";
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import type { PostId } from "@townsqr/contract/model";
-import type { Channel, WorkspaceView } from "@townsqr/contract/workspace";
-import { useContext, useRef, useState } from "react";
+} from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	DropdownMenu,
@@ -22,6 +22,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { useCompose } from "#/features/composer/compose-state.ts";
 import { NewPostDialog } from "#/features/composer/new-post-dialog.tsx";
 import type { FeedDisplay } from "#/features/feed/post.tsx";
 import { TownButton } from "#/features/town/live-room.tsx";
@@ -32,7 +33,7 @@ import { useWorkspace } from "#/store/workspace.ts";
 export function useFeedControls() {
 	const town = useContext(LiveTownContext);
 	const viewport = useRef<HTMLElement>(null);
-	const [composing, setComposing] = useState(false);
+	const { composing, setComposing } = useCompose();
 	function newPost() {
 		setComposing(true);
 	}
@@ -119,7 +120,7 @@ export function FeedActions({
 					onClick={newPost}
 					size="sm"
 					aria-label="New post"
-					className="ml-1 pr-3 pl-2.5 max-[28rem]:aspect-square max-[28rem]:p-0"
+					className="ml-1 pr-3 pl-2.5 max-[28rem]:aspect-square max-[28rem]:p-0 md:hidden"
 				>
 					<NotePencilIcon className="min-[28rem]:hidden" />
 					<PlusIcon className="max-[28rem]:hidden" />

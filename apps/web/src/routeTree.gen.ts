@@ -19,6 +19,7 @@ import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
 import { Route as OnboardingStepRouteImport } from './routes/onboarding/$step'
 import { Route as JoinChar123InviteCodeChar125RouteImport } from './routes/join.{-$inviteCode}'
 import { Route as WorkspaceFilesRouteImport } from './routes/$workspace/files'
+import { Route as WorkspaceActivityRouteImport } from './routes/$workspace/activity'
 import { Route as WorkspaceFeedRouteRouteImport } from './routes/$workspace/_feed/route'
 import { Route as WorkspaceFeedIndexRouteImport } from './routes/$workspace/_feed/index'
 import { Route as WorkspaceSettingsWorkspaceRouteImport } from './routes/$workspace/settings/workspace'
@@ -80,6 +81,11 @@ const JoinChar123InviteCodeChar125Route =
 const WorkspaceFilesRoute = WorkspaceFilesRouteImport.update({
   id: '/files',
   path: '/files',
+  getParentRoute: () => WorkspaceRouteRoute,
+} as any)
+const WorkspaceActivityRoute = WorkspaceActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
   getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const WorkspaceFeedRouteRoute = WorkspaceFeedRouteRouteImport.update({
@@ -153,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/$workspace/activity': typeof WorkspaceActivityRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
   '/onboarding/$step': typeof OnboardingStepRoute
@@ -175,6 +182,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/$workspace/activity': typeof WorkspaceActivityRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
   '/onboarding/$step': typeof OnboardingStepRoute
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/$workspace/_feed': typeof WorkspaceFeedRouteRouteWithChildren
+  '/$workspace/activity': typeof WorkspaceActivityRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
   '/onboarding/$step': typeof OnboardingStepRoute
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/$workspace/activity'
     | '/$workspace/files'
     | '/join/{-$inviteCode}'
     | '/onboarding/$step'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/$workspace/activity'
     | '/$workspace/files'
     | '/join/{-$inviteCode}'
     | '/onboarding/$step'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/$workspace/_feed'
+    | '/$workspace/activity'
     | '/$workspace/files'
     | '/join/{-$inviteCode}'
     | '/onboarding/$step'
@@ -362,6 +374,13 @@ declare module '@tanstack/react-router' {
       path: '/files'
       fullPath: '/$workspace/files'
       preLoaderRoute: typeof WorkspaceFilesRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/$workspace/activity': {
+      id: '/$workspace/activity'
+      path: '/activity'
+      fullPath: '/$workspace/activity'
+      preLoaderRoute: typeof WorkspaceActivityRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
     '/$workspace/_feed': {
@@ -477,6 +496,7 @@ const WorkspaceChannelsChannelSlugRouteRouteWithChildren =
 
 interface WorkspaceRouteRouteChildren {
   WorkspaceFeedRouteRoute: typeof WorkspaceFeedRouteRouteWithChildren
+  WorkspaceActivityRoute: typeof WorkspaceActivityRoute
   WorkspaceFilesRoute: typeof WorkspaceFilesRoute
   WorkspaceChannelsChannelSlugRouteRoute: typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
   WorkspaceDmChar123MemberIdChar125Route: typeof WorkspaceDmChar123MemberIdChar125Route
@@ -488,6 +508,7 @@ interface WorkspaceRouteRouteChildren {
 
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceFeedRouteRoute: WorkspaceFeedRouteRouteWithChildren,
+  WorkspaceActivityRoute: WorkspaceActivityRoute,
   WorkspaceFilesRoute: WorkspaceFilesRoute,
   WorkspaceChannelsChannelSlugRouteRoute:
     WorkspaceChannelsChannelSlugRouteRouteWithChildren,

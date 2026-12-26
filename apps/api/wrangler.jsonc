@@ -41,7 +41,6 @@
       }
     ]
   },
-  "triggers": { "crons": ["17 * * * *"] },
   "r2_buckets": [
     { "binding": "ATTACHMENTS", "bucket_name": "townsqr-attachments" }
   ],

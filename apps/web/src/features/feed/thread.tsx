@@ -1,12 +1,15 @@
 import type { Conversation } from "@townsqr/contract/posts";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import type { ReactElement, ReactNode } from "react";
+import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
+import { ChatCircleIcon } from "#/components/icons.tsx";
 import { Attachments } from "#/components/media/attachments.tsx";
 import { PostText } from "#/components/post-text.tsx";
 import { ActionBar, ChannelLink, MessageBody } from "#/features/feed/post.tsx";
 import { formatTimestamp, PostTime } from "#/features/feed/post-time.tsx";
+import { cn } from "#/lib/utils.ts";
 
 export type Thread = {
 	workspace: Workspace;
@@ -18,75 +21,95 @@ export function PostDetail({
 	entry,
 	source,
 	thread,
+	commentsOnly = false,
 }: {
 	entry: Conversation;
 	source?: Channel;
 	thread: Thread;
+	commentsOnly?: boolean;
 }) {
 	const count = entry.commentCount;
 	return (
 		<article>
-			{entry.body === null ? (
-				<p className="px-3 pt-5 text-sm text-muted-foreground">Post deleted</p>
-			) : (
-				<div className="ui-reveal-host px-3 pt-5">
-					<header className="flex items-center gap-3">
-						<Avatar
-							name={entry.authorName}
-							image={entry.authorImage}
-							className="size-10 text-xs"
+			{!commentsOnly &&
+				(entry.body === null ? (
+					<p className="mx-3 mt-5 rounded-2xl border border-dashed px-5 py-3.5 text-sm text-muted-foreground sm:mx-4">
+						Post deleted
+					</p>
+				) : (
+					<div className="ui-reveal-host px-3 pt-5 sm:px-4">
+						<header className="flex min-w-0 items-center gap-3">
+							<Avatar
+								name={entry.authorName}
+								image={entry.authorImage}
+								className="size-10 text-xs"
+							/>
+							<p className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px]">
+								<span className="truncate font-semibold tracking-[-0.01em]">
+									{entry.authorName}
+								</span>
+								{source && (
+									<>
+										<span className="shrink-0 text-muted-foreground">in</span>
+										<span className="min-w-0 truncate font-medium [&_a]:text-foreground/80">
+											<ChannelLink channel={source} />
+										</span>
+									</>
+								)}
+							</p>
+							<span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+								<PostTime date={entry.createdAt} />
+							</span>
+						</header>
+						<MessageBody
+							entry={entry}
+							workspace={thread.workspace}
+							className="mt-4 whitespace-pre-wrap text-[17px] leading-[1.65] [overflow-wrap:anywhere]"
 						/>
-						<div className="min-w-0 flex-1">
-							<h3 className="truncate text-md font-semibold tracking-[-0.01em]">
-								{entry.authorName}
-							</h3>
-							{source && (
-								<p className="flex text-sm">
-									<ChannelLink channel={source} />
-								</p>
+						<Attachments workspaceId={thread.workspace.id} entry={entry} wide />
+						<div className="mt-4 flex items-center">
+							<ActionBar
+								workspace={thread.workspace}
+								entry={entry}
+								onReply={thread.onReply}
+							/>
+							{entry.canDelete && (
+								<span className="ui-reveal ml-auto -mr-2">
+									<DeleteAction
+										workspace={thread.workspace}
+										target={{ kind: "post", post: entry }}
+									/>
+								</span>
 							)}
 						</div>
-						{entry.canDelete && (
-							<span className="ui-reveal">
-								<DeleteAction
-									workspace={thread.workspace}
-									target={{ kind: "post", post: entry }}
-								/>
-							</span>
-						)}
-					</header>
-					<MessageBody
-						entry={entry}
-						workspace={thread.workspace}
-						className="mt-3 whitespace-pre-wrap text-[17px] leading-[1.55] [overflow-wrap:anywhere]"
-					/>
-					<Attachments workspaceId={thread.workspace.id} entry={entry} />
-					<p className="mt-3 mb-2 text-sm text-muted-foreground tabular-nums">
-						<time
-							dateTime={entry.createdAt.toISOString()}
-							suppressHydrationWarning
-						>
-							{formatTimestamp(entry.createdAt)}
-						</time>
-					</p>
-					<ActionBar
-						workspace={thread.workspace}
-						entry={entry}
-						onReply={thread.onReply}
-					/>
-				</div>
-			)}
+						<p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+							<time
+								dateTime={entry.createdAt.toISOString()}
+								suppressHydrationWarning
+								className="tabular-nums"
+							>
+								{formatTimestamp(entry.createdAt)}
+							</time>
+							<span aria-hidden="true">·</span>
+							<CopyLink />
+						</p>
+					</div>
+				))}
 			<section
 				aria-label="Comments"
-				className="mt-6 px-3 [--indent:1.5rem] [--trunk:16px] sm:[--indent:2.75rem]"
-			>
-				{count > 0 && (
-					<h2 className="mb-4 text-xs font-medium text-muted-foreground">
-						{count} {count === 1 ? "comment" : "comments"}
-					</h2>
+				className={cn(
+					commentsOnly ? "mt-2" : "mt-6 border-t pt-6",
+					"mx-3 [--indent:1.5rem] [--trunk:16px] sm:mx-4 sm:[--indent:2.75rem]",
 				)}
+			>
+				<h2 className="mb-5 flex items-center gap-2 text-sm font-medium">
+					<ChatCircleIcon className="size-[18px] text-muted-foreground" />
+					{count > 0
+						? `${count} ${count === 1 ? "comment" : "comments"}`
+						: "Comments"}
+				</h2>
 				{entry.replies.length > 0 ? (
-					<div className="space-y-5">
+					<div className="space-y-6">
 						{entry.replies.map((comment) => (
 							<Comment
 								key={comment.id}
@@ -103,6 +126,24 @@ export function PostDetail({
 				)}
 			</section>
 		</article>
+	);
+}
+
+function CopyLink() {
+	return (
+		<button
+			type="button"
+			className="rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+			onClick={() => {
+				const url = `${window.location.origin}${window.location.pathname}`;
+				void navigator.clipboard.writeText(url).then(
+					() => toast.success("Link copied", { id: "copy-link" }),
+					() => toast.error("Couldn’t copy the link", { id: "copy-link" }),
+				);
+			}}
+		>
+			Copy link
+		</button>
 	);
 }
 
@@ -224,7 +265,7 @@ function Comment({
 									</span>
 								)}
 							</header>
-							<p className="-mt-1 whitespace-pre-wrap text-body leading-[1.5] [overflow-wrap:anywhere]">
+							<p className="-mt-1 whitespace-pre-wrap text-[15px] leading-[1.6] [overflow-wrap:anywhere]">
 								<PostText body={body} mentions={entry.mentions} />
 							</p>
 							<Attachments workspaceId={thread.workspace.id} entry={entry} />

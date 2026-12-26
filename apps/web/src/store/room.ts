@@ -6,12 +6,17 @@ import {
 	type WorkspaceSync,
 } from "@townsqr/client/sync/engine";
 import type { ChannelId } from "@townsqr/contract/model";
+import type { Notification } from "@townsqr/contract/notifications";
 import type { LiveTown } from "@townsqr/contract/realtime";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { createContext, useEffect, useRef, useState } from "react";
 import { connectRealtime } from "#/lib/api.ts";
 
-export function useRoom(workspace: Workspace, channel: Channel | null) {
+export function useRoom(
+	workspace: Workspace,
+	channel: Channel | null,
+	onNotification: (notification: Notification) => void,
+) {
 	const client = useQueryClient();
 	const router = useRouter();
 	const userId = workspace.user.id;
@@ -20,6 +25,8 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 	const sync = useRef<WorkspaceSync | null>(null);
 	const watched = useRef(channelId);
 	watched.current = channelId;
+	const notified = useRef(onNotification);
+	notified.current = onNotification;
 	const [town, setTown] = useState<
 		(LiveTown & { channelId: ChannelId }) | null
 	>(null);
@@ -31,6 +38,7 @@ export function useRoom(workspace: Workspace, channel: Channel | null) {
 			workspaceId,
 			connect: connectRealtime,
 			onTown: setTown,
+			onNotification: (notification) => notified.current(notification),
 			onRemoved() {
 				client.removeQueries({ queryKey: userKeys(userId).workspace });
 				void router.navigate({ to: "/", replace: true });

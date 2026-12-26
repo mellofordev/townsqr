@@ -208,8 +208,18 @@ export async function watchWorkspace(
 		expect.assert(found?.type === "reset" || found?.type === "changes");
 		return found;
 	});
+	// Analysis finishes on its own schedule, so its notice is checked apart.
 	const changes = () =>
-		events.flatMap((event) => (event.type === "change" ? [event.change] : []));
+		events.flatMap((event) =>
+			event.type === "change" && event.change.kind !== "ontology.changed"
+				? [event.change]
+				: [],
+		);
+	const analyzed = () =>
+		events.some(
+			(event) =>
+				event.type === "change" && event.change.kind === "ontology.changed",
+		);
 	const seq = () =>
 		events.reduce(
 			(last, event) =>
@@ -220,5 +230,5 @@ export async function watchWorkspace(
 					: last,
 			0,
 		);
-	return { ws, events, send, closed, changes, answer, seq };
+	return { ws, events, send, closed, changes, analyzed, answer, seq };
 }

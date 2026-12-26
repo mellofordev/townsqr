@@ -1,17 +1,20 @@
-import {
-	CaretRightIcon,
-	GraphIcon,
-	NewspaperIcon,
-	PlusIcon,
-} from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useMatches, useNavigate } from "@tanstack/react-router";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { channelName } from "@townsqr/contract/workspace";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ChannelIcon } from "#/components/channel-icon.tsx";
+import {
+	BellIcon,
+	CaretRightIcon,
+	ChatCircleIcon,
+	FolderSimpleIcon,
+	GraphIcon,
+	HouseIcon,
+	PlusIcon,
+} from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Collapsible,
@@ -33,46 +36,137 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import {
+	useDirectUnread,
+	useUnread,
+} from "#/features/activity/use-activity.ts";
+import { useCompose } from "#/features/composer/compose-state.ts";
 import { api } from "#/lib/api.ts";
 import { ontologyEnabled } from "#/lib/feature-flags.ts";
 import { channelLink, feedLink, ontologyLink } from "#/lib/links.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 import { Invite } from "./invite.tsx";
+import { ProfileMenu } from "./profile-menu.tsx";
+
+const row =
+	"ui-row flex h-[34px] min-w-0 shrink-0 items-center gap-2.5 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 aria-[current=page]:text-foreground pointer-coarse:h-11 [&_svg]:size-[18px] [&_svg]:shrink-0 [&:not([aria-current]):not(:hover)_svg]:text-foreground/50";
+
+function Count({ value }: { value: number }) {
+	if (!value) return null;
+	return (
+		<span
+			aria-hidden="true"
+			className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-destructive px-1.5 text-[10px] leading-none font-semibold text-white tabular-nums"
+		>
+			{value > 99 ? "99+" : value}
+		</span>
+	);
+}
+
+function NewPostButton({ close }: { close?: () => void }) {
+	const workspace = useWorkspace();
+	const { setComposing } = useCompose();
+	const navigate = useNavigate();
+	const onFeed = useMatches({
+		select: (matches) =>
+			matches.some(
+				(match) =>
+					match.routeId === "/$workspace/_feed" ||
+					match.routeId === "/$workspace/channels/$channelSlug",
+			),
+	});
+	if (!workspace.channels.length) return null;
+	return (
+		<Button
+			className="ui-primary-white h-9 w-full rounded-lg text-sm text-neutral-900"
+			onClick={() => {
+				setComposing(true);
+				close?.();
+				if (!onFeed) void navigate(feedLink(workspace.slug, null));
+			}}
+		>
+			New post
+		</Button>
+	);
+}
 
 export function Navigation({ close }: { close?: () => void }) {
 	const workspace = useWorkspace();
-	const link =
-		"ui-row flex h-[34px] min-w-0 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 aria-[current=page]:text-foreground pointer-coarse:h-11 [&_svg]:size-4 [&_svg]:shrink-0 [&:not([aria-current])_svg]:text-foreground/50";
+	const unread = useUnread(workspace);
+	const directByPerson = useDirectUnread(workspace);
+	let direct = 0;
+	for (const count of directByPerson.values()) direct += count;
+	const label = (name: string, count: number) =>
+		count ? `${name}, ${count} unread` : name;
 	return (
 		<nav
-			aria-label="Channels"
-			className="workspace-nav flex h-full min-h-0 flex-col px-2 pb-2"
+			aria-label="Workspace"
+			className="workspace-nav flex h-full min-h-0 flex-col gap-0.5 px-2 pb-2"
 		>
-			<div className="mb-2 flex h-14 shrink-0 items-center px-2">
-				<Link
-					to="/$workspace"
-					params={{ workspace: workspace.slug }}
-					onClick={close}
-					className="rounded-md font-brand text-body font-semibold tracking-[-0.01em] outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-				>
-					TownSqr
-				</Link>
+			<div className="flex h-14 shrink-0 items-center">
+				<ProfileMenu workspace={workspace} close={close} />
+			</div>
+			<div className="mb-3 shrink-0">
+				<NewPostButton close={close} />
 			</div>
 			<Link
 				{...feedLink(workspace.slug, null)}
-				className={link}
+				className={row}
 				activeOptions={{ exact: true }}
 				onClick={close}
 			>
-				<NewspaperIcon className="size-4" />
-				Feed
+				{({ isActive }) => (
+					<>
+						<HouseIcon weight={isActive ? "fill" : "regular"} />
+						Home
+					</>
+				)}
+			</Link>
+			<Link
+				to="/$workspace/activity"
+				params={{ workspace: workspace.slug }}
+				className={row}
+				aria-label={label("Activity", unread)}
+				onClick={close}
+			>
+				{({ isActive }) => (
+					<>
+						<BellIcon weight={isActive ? "fill" : "regular"} />
+						Activity
+						<Count value={unread} />
+					</>
+				)}
+			</Link>
+			<Link
+				to="/$workspace/dm/{-$memberId}"
+				params={{ workspace: workspace.slug }}
+				className={row}
+				aria-label={label("Messages", direct)}
+				onClick={close}
+			>
+				{({ isActive }) => (
+					<>
+						<ChatCircleIcon weight={isActive ? "fill" : "regular"} />
+						Messages
+						<Count value={direct} />
+					</>
+				)}
+			</Link>
+			<Link
+				to="/$workspace/files"
+				params={{ workspace: workspace.slug }}
+				className={row}
+				onClick={close}
+			>
+				{({ isActive }) => (
+					<>
+						<FolderSimpleIcon weight={isActive ? "fill" : "regular"} />
+						Files
+					</>
+				)}
 			</Link>
 			{ontologyEnabled() && (
-				<Link
-					{...ontologyLink(workspace.slug)}
-					className={link}
-					onClick={close}
-				>
+				<Link {...ontologyLink(workspace.slug)} className={row} onClick={close}>
 					<GraphIcon />
 					Ontology
 				</Link>
@@ -93,7 +187,7 @@ export function Navigation({ close }: { close?: () => void }) {
 							key={item.id}
 							{...channelLink(workspace.slug, item.slug)}
 							onClick={close}
-							className={link}
+							className={row}
 						>
 							<ChannelIcon channel={item} />
 							<span className="truncate">{item.name}</span>

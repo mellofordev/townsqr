@@ -1,3 +1,8 @@
+import { Link } from "@tanstack/react-router";
+import type { Attachment } from "@townsqr/contract/attachments";
+import { fileSize } from "@townsqr/contract/attachments";
+import type { FileSource } from "@townsqr/contract/files";
+import type { Workspace } from "@townsqr/contract/workspace";
 import {
 	ArrowUpRightIcon,
 	DownloadSimpleIcon,
@@ -6,12 +11,7 @@ import {
 	FileIcon,
 	FilePdfIcon,
 	FileTextIcon,
-} from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
-import type { Attachment } from "@townsqr/contract/attachments";
-import { fileSize } from "@townsqr/contract/attachments";
-import type { FileSource } from "@townsqr/contract/files";
-import type { Workspace } from "@townsqr/contract/workspace";
+} from "#/components/icons.tsx";
 import { MediaPreview, useMediaViewer } from "#/components/media/preview.tsx";
 import { postLink } from "#/lib/links.ts";
 import { attachmentSource } from "#/lib/media.ts";

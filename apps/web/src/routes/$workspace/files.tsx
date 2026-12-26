@@ -1,6 +1,6 @@
-import { FolderSimpleIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { filesOptions } from "@townsqr/client/files";
+import { EmptyState, FilesArt } from "#/components/empty-state.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { FileGallery } from "#/features/files/file-gallery.tsx";
@@ -40,13 +40,10 @@ function FilesPage() {
 				</Button>
 			);
 		return (
-			<div className="m-auto grid justify-items-center gap-2 px-4 text-center text-sm text-muted-foreground">
-				<FolderSimpleIcon className="size-7" />
-				<h2 className="text-body font-semibold text-foreground">
-					No files yet
-				</h2>
-				<p>Attach a file to a post or reply to see it here.</p>
-			</div>
+			<EmptyState illustration={<FilesArt />} title="No files yet">
+				Every image, document and recording shared in your channels collects
+				here. Attach a file to a post or reply to get started.
+			</EmptyState>
 		);
 	}
 

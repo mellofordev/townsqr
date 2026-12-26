@@ -1,13 +1,3 @@
-import {
-	ArrowsInSimpleIcon,
-	ArrowsOutSimpleIcon,
-	CaretLeftIcon,
-	CaretRightIcon,
-	DownloadSimpleIcon,
-	MagnifyingGlassMinusIcon,
-	MagnifyingGlassPlusIcon,
-	XIcon,
-} from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import Lightbox, {
 	type Slide,
@@ -17,6 +7,16 @@ import Download from "yet-another-react-lightbox/plugins/download";
 import Fullscreen from "yet-another-react-lightbox/plugins/fullscreen";
 import type {} from "yet-another-react-lightbox/plugins/video";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
+import {
+	ArrowsInSimpleIcon,
+	ArrowsOutSimpleIcon,
+	CaretLeftIcon,
+	CaretRightIcon,
+	DownloadSimpleIcon,
+	MagnifyingGlassMinusIcon,
+	MagnifyingGlassPlusIcon,
+	XIcon,
+} from "#/components/icons.tsx";
 import { VideoPlayer } from "#/components/media/video-player.tsx";
 import { isKeyboardInput } from "#/hooks/use-keyboard-input.ts";
 import "yet-another-react-lightbox/styles.css";

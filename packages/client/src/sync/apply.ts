@@ -1,15 +1,29 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { Contact, DirectHistory } from "@townsqr/contract/direct-messages";
+import type { Files } from "@townsqr/contract/files";
 import type { WorkspaceId } from "@townsqr/contract/model";
-import type { Feed, Post } from "@townsqr/contract/posts";
+import type { Feed, Post, TownStatus } from "@townsqr/contract/posts";
 import type { Change } from "@townsqr/contract/sync";
+import {
+	insertNotification,
+	updateNotifications,
+	updatePreference,
+} from "../notifications.ts";
 import { workspaceKeys } from "../query-keys.ts";
 
 type Pages = InfiniteData<Feed>;
 type Scope = { userId: string; workspaceId: WorkspaceId };
 
+function townAfter(
+	change: Extract<Change, { kind: "town.changed" }>,
+): TownStatus {
+	if (change.count) return { status: "live", count: change.count };
+	if (change.summary) return { status: "ended", summary: change.summary };
+	return { status: "ended" };
+}
+
 // What still has to be fetched after a change is patched into the cache.
-export type FollowUp = "derived" | "everything" | null;
+export type FollowUp = "ontology" | "files" | "everything";
 
 function updateFeeds(
 	client: QueryClient,
@@ -65,6 +79,23 @@ function insertPost(client: QueryClient, scope: Scope, post: Post) {
 	});
 }
 
+function removeFiles(client: QueryClient, scope: Scope, removed: Set<string>) {
+	const queryKey = workspaceKeys(scope.userId, scope.workspaceId).files;
+	client.setQueryData<InfiniteData<Files>>(queryKey, (data) =>
+		data?.pages.some((page) =>
+			page.sources.some((item) => removed.has(item.id)),
+		)
+			? {
+					...data,
+					pages: data.pages.map((page) => ({
+						...page,
+						sources: page.sources.filter((item) => !removed.has(item.id)),
+					})),
+				}
+			: data,
+	);
+}
+
 function insertMessage(
 	client: QueryClient,
 	scope: Scope,
@@ -104,16 +135,19 @@ export function applyChange(
 	client: QueryClient,
 	scope: Scope,
 	change: Change,
-): FollowUp {
+): FollowUp[] {
 	switch (change.kind) {
 		case "post.created":
 			insertPost(client, scope, {
 				...change.post,
 				createdAt: new Date(change.post.createdAt),
 			});
-			return "derived";
+			return change.post.attachments.length
+				? ["ontology", "files"]
+				: ["ontology"];
 		case "post.deleted": {
 			const removed = new Set(change.removed);
+			removeFiles(client, scope, new Set([...change.removed, change.postId]));
 			mapPosts(client, scope, (post) => {
 				if (removed.has(post.id)) return null;
 				if (post.id !== change.postId) return post;
@@ -128,7 +162,7 @@ export function applyChange(
 					canDelete: false,
 				};
 			});
-			return "derived";
+			return ["ontology"];
 		}
 		case "reaction.changed":
 			mapPosts(client, scope, (post) => {
@@ -144,23 +178,35 @@ export function applyChange(
 					reactions: reactions.sort((a, b) => (a.emoji < b.emoji ? -1 : 1)),
 				};
 			});
-			return null;
+			return [];
 		case "town.changed":
 			mapPosts(client, scope, (post) =>
 				post.id === change.postId && post.town
 					? {
 							...post,
-							town: change.count
-								? { status: "live", count: change.count }
-								: { status: "ended" },
+							town: townAfter(change),
 						}
 					: post,
 			);
-			return null;
+			return [];
 		case "dm.created":
 			insertMessage(client, scope, change);
-			return null;
+			return [];
+		case "notification.created":
+			insertNotification(client, scope, change.notification, change.unread);
+			return [];
+		case "notifications.changed":
+			updateNotifications(client, scope, change);
+			return [];
+		case "notification.preference":
+			updatePreference(client, scope, {
+				channelId: change.channelId,
+				level: change.level,
+			});
+			return [];
+		case "ontology.changed":
+			return ["ontology"];
 		case "workspace.changed":
-			return "everything";
+			return ["everything"];
 	}
 }

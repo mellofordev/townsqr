@@ -89,19 +89,48 @@
 	--to: -0.5em -2em;
 }
 
-.ob-icon-sheet {
-	display: flex;
-	align-items: center;
-	justify-content: space-evenly;
-	height: 5.8em;
+.ob-stats {
 	margin: 0.85em 0;
+	padding: 0.85em 0.95em;
 	border: 1px solid var(--border);
 	border-radius: 0.7em;
 	background: var(--card);
 }
 
-.ob-icon-sheet svg {
-	font-size: 2.4em;
+.ob-bars {
+	display: flex;
+	align-items: flex-end;
+	gap: 0.4em;
+	height: 3.6em;
+	margin-top: 0.8em;
+}
+
+.ob-bar {
+	flex: 1;
+	border-radius: 0.25em 0.25em 0.1em 0.1em;
+	background: color-mix(in oklab, var(--foreground) 14%, transparent);
+	transform-origin: bottom;
+}
+
+.ob-bar[data-latest] {
+	background: var(--color-emerald-500);
+}
+
+.ob-track {
+	display: flex;
+	height: 0.32em;
+	overflow: hidden;
+	border-radius: 999px;
+	background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+.ob-track > span {
+	border-radius: inherit;
+}
+
+.ob-meter {
+	background: var(--color-emerald-500);
+	transform-origin: left;
 }
 
 .ob-channels {
@@ -204,8 +233,13 @@
 	--to: 0.25em -1.8em;
 }
 
+.ob-history {
+	padding-bottom: 1.5em;
+	mask-image: linear-gradient(black calc(100% - 1.5em), transparent);
+}
+
 .ob-messages {
-	margin: 0 0 1.5em 0.5em;
+	margin-left: 0.5em;
 }
 
 .ob-sent {
@@ -257,8 +291,24 @@
 		animation: ob-track var(--shot) linear both;
 	}
 
+	.ob-meter {
+		animation: ob-fill 1100ms var(--ui-ease-out) var(--cue) backwards;
+	}
+
+	.ob-bar {
+		animation: ob-grow 700ms var(--ui-ease-out) var(--cue) backwards;
+	}
+
 	.ob-reveal {
-		animation: ob-reveal 820ms var(--ui-ease-out) var(--cue, 250ms) backwards;
+		animation:
+			ob-fade 600ms ease var(--cue, 250ms) backwards,
+			ob-rise 820ms var(--ui-ease-out) var(--cue, 250ms) backwards;
+	}
+
+	.ob-pop {
+		animation:
+			ob-fade 450ms ease var(--cue) backwards,
+			ob-pop 650ms var(--ui-ease-out) var(--cue) backwards;
 	}
 
 	.ob-wordmark {
@@ -266,7 +316,9 @@
 	}
 
 	.ob-channel[data-live="true"] .ob-member {
-		animation: ob-join 820ms var(--ui-ease-out) var(--cue) backwards;
+		animation:
+			ob-fade 500ms ease var(--cue) backwards,
+			ob-join 760ms var(--ui-ease-out) var(--cue) backwards;
 	}
 
 	.ob-channel[data-live="true"] .ob-time {
@@ -282,23 +334,28 @@
 	}
 
 	.ob-messages {
-		animation: ob-send var(--shot) var(--ui-ease-out) both;
+		animation: ob-send var(--shot) var(--ui-ease-in-out) both;
 	}
 
-	.ob-sent,
 	.ob-placeholder {
-		animation: ob-reveal 520ms var(--ui-ease-out) 3500ms backwards;
+		animation:
+			ob-fade 400ms ease 3650ms backwards,
+			ob-rise 520ms var(--ui-ease-out) 3650ms backwards;
 	}
 
 	.ob-draft {
 		animation:
-			ob-type var(--ui-dialog) ease 650ms forwards,
-			ob-clear var(--ui-press) linear 3450ms forwards;
+			ob-show var(--ui-dialog) ease 650ms forwards,
+			ob-clear 120ms var(--ui-ease-out) 3400ms forwards;
+	}
+
+	.ob-submit {
+		animation: ob-press 280ms var(--ui-ease-in-out) 3260ms;
 	}
 
 	.ob-key {
 		position: relative;
-		animation: ob-type var(--ui-feedback) steps(1) var(--cue) backwards;
+		animation: ob-fade var(--ui-feedback) steps(1) var(--cue) backwards;
 	}
 
 	.ob-key::after {
@@ -338,10 +395,27 @@
 	}
 }
 
-@keyframes ob-reveal {
+@keyframes ob-fill {
 	from {
-		opacity: 0;
+		transform: scaleX(0);
+	}
+}
+
+@keyframes ob-grow {
+	from {
+		transform: scaleY(0);
+	}
+}
+
+@keyframes ob-rise {
+	from {
 		transform: translateY(0.5em);
+	}
+}
+
+@keyframes ob-pop {
+	from {
+		transform: translateY(0.25em) scale(0.92);
 	}
 }
 
@@ -356,8 +430,7 @@
 
 @keyframes ob-join {
 	from {
-		opacity: 0;
-		transform: translateX(-55%) scale(0.9);
+		transform: translateX(35%) scale(0.92);
 	}
 }
 
@@ -397,7 +470,19 @@
 	}
 }
 
-@keyframes ob-type {
+@keyframes ob-press {
+	40% {
+		scale: 0.86;
+	}
+}
+
+@keyframes ob-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes ob-show {
 	from {
 		opacity: 0;
 	}

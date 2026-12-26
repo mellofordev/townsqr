@@ -1,8 +1,8 @@
-import { GraphIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ontologyCatchUpOptions } from "@townsqr/client/ontology";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { useEffect, useRef } from "react";
+import { EmptyState, GraphArt } from "#/components/empty-state.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { api } from "#/lib/api.ts";
 import { CatchUp } from "./results.tsx";
@@ -33,16 +33,10 @@ export function Overview({ workspace }: { workspace: Workspace }) {
 	const { forYou, openQuestions, decisions } = catchUp.data;
 	if (!forYou.length && !openQuestions.length && !decisions.length)
 		return (
-			<div className="m-auto grid max-w-xs justify-items-center gap-2 px-5 text-center text-muted-foreground">
-				<GraphIcon className="size-8" />
-				<h2 className="text-body font-semibold text-foreground">
-					You’re all caught up
-				</h2>
-				<p>
-					Every post, reply and file joins the ontology on its own. Questions,
-					answers and decisions surface here as your team talks.
-				</p>
-			</div>
+			<EmptyState illustration={<GraphArt />} title="You’re all caught up">
+				Every post, reply and file joins the ontology on its own. Questions,
+				answers and decisions surface here as your team talks.
+			</EmptyState>
 		);
 	return (
 		<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

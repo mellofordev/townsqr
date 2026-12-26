@@ -1,5 +1,10 @@
 import type { Attachment } from "@townsqr/contract/attachments";
 import type { ChannelId, MessageId, PostId } from "@townsqr/contract/model";
+import type {
+	NotificationId,
+	NotificationKind,
+	NotificationLevel,
+} from "@townsqr/contract/notifications";
 import {
 	entityTypes,
 	linkTypes,
@@ -281,3 +286,89 @@ export const changeLog = sqliteTable(
 	},
 	(table) => [index("change_log_at_idx").on(table.at)],
 );
+
+// One row per recipient. Channel and post keys cascade, so deleted content
+// takes its notifications with it.
+export const notification = sqliteTable(
+	"notification",
+	{
+		id: text("id").$type<NotificationId>().primaryKey(),
+		memberId: text("member_id").notNull(),
+		kind: text("kind").$type<NotificationKind>().notNull(),
+		actorMemberId: text("actor_member_id").notNull(),
+		actorName: text("actor_name").notNull(),
+		channelId: text("channel_id")
+			.$type<ChannelId>()
+			.references(() => organizationChannel.id, { onDelete: "cascade" }),
+		postId: text("post_id")
+			.$type<PostId>()
+			.references(() => post.id, { onDelete: "cascade" }),
+		rootId: text("root_id").$type<PostId>(),
+		messageId: text("message_id").$type<MessageId>(),
+		preview: text("preview").notNull(),
+		createdAt: integer("created_at").notNull(),
+		readAt: integer("read_at"),
+	},
+	(table) => [
+		index("notification_member_idx").on(table.memberId, table.id),
+		index("notification_unread_idx").on(table.memberId, table.readAt),
+		index("notification_post_idx").on(table.postId),
+	],
+);
+
+export const notificationPreference = sqliteTable(
+	"notification_preference",
+	{
+		memberId: text("member_id").notNull(),
+		channelId: text("channel_id")
+			.$type<ChannelId>()
+			.notNull()
+			.references(() => organizationChannel.id, { onDelete: "cascade" }),
+		level: text("level").$type<NotificationLevel>().notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.memberId, table.channelId] }),
+		index("notification_preference_channel_idx").on(
+			table.channelId,
+			table.level,
+		),
+	],
+);
+
+export const outboxKinds = ["ingest"] as const;
+export type OutboxKind = (typeof outboxKinds)[number];
+
+export const outbox = sqliteTable(
+	"outbox",
+	{
+		id: integer("id").primaryKey({ autoIncrement: true }),
+		kind: text("kind", { enum: outboxKinds }).notNull(),
+		payload: text("payload", { mode: "json" }).$type<unknown>().notNull(),
+		attempts: integer("attempts").notNull().default(0),
+		availableAt: integer("available_at").notNull(),
+	},
+	(table) => [index("outbox_available_idx").on(table.availableAt)],
+);
+
+export const scheduledTasks = ["consolidate", "town"] as const;
+export type ScheduledTask = (typeof scheduledTasks)[number];
+
+export const schedule = sqliteTable("schedule", {
+	task: text("task", { enum: scheduledTasks }).primaryKey(),
+	dueAt: integer("due_at").notNull(),
+});
+
+export type TownPerson = { memberId: string; name: string; image?: string };
+
+// Who joined a Town and when it ended. The post's creation time is its start.
+export const townSession = sqliteTable("town_session", {
+	postId: text("post_id")
+		.$type<PostId>()
+		.primaryKey()
+		.references(() => post.id, { onDelete: "cascade" }),
+	people: text("people", { mode: "json" })
+		.$type<TownPerson[]>()
+		.notNull()
+		.default(sql`'[]'`),
+	endedAt: integer("ended_at"),
+});

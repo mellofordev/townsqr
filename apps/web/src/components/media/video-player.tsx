@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
 	ArrowCounterClockwiseIcon,
 	ArrowsInSimpleIcon,
@@ -9,8 +10,7 @@ import {
 	SpeakerHighIcon,
 	SpeakerLowIcon,
 	SpeakerSlashIcon,
-} from "@phosphor-icons/react";
-import { useState } from "react";
+} from "#/components/icons.tsx";
 import { clamp, rates, useVideoPlayback } from "#/hooks/use-video-playback.ts";
 
 const playbackIcons = {

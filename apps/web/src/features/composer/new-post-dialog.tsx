@@ -1,14 +1,14 @@
+import type { LiveTown } from "@townsqr/contract/realtime";
+import type { WorkspaceView } from "@townsqr/contract/workspace";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ChannelIcon } from "#/components/channel-icon.tsx";
 import {
 	ArrowsInSimpleIcon,
 	ArrowsOutSimpleIcon,
 	CaretDownIcon,
 	CheckIcon,
 	XIcon,
-} from "@phosphor-icons/react";
-import type { LiveTown } from "@townsqr/contract/realtime";
-import type { WorkspaceView } from "@townsqr/contract/workspace";
-import { useLayoutEffect, useRef, useState } from "react";
-import { ChannelIcon } from "#/components/channel-icon.tsx";
+} from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogTitle } from "#/components/ui/dialog.tsx";
 import {
@@ -41,7 +41,7 @@ export function NewPostDialog({
 	onOpenChange: (open: boolean) => void;
 	onPosted: () => void;
 }) {
-	const field = useRef<HTMLTextAreaElement>(null);
+	const field = useRef<HTMLElement>(null);
 	const dialog = useRef<HTMLDivElement>(null);
 	const [expanded, setExpanded] = useState(false);
 

@@ -1,11 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ChannelId, WorkspaceId } from "@townsqr/contract/model";
+import type { Notification } from "@townsqr/contract/notifications";
 import type { LiveTown } from "@townsqr/contract/realtime";
 import type { Change } from "@townsqr/contract/sync";
 import {
 	invalidatePosts,
-	refreshDerived,
 	refreshDirectMessages,
+	refreshFiles,
+	refreshOntology,
 	userKeys,
 	workspaceKeys,
 } from "../query-keys.ts";
@@ -19,6 +21,7 @@ type Options = {
 	connect: Parameters<typeof openRoomSocket>[0]["connect"];
 	onTown: (town: (LiveTown & { channelId: ChannelId }) | null) => void;
 	onRemoved: () => void;
+	onNotification?: (notification: Notification) => void;
 };
 
 export type WorkspaceSync = ReturnType<typeof openWorkspaceSync>;
@@ -32,13 +35,13 @@ export function openWorkspaceSync({
 	connect,
 	onTown,
 	onRemoved,
+	onNotification,
 }: Options) {
 	const scope = { userId, workspaceId };
 	let seq: number | null = null;
 	let channelId: ChannelId | null = null;
 	let socket: RoomSocket | null = null;
 	let retry: ReturnType<typeof setTimeout> | undefined;
-	let derived: ReturnType<typeof setTimeout> | undefined;
 	let failures = 0;
 	let closed = false;
 
@@ -47,21 +50,19 @@ export function openWorkspaceSync({
 		void client.invalidateQueries({ queryKey: userKeys(userId).workspace });
 		void client.invalidateQueries({ queryKey: keys.access });
 		void client.invalidateQueries({ queryKey: keys.mentions });
+		void client.invalidateQueries({ queryKey: keys.notifications });
 		void invalidatePosts(client, userId, workspaceId);
 		void refreshDirectMessages(client, userId, workspaceId);
 	}
 
-	function follow(followUps: FollowUp[]) {
-		if (followUps.includes("everything")) return everything();
-		if (!followUps.includes("derived")) return;
-		derived ??= setTimeout(() => {
-			derived = undefined;
-			void refreshDerived(client, userId, workspaceId);
-		}, 500);
-	}
-
 	function apply(changes: Change[]) {
-		follow(changes.map((change) => applyChange(client, scope, change)));
+		const stale = new Set<FollowUp>(
+			changes.flatMap((change) => applyChange(client, scope, change)),
+		);
+		if (stale.has("everything")) return everything();
+		if (stale.has("ontology"))
+			void refreshOntology(client, userId, workspaceId);
+		if (stale.has("files")) void refreshFiles(client, userId, workspaceId);
 	}
 
 	function open() {
@@ -81,6 +82,8 @@ export function openWorkspaceSync({
 					case "change":
 						apply([event.change]);
 						seq = Math.max(seq ?? 0, event.seq);
+						if (event.change.kind === "notification.created")
+							onNotification?.(event.change.notification);
 						break;
 					case "reset":
 						seq = event.seq;
@@ -120,7 +123,6 @@ export function openWorkspaceSync({
 	function close() {
 		closed = true;
 		clearTimeout(retry);
-		clearTimeout(derived);
 		socket?.close();
 	}
 

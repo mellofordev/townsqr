@@ -1,4 +1,5 @@
 import { type InfiniteData, QueryClient } from "@tanstack/react-query";
+import type { FileSource, Files } from "@townsqr/contract/files";
 import { channelId, postId, workspaceId } from "@townsqr/contract/model";
 import type { Feed, Post } from "@townsqr/contract/posts";
 import { expect, test } from "vitest";
@@ -58,7 +59,7 @@ const wire = (item: Post) => ({ ...item, createdAt: item.createdAt.getTime() });
 test("a new post lands only in the feeds that list its channel or thread", () => {
 	const { client, ids, find } = feeds([post(1)]);
 	const created = { kind: "post.created" as const, post: wire(post(2)) };
-	expect(applyChange(client, scope, created)).toBe("derived");
+	expect(applyChange(client, scope, created)).toEqual(["ontology"]);
 	applyChange(client, scope, created);
 	expect(ids("all")).toEqual([id(1), id(2)]);
 	expect(ids("general")).toEqual([id(1), id(2)]);
@@ -135,6 +136,38 @@ test("deletes, reactions and Town counts patch posts in place", () => {
 	});
 });
 
+test("a deleted post leaves the file gallery without a refetch", () => {
+	const client = new QueryClient();
+	const key = workspaceKeys(scope.userId, scope.workspaceId).files;
+	const source = (n: number) => ({ id: id(n) }) as FileSource;
+	client.setQueryData<InfiniteData<Files>>(key, {
+		pages: [{ sources: [source(1), source(2), source(3)], before: null }],
+		pageParams: [null],
+	});
+	expect(
+		applyChange(client, scope, {
+			kind: "post.deleted",
+			postId: id(1),
+			channelId: general,
+			removed: [id(2)],
+		}),
+	).toEqual(["ontology"]);
+	expect(
+		client
+			.getQueryData<InfiniteData<Files>>(key)
+			?.pages[0]?.sources.map((item) => item.id),
+	).toEqual([id(3)]);
+	const withFile = post(4, {
+		attachments: [{ id: "file" } as Post["attachments"][number]],
+	});
+	expect(
+		applyChange(client, scope, { kind: "post.created", post: wire(withFile) }),
+	).toEqual(["ontology", "files"]);
+	expect(applyChange(client, scope, { kind: "ontology.changed" })).toEqual([
+		"ontology",
+	]);
+});
+
 test("a direct message joins its open conversation and moves the inbox preview", () => {
 	const client = new QueryClient();
 	const dms = workspaceKeys(scope.userId, scope.workspaceId).dms;
@@ -160,7 +193,7 @@ test("a direct message joins its open conversation and moves the inbox preview",
 		peerId: "bea",
 		message: message as never,
 	};
-	expect(applyChange(client, scope, change)).toBeNull();
+	expect(applyChange(client, scope, change)).toEqual([]);
 	applyChange(client, scope, change);
 	expect(client.getQueryData([...dms, "conversation", "bea"])).toMatchObject({
 		messages: [{ id: message.id, createdAt: new Date(9) }],
@@ -172,7 +205,7 @@ test("a direct message joins its open conversation and moves the inbox preview",
 			latest: { id: message.id, mine: true, preview: "x".repeat(100) },
 		},
 	]);
-	expect(applyChange(client, scope, { kind: "workspace.changed" })).toBe(
+	expect(applyChange(client, scope, { kind: "workspace.changed" })).toEqual([
 		"everything",
-	);
+	]);
 });

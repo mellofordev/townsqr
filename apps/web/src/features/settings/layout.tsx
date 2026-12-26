@@ -1,11 +1,11 @@
+import { Link, useRouter } from "@tanstack/react-router";
+import type { Channel } from "@townsqr/contract/workspace";
+import type { ReactNode } from "react";
 import {
 	ArrowLeftIcon,
 	BuildingsIcon,
 	UserCircleIcon,
-} from "@phosphor-icons/react";
-import { Link, useRouter } from "@tanstack/react-router";
-import type { Channel } from "@townsqr/contract/workspace";
-import type { ReactNode } from "react";
+} from "#/components/icons.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { WorkspacePanel } from "#/features/workspace/shell.tsx";
@@ -22,7 +22,18 @@ export function SettingsNavigation({ close }: { close?: () => void }) {
 			aria-label="Settings"
 			className="workspace-nav flex h-full flex-col overflow-y-auto overscroll-contain px-2 pb-4"
 		>
-			<h2 className="mb-2 flex h-14 shrink-0 items-center px-2 text-body font-semibold tracking-[-0.01em]">
+			<div className="flex h-14 shrink-0 items-center">
+				<Link
+					to="/$workspace"
+					params={{ workspace: slug }}
+					onClick={close}
+					className="ui-row flex h-8 items-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 [&_svg]:size-4"
+				>
+					<ArrowLeftIcon />
+					Back to workspace
+				</Link>
+			</div>
+			<h2 className="mb-1 px-2 text-xs font-medium text-muted-foreground">
 				Settings
 			</h2>
 			<Link

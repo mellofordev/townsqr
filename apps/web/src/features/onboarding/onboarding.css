@@ -6,34 +6,54 @@
 	}
 }
 
-@keyframes ob-wipe {
-	from {
-		clip-path: inset(0 100% 0 0);
-	}
-}
-
-@keyframes ob-punch {
+@keyframes ob-scene-in {
 	from {
 		opacity: 0;
 	}
 }
 
-@keyframes ob-wave-in {
-	from {
-		opacity: 0;
-		transform: scale(1.06);
-	}
-}
-
-@keyframes ob-wave-morph {
+@keyframes ob-scene-morph {
 	to {
 		clip-path: inset(calc(50% - var(--ob-mark) / 2));
 	}
 }
 
-@keyframes ob-wave-dim {
+@keyframes ob-scene-dim {
 	to {
-		filter: brightness(0.68);
+		filter: brightness(0.8);
+	}
+}
+
+@keyframes ob-walk {
+	to {
+		translate: var(--to) var(--y);
+	}
+}
+
+@keyframes ob-bob {
+	to {
+		transform: translateY(-0.45px);
+	}
+}
+
+@keyframes ob-step {
+	from {
+		rotate: -24deg;
+	}
+	to {
+		rotate: 24deg;
+	}
+}
+
+@keyframes ob-glide {
+	to {
+		translate: 600px 236px;
+	}
+}
+
+@keyframes ob-flap {
+	to {
+		scale: 1 -0.45;
 	}
 }
 
@@ -70,9 +90,33 @@
 		--ob-mark: 7rem;
 	}
 
-	.ob-intro-video {
+	.ob-intro-scene {
 		opacity: 0;
 		clip-path: inset(0);
+	}
+
+	.ob-intro-painting {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: max(108.8vw, 149.7vh, 113rem);
+		max-width: none;
+		aspect-ratio: 1485 / 1059;
+		translate: -54.01% -46.84%;
+	}
+
+	.ob-walker {
+		translate: var(--from) var(--y);
+	}
+
+	.ob-leg {
+		stroke-width: 1.3px;
+		stroke-linecap: round;
+		transform-origin: 0 -6.8px;
+	}
+
+	.ob-flock {
+		translate: 150px 252px;
 	}
 
 	.ob-intro-word path {
@@ -83,27 +127,44 @@
 		animation: ob-leave 460ms var(--ui-ease-in-out) 5000ms forwards;
 	}
 
-	.ob-intro[data-started] .ob-intro-video {
+	.ob-intro[data-started] .ob-intro-scene {
 		opacity: 1;
 		animation:
-			ob-wave-in 700ms var(--ui-ease-out) both,
-			ob-wave-morph 950ms var(--ui-ease-in-out) 2300ms forwards,
-			ob-wave-dim 500ms var(--ui-ease-out) 3800ms forwards;
+			ob-scene-in 900ms var(--ui-ease-out) both,
+			ob-scene-morph 950ms var(--ui-ease-in-out) 2300ms forwards,
+			ob-scene-dim 500ms var(--ui-ease-out) 3800ms forwards;
+	}
+
+	.ob-intro[data-started] .ob-walker {
+		animation: ob-walk 5400ms linear both;
+	}
+
+	.ob-intro[data-started] .ob-stride {
+		animation: ob-bob 225ms ease-in-out var(--phase) infinite alternate;
+	}
+
+	.ob-intro[data-started] .ob-leg {
+		animation: ob-step 450ms ease-in-out var(--phase) infinite alternate;
+	}
+
+	.ob-intro[data-started] .ob-leg + .ob-leg {
+		animation-direction: alternate-reverse;
+	}
+
+	.ob-intro[data-started] .ob-flock {
+		animation: ob-glide 5400ms linear both;
+	}
+
+	.ob-intro[data-started] .ob-wing {
+		transform-origin: 0 0;
+		animation: ob-flap 300ms ease-in-out infinite alternate;
+		animation-delay: calc(var(--i) * -110ms);
 	}
 
 	.ob-intro[data-started] .ob-intro-word path {
 		opacity: 1;
 		animation: ob-letter 320ms var(--ui-ease-out) both;
 		animation-delay: calc(var(--i, 0) * 90ms + 3800ms);
-	}
-
-	.ob-mark-draw > rect {
-		animation: ob-wipe 560ms var(--ui-ease-in-out) 150ms both;
-	}
-
-	.ob-mark-draw mask path {
-		animation: ob-punch 220ms var(--ui-ease-out) both;
-		animation-delay: calc(var(--i, 0) * 90ms + 620ms);
 	}
 
 	.ob-leaving {
@@ -122,8 +183,8 @@
 			animation: none;
 		}
 
-		.ob-mark-draw :is(rect, path) {
-			animation: none;
+		.ob-dot {
+			transition-property: background-color;
 		}
 	}
 }

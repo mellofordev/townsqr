@@ -1,4 +1,3 @@
-import { IconContext } from "@phosphor-icons/react";
 import type { QueryClient } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,
@@ -33,14 +32,10 @@ function App() {
 	useKeyboardInput();
 	const { dark } = useDarkMode();
 	return (
-		<IconContext
-			value={{ "aria-hidden": true, size: "1em", style: { scale: 1.1 } }}
-		>
-			<TooltipProvider>
-				<Outlet />
-				<RouteProgress />
-				<Toaster theme={dark ? "dark" : "light"} className="ui-toaster" />
-			</TooltipProvider>
-		</IconContext>
+		<TooltipProvider>
+			<Outlet />
+			<RouteProgress />
+			<Toaster theme={dark ? "dark" : "light"} className="ui-toaster" />
+		</TooltipProvider>
 	);
 }

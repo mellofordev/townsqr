@@ -8,8 +8,9 @@ import {
 } from "@tanstack/react-router";
 import { isWorkspaceGone, workspaceOptions } from "@townsqr/client/workspace";
 import type { Workspace } from "@townsqr/contract/workspace";
-import { DirectNavigation } from "#/features/dm/contact-list.tsx";
+import { alertNotification } from "#/features/activity/sound.ts";
 import { SettingsNavigation } from "#/features/settings/layout.tsx";
+import { useIncomingRing } from "#/features/town/ring.tsx";
 import { CallContext, useCall } from "#/features/town/use-call.ts";
 import { Navigation } from "#/features/workspace/navigation.tsx";
 import { type Section, WorkspaceShell } from "#/features/workspace/shell.tsx";
@@ -51,8 +52,9 @@ function WorkspaceLayout() {
 
 const sidebars = {
 	home: Navigation,
+	activity: Navigation,
 	files: Navigation,
-	dms: DirectNavigation,
+	dms: Navigation,
 	settings: SettingsNavigation,
 };
 
@@ -62,6 +64,7 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 			const id = matches.at(-1)?.routeId;
 			if (id === "/$workspace/dm/{-$memberId}") return "dms";
 			if (id === "/$workspace/files") return "files";
+			if (id === "/$workspace/activity") return "activity";
 			if (id?.startsWith("/$workspace/settings/")) return "settings";
 			return "home";
 		},
@@ -74,17 +77,18 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 	});
 	const channel =
 		workspace.channels.find((item) => item.id === channelId) ?? null;
-	const town = useRoom(workspace, channel);
 	const call = useCall(workspace.id, workspace.user.id);
+	const ring = useIncomingRing(workspace, call);
+	const town = useRoom(workspace, channel, (notification) =>
+		notification.kind === "ring"
+			? ring(notification)
+			: alertNotification(notification),
+	);
 	return (
 		<WorkspaceContext value={workspace}>
 			<CallContext value={call}>
 				<LiveTownContext value={town}>
-					<WorkspaceShell
-						workspace={workspace}
-						section={section}
-						sidebar={sidebars[section]}
-					>
+					<WorkspaceShell workspace={workspace} sidebar={sidebars[section]}>
 						<Outlet />
 					</WorkspaceShell>
 				</LiveTownContext>

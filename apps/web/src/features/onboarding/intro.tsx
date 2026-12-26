@@ -1,18 +1,32 @@
-import { type CSSProperties, useEffect, useEffectEvent, useState } from "react";
+import {
+	type CSSProperties,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
 import { logoLetters } from "#/components/logo.tsx";
+import { TownLife } from "./town-life.tsx";
+import townSquare from "./town-square.webp";
 
-const startTimeout = 1200;
 const introLength = 5450;
 
 export function LogoIntro({ onDone }: { onDone: () => void }) {
 	const finish = useEffectEvent(onDone);
 	const [started, setStarted] = useState(false);
+	const painting = useRef<HTMLImageElement>(null);
 
 	useEffect(() => {
 		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
 			return finish();
-		const timer = window.setTimeout(() => setStarted(true), startTimeout);
-		return () => window.clearTimeout(timer);
+		let live = true;
+		painting.current?.decode().then(
+			() => live && setStarted(true),
+			() => live && finish(),
+		);
+		return () => {
+			live = false;
+		};
 	}, []);
 
 	useEffect(() => {
@@ -27,18 +41,19 @@ export function LogoIntro({ onDone }: { onDone: () => void }) {
 			data-started={started || undefined}
 			className="ob-intro fixed inset-0 overflow-hidden bg-background"
 		>
-			<video
-				className="ob-intro-video absolute inset-0 size-full object-cover"
-				autoPlay
-				muted
-				loop
-				playsInline
-				preload="auto"
-				onPlaying={() => setStarted(true)}
-			>
-				<source src="/onboarding/wave.webm" type="video/webm" />
-				<source src="/onboarding/wave.mp4" type="video/mp4" />
-			</video>
+			<div className="ob-intro-scene absolute inset-0">
+				<div className="ob-intro-painting">
+					<img
+						ref={painting}
+						src={townSquare}
+						alt=""
+						width={1485}
+						height={1059}
+						className="size-full"
+					/>
+					<TownLife />
+				</div>
+			</div>
 			<svg
 				viewBox="0 0 64 64"
 				fill="#fff"

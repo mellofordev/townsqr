@@ -45,7 +45,6 @@ function ResetPassword() {
 	if (!token || reset.isError)
 		return (
 			<CenteredStep
-				logo
 				title="This link has expired"
 				description="Reset links work once and expire after 1 hour. Request a new one to continue."
 			>
@@ -67,7 +66,6 @@ function ResetPassword() {
 		);
 	return (
 		<CenteredStep
-			logo
 			title="Choose a new password"
 			description="You’ll be signed out of your other devices"
 		>

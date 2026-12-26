@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { channelId, postId, workspaceTarget } from "./model.ts";
+import { channelId, memberId, postId, workspaceTarget } from "./model.ts";
 
 export const callLimit = 50;
 // Video offers include codec descriptions for both camera and screen.
@@ -36,6 +36,7 @@ export type Command = z.infer<typeof command>;
 
 export const participant = z.object({
 	id: z.uuid(),
+	memberId,
 	name: z.string(),
 	image: z.string().optional(),
 	muted: z.boolean(),

@@ -45,6 +45,7 @@ test("early candidates travel in SDP once, and missing or late candidates still 
 	);
 	const member = (id: string): Participant => ({
 		id,
+		memberId: "member",
 		name: id,
 		camera: false,
 		muted: false,
@@ -102,6 +103,7 @@ test("a 50-person join staggers offers across roster updates and cancels departe
 	);
 	const members = Array.from({ length: 50 }, (_, i) => ({
 		id: String(i).padStart(2, "0"),
+		memberId: "member",
 		name: "guest",
 		camera: false,
 		muted: false,

@@ -1,8 +1,8 @@
-import { CameraIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useRef } from "react";
 import { toast } from "sonner";
 import { Avatar, WorkspaceAvatar } from "#/components/avatar.tsx";
+import { CameraIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Tooltip,

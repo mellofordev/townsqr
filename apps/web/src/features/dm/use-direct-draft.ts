@@ -1,5 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { refreshDirectMessages } from "@townsqr/client/query-keys";
+import { useMutation } from "@tanstack/react-query";
 import type { DirectMessageInput } from "@townsqr/contract/direct-messages";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { useState } from "react";
@@ -15,7 +14,6 @@ type Draft = {
 // Keep unsent text in memory for the lifetime of this workspace's inbox.
 // An acknowledgement always clears the original draft, even after navigation.
 export function useDirectDraft(workspace: Workspace, peerId: string | null) {
-	const client = useQueryClient();
 	const [drafts, setDrafts] = useState(new Map<string | null, Draft>());
 	function update(peerId: string | null, draft: Draft) {
 		setDrafts((current) => new Map(current).set(peerId, draft));
@@ -27,7 +25,6 @@ export function useDirectDraft(workspace: Workspace, peerId: string | null) {
 		onSuccess: (_, { peerId }) => {
 			update(peerId, { body: "" });
 			toast.dismiss(`send-dm-${peerId}`);
-			void refreshDirectMessages(client, workspace.user.id, workspace.id);
 		},
 		onError: (_, { peerId, body, clientId }) => {
 			update(peerId, { body, retryId: clientId });

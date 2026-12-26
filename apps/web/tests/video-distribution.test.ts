@@ -39,6 +39,7 @@ const ids = Array.from({ length: 7 }, () => crypto.randomUUID());
 function roster(): Participant[] {
 	return [presenter, ...ids].map((id) => ({
 		id,
+		memberId: "member",
 		name: id,
 		camera: false,
 		muted: false,
@@ -252,6 +253,7 @@ test("a full room allows for staggered connections only until playback starts", 
 	while (members.length < 50)
 		members.push({
 			id: crypto.randomUUID(),
+			memberId: "member",
 			name: "guest",
 			screen: false,
 			camera: false,
@@ -322,6 +324,7 @@ test.each([
 ])("all %i cameras can publish with an equal share of forwarding on eligible devices", (count) => {
 	const participants = Array.from({ length: count }, () => ({
 		id: crypto.randomUUID(),
+		memberId: "member",
 		name: "guest",
 		camera: true,
 		screen: false,

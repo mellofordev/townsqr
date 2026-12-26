@@ -1,6 +1,6 @@
-import { DotsThreeIcon, GearSixIcon, UsersIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { Channel } from "@townsqr/contract/workspace";
+import { DotsThreeIcon, GearSixIcon, UsersIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	DropdownMenu,

@@ -23,6 +23,7 @@ import {
 import { appError } from "#/core/errors.ts";
 import {
 	node,
+	notification,
 	organizationChannel,
 	post,
 	reaction,
@@ -30,6 +31,11 @@ import {
 import type { WorkspaceScope } from "#/engine/scope.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
 import { authorProfiles, channelPeople } from "#/modules/members/people.ts";
+import {
+	notify,
+	postRecipients,
+	withdraw,
+} from "#/modules/notifications/notify.ts";
 import { purgeVectors } from "#/modules/ontology/ingest.ts";
 import { mentionedUsers } from "#/modules/ontology/materialize.ts";
 import { removeFiles } from "#/modules/posts/attachments.ts";
@@ -39,6 +45,7 @@ import {
 	findDestination,
 	insertPost,
 } from "#/modules/posts/write.ts";
+import { townSummaries } from "#/modules/realtime/town-session.ts";
 import { visiblePost } from "#/modules/workspaces/permissions.ts";
 
 type Inputs = ContractInputs["posts"];
@@ -93,11 +100,17 @@ async function feed(scope: WorkspaceScope, data: Inputs["feed"]) {
 		.orderBy(asc(post.id), asc(reaction.emoji));
 	const profiles = await authorProfiles(scope, rows);
 	const counts = rows.some((row) => row.town) ? scope.towns() : null;
+	const summaries = townSummaries(
+		db,
+		rows.filter((row) => row.town),
+	);
 	const messages = rows.map(({ authorId, town, ...message }) => {
 		const profile = profiles.get(authorId);
 		return {
 			...message,
-			town: town ? townStatusFor(counts, message.id) : undefined,
+			town: town
+				? townStatusFor(counts, message.id, summaries.get(message.id))
+				: undefined,
 			authorName: profile?.name ?? message.authorName,
 			authorImage: profile?.image,
 		};
@@ -130,13 +143,12 @@ type NewPost = {
 async function create(scope: WorkspaceScope, data: NewPost) {
 	const { workspace } = scope;
 	const { target, body, attachments } = data;
+	const channelId = await destination(scope, target);
 	let mentions: Mention[] = [];
 	if (data.mentions.length) {
-		const people = await channelPeople(
-			scope,
-			await destination(scope, target),
-			{ mentions: data.mentions },
-		);
+		const people = await channelPeople(scope, channelId, {
+			mentions: data.mentions,
+		});
 		mentions = people.filter((person) => includesMention(body, person));
 		if (mentions.length !== data.mentions.length)
 			throw appError(
@@ -145,6 +157,11 @@ async function create(scope: WorkspaceScope, data: NewPost) {
 				"A tagged person is unavailable.",
 			);
 	}
+	const recipients = await postRecipients(scope, {
+		channelId,
+		parentId: target.kind === "reply" ? target.parentId : null,
+		mentions,
+	});
 	const users = await mentionedUsers(scope.core, workspace.id, [{ mentions }]);
 	const created = insertPost(
 		scope,
@@ -162,6 +179,13 @@ async function create(scope: WorkspaceScope, data: NewPost) {
 			memberId: workspace.memberId,
 			...avatarFor(workspace.memberId, scope.user.image),
 		}),
+	});
+	notify(scope, recipients, {
+		channelId: created.channelId,
+		postId: created.id,
+		rootId: created.rootId,
+		messageId: null,
+		body: body || attachments.map((file) => file.name).join(", "),
 	});
 	await scope.index([
 		created.id,
@@ -181,12 +205,17 @@ async function remove(scope: WorkspaceScope, data: Inputs["remove"]) {
 	// A cleared author marks deletion. File-only posts have an empty body.
 	// Keep only the links needed by surviving replies. Deleting a parent
 	// directly would cascade to other people's comments.
-	const { original, removed, pruned } = db.transaction(() => {
+	const { original, removed, pruned, withdrawn } = db.transaction(() => {
 		const original = db
 			.select({ attachments: post.attachments })
 			.from(post)
 			.where(owned)
 			.get();
+		const withdrawn = db
+			.delete(notification)
+			.where(inArray(notification.postId, ownedIds()))
+			.returning({ id: notification.id, memberId: notification.memberId })
+			.all();
 		db.delete(node).where(inArray(node.postId, ownedIds())).run();
 		db.delete(reaction).where(inArray(reaction.postId, ownedIds())).run();
 		const removed = db
@@ -221,7 +250,7 @@ async function remove(scope: WorkspaceScope, data: Inputs["remove"]) {
 			)`)
 			.returning({ id: post.id })
 			.all();
-		return { original, removed, pruned };
+		return { original, removed, pruned, withdrawn };
 	});
 	if (!original || !removed)
 		throw appError("POST_NOT_FOUND", 404, "Post unavailable.");
@@ -231,6 +260,7 @@ async function remove(scope: WorkspaceScope, data: Inputs["remove"]) {
 		channelId: removed.channelId,
 		removed: pruned.map((row) => row.id),
 	});
+	await withdraw(scope, withdrawn);
 	await removeFiles(workspace.id, original.attachments);
 	await purgeVectors(scope.env, db).catch((error) =>
 		console.warn("Vector cleanup failed", error),

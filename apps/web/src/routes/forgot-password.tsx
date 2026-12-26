@@ -38,7 +38,6 @@ function ForgotPassword() {
 	if (request.data)
 		return (
 			<CenteredStep
-				logo
 				title="Check your email"
 				description={`If an account exists for ${request.data}, we sent a link to reset its password. It expires in 1 hour.`}
 			>
@@ -59,7 +58,6 @@ function ForgotPassword() {
 		);
 	return (
 		<CenteredStep
-			logo
 			title="Reset your password"
 			description="Enter your account email and we’ll send you a reset link"
 		>

@@ -1,8 +1,8 @@
-import { LockSimpleIcon, UsersIcon } from "@phosphor-icons/react";
 import type { ChannelAccessData as Access } from "@townsqr/contract/access";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
+import { LockSimpleIcon, UsersIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";

@@ -1,6 +1,6 @@
-import { FileIcon, PlayIcon, XIcon } from "@phosphor-icons/react";
 import { mediaType, videoHint } from "@townsqr/contract/attachments";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { FileIcon, PlayIcon, XIcon } from "#/components/icons.tsx";
 import { FileLabel, MediaViewer } from "#/components/media/preview.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import type { DraftFile, MediaItem } from "#/lib/media.ts";

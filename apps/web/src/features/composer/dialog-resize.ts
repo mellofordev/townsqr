@@ -23,7 +23,7 @@ export function prepareResize(dialog: HTMLDivElement, expanded: boolean) {
 		const x = corner.endsWith("right") ? -dx : dx;
 		const y = corner.startsWith("top") ? top : bottom;
 		part.style.setProperty("--compact-offset", `${x}px ${y}px`);
-		if (part instanceof HTMLTextAreaElement) {
+		if (part.hasAttribute("data-editor")) {
 			part.style.setProperty(
 				"--compact-clip",
 				`inset(0 ${large.width - small.width}px ${large.height - small.height}px 0)`,

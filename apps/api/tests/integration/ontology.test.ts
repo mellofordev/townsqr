@@ -1,7 +1,7 @@
 import type { ChannelId, WorkspaceId } from "@townsqr/contract/model";
 import type { NodeId } from "@townsqr/contract/ontology";
 import { expect, test } from "vitest";
-import type { WorkspaceStub } from "#/engine/client.ts";
+import type { AppEnv } from "#/core/env.ts";
 import {
 	api,
 	background,
@@ -12,6 +12,7 @@ import {
 	setup,
 	summary,
 	workspaceDb,
+	workspaces,
 } from "./fixtures.ts";
 import { withOntologyServices } from "./ontology-fakes.ts";
 
@@ -47,6 +48,19 @@ async function workspace(name = "Studio") {
 		inviteCode: team.inviteCode,
 		write,
 	};
+}
+
+function ring() {
+	expect.assert(workspaces.ring);
+	return workspaces.ring();
+}
+
+async function consolidateNow() {
+	await workspaceDb()
+		.prepare("update schedule set due_at = 0 where task = 'consolidate'")
+		.run();
+	await ring();
+	await settle();
 }
 
 async function join(inviteCode: string, name: string) {
@@ -337,8 +351,7 @@ test("consolidation adopts posts without nodes and cleanup follows deletions", a
 	expect(index.vectors.size).toBe(2);
 	await workspaceDb().prepare("delete from node").run();
 	expect(await count("select count(*) as n from node")).toBe(0);
-	const stub = env.WORKSPACES?.getByName(organizationId);
-	await (stub as unknown as WorkspaceStub).consolidate();
+	await consolidateNow();
 	expect(await count("select count(*) as n from node")).toBe(2);
 	expect(
 		await count("select count(*) as n from node where index_state = 'indexed'"),
@@ -362,4 +375,55 @@ test("deleting a workspace removes its ontology and vectors", async () => {
 		/no such table/,
 	);
 	expect(index.vectors.size).toBe(0);
+});
+
+test("ingest waits in the outbox until delivered, even across a restart", async () => {
+	const { index } = withOntologyServices(env);
+	const { write } = await workspace();
+	const before = Date.now();
+	const postId = await write("Shipping the Atlas beta on Friday");
+	expect(await count("select count(*) as n from outbox")).toBe(1);
+	expect(
+		await count("select due_at as n from schedule where task = 'consolidate'"),
+	).toBeGreaterThanOrEqual(before + 60 * 60 * 1000);
+
+	expect.assert(workspaces.restart);
+	workspaces.restart();
+	await settle();
+	expect(await count("select count(*) as n from outbox")).toBe(0);
+	expect(
+		await count(
+			"select count(*) as n from node where id = ? and index_state = 'indexed'",
+			postId,
+		),
+	).toBe(1);
+	expect(index.vectors.size).toBe(1);
+});
+
+test("a failed queue send stays in the outbox and is retried", async () => {
+	withOntologyServices(env);
+	const sent: unknown[] = [];
+	let fail = true;
+	env.KNOWLEDGE_QUEUE = {
+		sendBatch: async (messages: Iterable<{ body: unknown }>) => {
+			if (fail) throw new Error("Queue unavailable");
+			for (const message of messages) sent.push(message.body);
+		},
+	} as unknown as AppEnv["KNOWLEDGE_QUEUE"];
+	const { organizationId, write } = await workspace();
+	const postId = await write("Retry me");
+	await settle();
+	expect(sent).toEqual([]);
+	expect(
+		await count("select attempts as n from outbox where kind = 'ingest'"),
+	).toBe(1);
+	expect(await count("select available_at as n from outbox")).toBeGreaterThan(
+		Date.now(),
+	);
+
+	fail = false;
+	await workspaceDb().prepare("update outbox set available_at = 0").run();
+	await ring();
+	expect(sent).toEqual([{ organizationId, nodeIds: [postId] }]);
+	expect(await count("select count(*) as n from outbox")).toBe(0);
 });

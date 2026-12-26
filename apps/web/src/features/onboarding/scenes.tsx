@@ -1,3 +1,4 @@
+import { type CSSProperties, useState } from "react";
 import {
 	ArrowUpIcon,
 	AtIcon,
@@ -6,29 +7,30 @@ import {
 	ChatCircleIcon,
 	CheckCircleIcon,
 	CubeIcon,
+	EyeIcon,
 	FolderSimpleIcon,
 	GraphIcon,
 	HashIcon,
-	LightningIcon,
 	MagnifyingGlassIcon,
+	MegaphoneIcon,
 	NewspaperIcon,
 	PaperclipIcon,
-	PlanetIcon,
 	PlusIcon,
+	RocketLaunchIcon,
+	ShareFatIcon,
 	SmileyIcon,
-	SparkleIcon,
 	TagIcon,
+	TrendUpIcon,
 	UsersThreeIcon,
 	WaveformIcon,
-} from "@phosphor-icons/react";
-import { type CSSProperties, useState } from "react";
+} from "#/components/icons.tsx";
 import { ontologyEnabled } from "#/lib/feature-flags.ts";
 import { type OnboardingStep, onboardingSteps } from "./steps.ts";
 import "./scenes.css";
 
 const demos = {
-	profile: [Dashboard, Feed],
-	channels: [Channels, Feed],
+	profile: [Dashboard, Announcement],
+	channels: [Channels, Release],
 	invite: [Town, ontologyEnabled() ? Connections : Channels],
 	appearance: [Conversation, ontologyEnabled() ? Connections : Dashboard],
 } as const;
@@ -130,7 +132,7 @@ type Person = keyof typeof names;
 function Portrait({ person }: { person: Person }) {
 	return (
 		<img
-			src={`/onboarding/${person}.svg`}
+			src={`/onboarding/${person}.webp`}
 			alt=""
 			className="size-[2.5em] shrink-0 rounded-full"
 		/>
@@ -147,52 +149,147 @@ function Author({ person, time }: { person: Person; time: string }) {
 	);
 }
 
-function Feed() {
+const speedups = [
+	{ label: "Search", before: "420ms", after: "140ms", ratio: 0.33 },
+	{ label: "Page load", before: "1.8s", after: "1.1s", ratio: 0.61 },
+];
+
+function Release() {
 	return (
 		<div className="ob-feed">
-			<Author person="maya" time="9:41 AM" />
-			<p className="mt-[0.75em]">First pass at the Atlas icons</p>
-			<div className="ob-icon-sheet">
-				<CubeIcon
-					className="ob-reveal text-blue-500"
-					weight="duotone"
-					style={cue(560)}
-				/>
-				<SparkleIcon
-					className="ob-reveal text-amber-500"
-					weight="duotone"
-					style={cue(850)}
-				/>
-				<PlanetIcon
-					className="ob-reveal text-violet-500"
-					weight="duotone"
-					style={cue(1140)}
-				/>
-				<LightningIcon
-					className="ob-reveal text-emerald-500"
-					weight="duotone"
-					style={cue(1430)}
-				/>
-			</div>
-			<div className="flex items-center gap-[0.65em] text-muted-foreground">
-				<ChatCircleIcon />
-				<SmileyIcon />
-				{["❤️ 3", "🎉 2", "👏 1"].map((reaction, i) => (
+			<span className="mb-[0.8em] inline-flex items-center gap-[0.4em] rounded-full bg-indigo-500/15 px-[0.7em] py-[0.25em] text-[0.8em] font-semibold text-indigo-700 dark:text-indigo-300">
+				<RocketLaunchIcon weight="fill" />
+				Shipped
+			</span>
+			<Author person="kai" time="10:12 AM" />
+			<p className="mt-[0.75em]">Search v2 is live for everyone</p>
+			<div className="ob-stats">
+				<div className="flex items-center justify-between text-[0.8em]">
+					<span className="text-muted-foreground">
+						Deploy #482 · production
+					</span>
 					<span
-						className="ob-reveal rounded-full border bg-foreground/5 px-[0.7em] py-[0.25em] text-[0.85em]"
+						className="ob-reveal flex items-center gap-[0.3em] font-semibold text-emerald-600 dark:text-emerald-400"
+						style={cue(1500)}
+					>
+						<CheckCircleIcon weight="fill" />
+						Live
+					</span>
+				</div>
+				<div className="ob-track mt-[0.5em]">
+					<span className="ob-meter w-full" style={cue(300)} />
+				</div>
+				{speedups.map(({ label, before, after, ratio }, i) => (
+					<div className="mt-[0.85em]" key={label}>
+						<div className="flex items-center justify-between text-[0.8em]">
+							<span className="font-medium">{label}</span>
+							<span className="text-muted-foreground tabular-nums">
+								<s>{before}</s>{" "}
+								<span
+									className="ob-reveal inline-block font-semibold text-emerald-600 dark:text-emerald-400"
+									style={cue(2200 + i * 500)}
+								>
+									{after}
+								</span>
+							</span>
+						</div>
+						<div className="ob-track mt-[0.35em]">
+							<span className="w-full bg-foreground/15" />
+						</div>
+						<div className="ob-track mt-[0.2em]">
+							<span
+								className="ob-meter"
+								style={{ width: `${ratio * 100}%`, ...cue(2000 + i * 500) }}
+							/>
+						</div>
+					</div>
+				))}
+			</div>
+			<div className="flex items-center gap-[0.65em]">
+				{["🚀 9", "🔥 6", "🙌 4"].map((reaction, i) => (
+					<span
+						className="ob-pop rounded-full border bg-foreground/5 px-[0.7em] py-[0.25em] text-[0.85em]"
 						key={reaction}
-						style={cue(2100 + i * 460)}
+						style={cue(3300 + i * 80)}
 					>
 						{reaction}
 					</span>
 				))}
 			</div>
-			<div
-				className="ob-reveal mt-[1.4em] border-t pt-[1.2em]"
-				style={cue(3700)}
-			>
-				<Author person="leo" time="9:43 AM" />
-				<p className="mt-[0.6em]">Love the new shapes!</p>
+			<div className="ob-reveal mt-[1.2em] border-t pt-[1em]" style={cue(4500)}>
+				<Author person="maya" time="10:14 AM" />
+				<p className="mt-[0.6em]">Feels instant now!</p>
+			</div>
+		</div>
+	);
+}
+
+const reach = [34, 41, 37, 46, 43, 55, 94];
+
+const engagement = [
+	{ icon: EyeIcon, label: "1.2k seen" },
+	{ icon: ChatCircleIcon, label: "86 replies" },
+	{ icon: ShareFatIcon, label: "34 shares" },
+];
+
+function Announcement() {
+	return (
+		<div className="ob-feed">
+			<span className="mb-[0.8em] inline-flex items-center gap-[0.4em] rounded-full bg-amber-500/15 px-[0.7em] py-[0.25em] text-[0.8em] font-semibold text-amber-700 dark:text-amber-400">
+				<MegaphoneIcon weight="fill" />
+				Announcement
+			</span>
+			<Author person="maya" time="9:41 AM" />
+			<p className="mt-[0.75em]">Our widest-reaching update yet 🎉</p>
+			<div className="ob-stats">
+				<div className="flex items-end justify-between">
+					<div>
+						<p className="text-[0.8em] text-muted-foreground">Reach</p>
+						<p
+							className="ob-reveal flex items-center gap-[0.25em] text-[1.6em] leading-none font-semibold text-emerald-600 dark:text-emerald-400"
+							style={cue(1900)}
+						>
+							<TrendUpIcon weight="bold" className="text-[0.8em]" />
+							+42%
+						</p>
+					</div>
+					<span className="text-[0.75em] text-muted-foreground">
+						vs. previous update
+					</span>
+				</div>
+				<div className="ob-bars">
+					{reach.map((height, i) => (
+						<span
+							className="ob-bar"
+							data-latest={i === reach.length - 1 || undefined}
+							key={height}
+							style={{ height: `${height}%`, ...cue(450 + i * 160) }}
+						/>
+					))}
+				</div>
+			</div>
+			<div className="flex items-center gap-[1em] text-[0.85em] text-muted-foreground">
+				{engagement.map(({ icon: Icon, label }, i) => (
+					<span
+						className="ob-reveal flex items-center gap-[0.35em]"
+						key={label}
+						style={cue(2500 + i * 80)}
+					>
+						<Icon />
+						{label}
+					</span>
+				))}
+			</div>
+			<div className="mt-[0.9em] flex items-center gap-[0.65em]">
+				{["🚀 12", "🎉 8", "👏 5"].map((reaction, i) => (
+					<span
+						className="ob-pop rounded-full border bg-foreground/5 px-[0.7em] py-[0.25em] text-[0.85em]"
+						key={reaction}
+						style={cue(3500 + i * 80)}
+					>
+						{reaction}
+					</span>
+				))}
 			</div>
 		</div>
 	);
@@ -335,14 +432,16 @@ function Reply({ typing = false }: { typing?: boolean }) {
 function Conversation() {
 	return (
 		<div className="ob-thread">
-			<div className="ob-messages">
-				<Author person="maya" time="10:02 AM" />
-				<p className="mt-[0.65em]">How’s the launch going?</p>
-				<div className="ob-sent">
-					<Author person="kai" time="10:04 AM" />
-					<p className="mt-[0.65em]">
-						<Reply />
-					</p>
+			<div className="ob-history">
+				<div className="ob-messages">
+					<Author person="maya" time="10:02 AM" />
+					<p className="mt-[0.65em]">How’s the launch going?</p>
+					<div className="ob-sent">
+						<Author person="kai" time="10:04 AM" />
+						<p className="mt-[0.65em]">
+							<Reply />
+						</p>
+					</div>
 				</div>
 			</div>
 			<div className="rounded-[1em] border bg-foreground/[0.035] p-[1em]">
@@ -359,7 +458,7 @@ function Conversation() {
 					<AtIcon />
 					<SmileyIcon />
 					<TagIcon />
-					<span className="ml-auto grid size-[1.75em] place-items-center rounded-full bg-foreground text-background">
+					<span className="ob-submit ml-auto grid size-[1.75em] place-items-center rounded-full bg-foreground text-background">
 						<ArrowUpIcon />
 					</span>
 				</div>

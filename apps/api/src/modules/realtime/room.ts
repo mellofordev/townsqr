@@ -44,6 +44,7 @@ import {
 	viewer as viewerSchema,
 } from "#/modules/realtime/protocol.ts";
 import { townAccess, townAccessBatch } from "#/modules/realtime/town-access.ts";
+import { endedTown, joinedTown } from "#/modules/realtime/town-session.ts";
 import { townIceServers } from "#/modules/realtime/turn.ts";
 import { canManageWorkspace } from "#/modules/workspaces/permissions.ts";
 
@@ -83,6 +84,7 @@ export class Room {
 		private env: AppEnv,
 		private db: WorkspaceDb,
 		private record: (change: Recorded) => void,
+		private watchAccess: () => Promise<void>,
 	) {
 		ctx.setWebSocketAutoResponse(
 			new WebSocketRequestResponsePair("ping", "pong"),
@@ -413,12 +415,18 @@ export class Room {
 			town: { postId },
 			peer: {
 				id,
+				memberId: viewer.memberId,
 				name: viewer.name,
 				image: viewer.image,
 				muted: false,
 				camera: false,
 				screen: false,
 			},
+		});
+		joinedTown(this.db, postId, {
+			memberId: viewer.memberId,
+			name: viewer.name,
+			...(viewer.image && { image: viewer.image }),
 		});
 		this.routes.get(channel)?.set(id, ws);
 		if (servers) send(ws, { type: "iceServers", servers });
@@ -432,17 +440,31 @@ export class Room {
 				}),
 			});
 		else this.townChanged(channel, postId);
-		if ((await this.ctx.storage.getAlarm()) === null)
-			await this.ctx.storage.setAlarm(Date.now() + 60_000);
+		await this.watchAccess();
 	}
 
-	async alarm() {
-		const active = this.ctx.getWebSockets().flatMap((ws) => {
+	private participants() {
+		return this.ctx.getWebSockets().flatMap((ws) => {
 			const state = read(ws);
 			return isParticipant(state) ? [{ ws, state }] : [];
 		});
+	}
+
+	inTown(postId: PostId) {
+		return this.participants()
+			.filter(
+				({ ws, state }) => ws.readyState === 1 && state.town.postId === postId,
+			)
+			.map(({ state }) => state.memberId);
+	}
+
+	inCall() {
+		return this.participants().length > 0;
+	}
+
+	async checkAccess() {
+		const active = this.participants();
 		if (!active.length) return;
-		await this.ctx.storage.setAlarm(Date.now() + 60_000);
 		const access = await townAccessBatch(
 			this.env,
 			this.db,
@@ -457,11 +479,14 @@ export class Room {
 	}
 
 	private townChanged(channelId: ChannelId, postId: PostId) {
+		const count = this.towns()[postId] ?? 0;
+		const summary = count ? undefined : endedTown(this.db, postId);
 		this.record({
 			kind: "town.changed",
 			postId,
 			channelId,
-			count: this.towns()[postId] ?? 0,
+			count,
+			...(summary && { summary }),
 		});
 	}
 

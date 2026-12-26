@@ -41,6 +41,7 @@ export const joinWorkspace = z.object({ inviteCode });
 // What someone holding an invite code may see before signing in.
 export const invitePreview = z.object({
 	workspace: z.string(),
+	slug: z.string(),
 	inviter: z.string().nullable(),
 	email: z.string().nullable(),
 });

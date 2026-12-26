@@ -200,7 +200,7 @@ export const workspaces = {
 	previewInvite: os.workspaces.previewInvite.handler(
 		async ({ input: { inviteCode }, context: { ctx } }) => {
 			const shared = await ctx.core
-				.select({ workspace: organization.name })
+				.select({ workspace: organization.name, slug: organization.slug })
 				.from(organization)
 				.where(
 					and(
@@ -214,6 +214,7 @@ export const workspaces = {
 			const personal = await ctx.core
 				.select({
 					workspace: organization.name,
+					slug: organization.slug,
 					inviter: user.name,
 					email: workspaceInvitation.email,
 				})

@@ -19,6 +19,7 @@ export function userKeys(userId: string) {
 		ontology: ["ontology", userId],
 		files: ["files", userId],
 		mentions: ["mentions", userId],
+		notifications: ["notifications", userId],
 		access: ["channel-access", userId],
 	} as const;
 }
@@ -31,6 +32,7 @@ export function workspaceKeys(userId: string, workspaceId: WorkspaceId) {
 		ontology: [...keys.ontology, workspaceId],
 		files: [...keys.files, workspaceId],
 		mentions: [...keys.mentions, workspaceId],
+		notifications: [...keys.notifications, workspaceId],
 		access: [...keys.access, workspaceId],
 		workspaceAccess: [...keys.workspace, workspaceId, "access"],
 	} as const;
@@ -56,18 +58,22 @@ export function refreshDirectMessages(
 	return refreshQueries(client, workspaceKeys(userId, workspaceId).dms);
 }
 
-// The ontology and the file gallery are built from the same posts as the
-// feed, but too indirectly to patch from a change.
-export function refreshDerived(
+// The ontology and new gallery files are built from posts too indirectly to
+// patch from a change. Only queries on screen refetch.
+export function refreshOntology(
 	client: QueryClient,
 	userId: string,
 	workspaceId: WorkspaceId,
 ) {
-	const keys = workspaceKeys(userId, workspaceId);
-	return Promise.all([
-		refreshQueries(client, keys.ontology),
-		refreshQueries(client, keys.files),
-	]);
+	return refreshQueries(client, workspaceKeys(userId, workspaceId).ontology);
+}
+
+export function refreshFiles(
+	client: QueryClient,
+	userId: string,
+	workspaceId: WorkspaceId,
+) {
+	return refreshQueries(client, workspaceKeys(userId, workspaceId).files);
 }
 
 export function invalidatePosts(
@@ -77,7 +83,8 @@ export function invalidatePosts(
 ) {
 	return Promise.all([
 		refreshQueries(client, workspaceKeys(userId, workspaceId).feed),
-		refreshDerived(client, userId, workspaceId),
+		refreshOntology(client, userId, workspaceId),
+		refreshFiles(client, userId, workspaceId),
 	]);
 }
 

@@ -1,6 +1,6 @@
-import { XIcon } from "@phosphor-icons/react";
 import { invitationEmail } from "@townsqr/contract/access";
 import { useRef } from "react";
+import { XIcon } from "#/components/icons.tsx";
 import { cn } from "#/lib/utils.ts";
 
 export type EmailEntries = { emails: string[]; text: string };

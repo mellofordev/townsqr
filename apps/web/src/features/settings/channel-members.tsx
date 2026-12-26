@@ -1,4 +1,3 @@
-import { TrashIcon, UserPlusIcon } from "@phosphor-icons/react";
 import type {
 	GrantChange,
 	WorkspaceMember as Member,
@@ -6,6 +5,7 @@ import type {
 import type { Channel } from "@townsqr/contract/workspace";
 import { useRef, useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
+import { TrashIcon, UserPlusIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Combobox,

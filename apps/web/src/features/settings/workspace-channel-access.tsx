@@ -1,13 +1,13 @@
+import type { WorkspaceMember as Member } from "@townsqr/contract/access";
+import type { Channel, Workspace } from "@townsqr/contract/workspace";
+import { useState } from "react";
+import { ChannelIcon } from "#/components/channel-icon.tsx";
 import {
 	CaretDownIcon,
 	CheckIcon,
 	LockSimpleIcon,
 	UsersIcon,
-} from "@phosphor-icons/react";
-import type { WorkspaceMember as Member } from "@townsqr/contract/access";
-import type { Channel, Workspace } from "@townsqr/contract/workspace";
-import { useState } from "react";
-import { ChannelIcon } from "#/components/channel-icon.tsx";
+} from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	DropdownMenu,

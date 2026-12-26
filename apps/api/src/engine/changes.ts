@@ -1,5 +1,10 @@
 import type { ChannelId, MessageId, PostId } from "@townsqr/contract/model";
-import type { Emoji, Post } from "@townsqr/contract/posts";
+import type {
+	Notification,
+	NotificationId,
+	NotificationLevel,
+} from "@townsqr/contract/notifications";
+import type { Emoji, Post, TownSummary } from "@townsqr/contract/posts";
 import type { TownSnapshot } from "@townsqr/contract/realtime";
 import { type Change, catchUpLimit } from "@townsqr/contract/sync";
 import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
@@ -40,6 +45,7 @@ export type Recorded =
 			postId: PostId;
 			channelId: ChannelId;
 			count: number;
+			summary?: TownSummary;
 	  }
 	| {
 			kind: "dm.created";
@@ -51,6 +57,26 @@ export type Recorded =
 				recipientId: string;
 			};
 	  }
+	| {
+			kind: "notification.created";
+			memberId: string;
+			notification: Notification;
+			unread: number;
+	  }
+	| {
+			kind: "notifications.changed";
+			memberId: string;
+			read: NotificationId[] | "all";
+			removed: NotificationId[];
+			unread: number;
+	  }
+	| {
+			kind: "notification.preference";
+			memberId: string;
+			channelId: ChannelId;
+			level: NotificationLevel;
+	  }
+	| { kind: "ontology.changed" }
 	| { kind: "workspace.changed"; channelId?: ChannelId };
 
 export type Audience = { memberId: string; manager: boolean };
@@ -66,6 +92,11 @@ function scope(change: Recorded) {
 				channelId: null,
 				members: [change.message.senderId, change.message.recipientId],
 			};
+		case "notification.created":
+		case "notifications.changed":
+		case "notification.preference":
+			return { channelId: null, members: [change.memberId] };
+		case "ontology.changed":
 		case "workspace.changed":
 			return { channelId: null, members: null };
 		default:
@@ -217,6 +248,12 @@ export function present(
 				peerId: peer === viewer.memberId ? null : peer,
 				message: { ...message, mine },
 			};
+		}
+		case "notification.created":
+		case "notifications.changed":
+		case "notification.preference": {
+			const { memberId: _, ...rest } = change;
+			return rest;
 		}
 		default:
 			return change;

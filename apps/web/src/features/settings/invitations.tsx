@@ -1,4 +1,3 @@
-import { DotsThreeIcon, UserPlusIcon } from "@phosphor-icons/react";
 import type { SharedInviteAction } from "@townsqr/contract/access";
 import type { WorkspaceId } from "@townsqr/contract/model";
 import { useState } from "react";
@@ -6,6 +5,7 @@ import {
 	EmailChipsInput,
 	noEmailEntries,
 } from "#/components/email-chips-input.tsx";
+import { DotsThreeIcon, UserPlusIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Dialog,

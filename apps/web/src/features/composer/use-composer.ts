@@ -1,7 +1,6 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { invalidatePosts } from "@townsqr/client/query-keys";
+import { useMutation } from "@tanstack/react-query";
 import { fileError } from "@townsqr/contract/attachments";
-import type { PostId } from "@townsqr/contract/model";
+import { maxBodyLength, type PostId } from "@townsqr/contract/model";
 import {
 	includesMention,
 	type Mention,
@@ -21,7 +20,6 @@ export function useComposer(
 	const [people, setPeople] = useState<Mention[]>([]);
 	const [files, setFiles] = useState<DraftFile[]>([]);
 	const [preview, setPreview] = useState<string | null>(null);
-	const client = useQueryClient();
 	const send = useMutation({
 		mutationFn: (target: PostTarget) => {
 			const mentions = people.filter((person) => includesMention(body, person));
@@ -33,12 +31,11 @@ export function useComposer(
 				...(files.length ? { files: files.map(({ file }) => file) } : {}),
 			});
 		},
-		onSuccess: async (id, target) => {
+		onSuccess: (id, target) => {
 			setBody("");
 			setFiles([]);
 			setPreview(null);
 			setPeople([]);
-			await invalidatePosts(client, workspace.user.id, workspace.id);
 			if (target.kind === "channel")
 				toast.success("Post published.", { id: "publish" });
 			else toast.dismiss("send-comment");
@@ -86,6 +83,9 @@ export function useComposer(
 		send,
 		formProps,
 		disabled:
-			preview !== null || (!body.trim() && !files.length) || send.isPending,
+			preview !== null ||
+			(!body.trim() && !files.length) ||
+			body.length > maxBodyLength ||
+			send.isPending,
 	};
 }

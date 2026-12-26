@@ -1,3 +1,4 @@
+import type { PostId } from "@townsqr/contract/model";
 import type { NodeId } from "@townsqr/contract/ontology";
 import type { TownSnapshot } from "@townsqr/contract/realtime";
 import type { AppEnv } from "#/core/env.ts";
@@ -24,5 +25,6 @@ export type WorkspaceScope = Caller & {
 	// Call right after the write it describes, with no await in between.
 	record(change: Recorded): void;
 	towns(): TownSnapshot;
+	inTown(postId: PostId): string[];
 	index(nodeIds: readonly NodeId[]): Promise<void>;
 };

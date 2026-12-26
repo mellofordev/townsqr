@@ -69,6 +69,7 @@ beforeEach(() => {
 	vi.mocked(api.session.providers).mockResolvedValue({ google: false });
 	vi.mocked(api.workspaces.previewInvite).mockResolvedValue({
 		workspace: "Studio",
+		slug: "studio",
 		inviter: "Ana",
 		email: "bob@example.com",
 	});
@@ -205,4 +206,17 @@ test("a personal invite for another address asks to switch accounts", async () =
 	expect(
 		screen.getByRole("button", { name: "Use a different account" }),
 	).toBeTruthy();
+});
+
+test("an invite to a workspace you already belong to opens that workspace", async () => {
+	vi.mocked(api.session.get).mockResolvedValue(user);
+	vi.mocked(api.workspaces.list).mockResolvedValue({
+		items: [{ id: studio.id, slug: "studio", name: "Studio" }],
+		defaultSlug: "studio",
+	});
+	vi.mocked(api.workspaces.get).mockResolvedValue(studio);
+	const router = renderAt("/join/IBOBINVITE");
+	await waitFor(() => expect(router.state.location.pathname).toBe("/studio"));
+	expect(screen.queryByRole("button", { name: "Join Studio" })).toBeNull();
+	expect(api.workspaces.join).not.toHaveBeenCalled();
 });

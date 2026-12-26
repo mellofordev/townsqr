@@ -1,12 +1,13 @@
-import { ArrowDownIcon, ArrowUpIcon } from "@phosphor-icons/react";
 import type { Contact } from "@townsqr/contract/direct-messages";
 import { maxBodyLength } from "@townsqr/contract/model";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
+import { ArrowDownIcon, ArrowUpIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
+import { useReadOnView } from "#/features/activity/use-activity.ts";
 import { useDirectDraft } from "#/features/dm/use-direct-draft.ts";
 import { useDirectHistory } from "#/features/dm/use-direct-history.ts";
 import { MessageRows } from "./message-rows.tsx";
@@ -18,6 +19,10 @@ type ConversationProps = {
 
 export function DirectConversation({ workspace, person }: ConversationProps) {
 	const draft = useDirectDraft(workspace, person.memberId);
+	useReadOnView(
+		workspace,
+		person.memberId ? { kind: "dm", peerId: person.memberId } : null,
+	);
 	return (
 		<Chat
 			key={person.memberId ?? "self"}

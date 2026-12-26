@@ -59,12 +59,17 @@ test("direct messages persist across both ends, are retry-safe and stay private 
 	});
 	await expect(send(bId, "  ")).rejects.toThrow();
 	await expect(send(bId, "x".repeat(20_001))).rejects.toThrow();
+	type Socket = typeof first;
+	const dms = (socket: Socket) =>
+		socket.changes().filter((change) => change.kind === "dm.created");
+	const alerts = (socket: Socket) =>
+		socket.changes().filter((change) => change.kind === "notification.created");
 	await vi.waitFor(() =>
-		expect(second.changes()).toMatchObject([
+		expect(dms(second)).toMatchObject([
 			{ kind: "dm.created", peerId: aId, message: { id, body, mine: false } },
 		]),
 	);
-	expect(first.changes()).toMatchObject([
+	expect(dms(first)).toMatchObject([
 		{ kind: "dm.created", peerId: bId, message: { id, body, mine: true } },
 	]);
 	expect((await history(bId)).messages).toMatchObject([
@@ -87,17 +92,31 @@ test("direct messages persist across both ends, are retry-safe and stay private 
 		mine: false,
 	});
 	await send(aId, "reply");
-	await vi.waitFor(() => expect(first.changes()).toHaveLength(3));
-	expect(first.changes()).toMatchObject([
+	await vi.waitFor(() => expect(dms(first)).toHaveLength(3));
+	expect(dms(first)).toMatchObject([
 		{ peerId: bId },
 		{ peerId: null, message: { body: "personal note", mine: true } },
 		{ peerId: bId, message: { body: "reply", mine: false } },
 	]);
-	expect(second.changes()).toMatchObject([
+	expect(dms(second)).toMatchObject([
 		{ peerId: aId },
 		{ peerId: aId, message: { body: "reply", mine: true } },
 	]);
 	expect(admin.changes()).toEqual([]);
+	expect(alerts(second)).toMatchObject([
+		{ notification: { kind: "dm", actor: { memberId: aId }, preview: body } },
+	]);
+	await vi.waitFor(() =>
+		expect(alerts(first)).toMatchObject([
+			{
+				notification: {
+					kind: "dm",
+					actor: { memberId: bId },
+					preview: "reply",
+				},
+			},
+		]),
+	);
 	for (const { ws } of [first, second, admin]) ws.close();
 
 	client.cookie = owner;

@@ -1,6 +1,6 @@
 # Workspace engine and sync
 
-**Decision · 24 December 2026. Phases 0, 1 and 2 are done.** Each workspace's data lives in that workspace's Durable Object, in its built-in SQLite database. The same object writes every change, keeps an ordered change log, holds the workspace's WebSockets, runs Town signaling and produces notifications. The shared `CORE_DB` stays in D1 for everything that spans workspaces. This replaces the earlier plan of one D1 database per workspace. [Storage](storage.md) describes the current layout.
+**Decision · 24 December 2026. Phases 0, 1, 2 and 3 are done, and Phase 5 has its first part (in-app notifications, see below).** Each workspace's data lives in that workspace's Durable Object, in its built-in SQLite database. The same object writes every change, keeps an ordered change log, holds the workspace's WebSockets, runs Town signaling and produces notifications. The shared `CORE_DB` stays in D1 for everything that spans workspaces. This replaces the earlier plan of one D1 database per workspace. [Storage](storage.md) describes the current layout.
 
 ## Why
 
@@ -31,7 +31,7 @@ client ─oRPC──► Worker (auth, session, membership from CORE_DB)
    │                                                     │          change log, outbox
    └─WebSocket (ticket) ─────────────────────────────────┤─ sockets: sync stream, presence, Town signaling
                                                          ├─ alarm: outbox drain, Town access checks,
-                                                         │         ontology consolidation, log pruning
+                                                         │         ontology consolidation
                                                          └─ outbox ─► Queue ─► Web Push / Expo, ontology ingest
 ```
 
@@ -40,7 +40,7 @@ client ─oRPC──► Worker (auth, session, membership from CORE_DB)
 | Store | Contents |
 | --- | --- |
 | `CORE_DB` (D1) | Better Auth users, accounts, sessions. Organization directory, invite codes, memberships and roles, active workspace. Push subscriptions (one per device, across workspaces). |
-| Workspace DO SQLite | Channels and channel members, posts, reactions, direct messages, read cursors, notifications and preferences, ontology nodes, links and chunks, `change`, `outbox`. |
+| Workspace DO SQLite | Channels and channel members, posts, reactions, direct messages, read cursors, notifications and preferences, ontology nodes, links and chunks, `change_log`, `outbox`, `schedule`. |
 | R2 | Attachments, avatars, logos. The workspace DO authorizes attachment reads. |
 | Vectorize | Ontology embeddings, filtered by workspace. |
 
@@ -53,19 +53,21 @@ The `workspace_database` registry, `WORKSPACE_DB_<n>` bindings, the database poo
 ```
 apps/api/src/engine/
   object.ts          the Durable Object: execute, initialize, record, workspaceChanged,
-                     memberChanged, ingest, consolidate, destroy, sockets
+                     memberChanged, ingest, alarm, destroy, sockets
   storage.ts         Drizzle durable-sqlite client, migrations and runAll for raw batches
   scope.ts           Caller and WorkspaceScope types
   operations.ts      registry of every module's operations, addressed as "<module>.<name>"
   changes.ts         append, read since, prune, audience filter, per-viewer shape
+  outbox.ts          durable side effects: enqueue, drain with backoff
+  schedule.ts        timed tasks that share the alarm: wake, takeDue
   client.ts          Worker side: workspaceStub, openWorkspace, runInWorkspace,
                      workspaceChanged, memberChanged
 apps/api/src/modules/<module>/operations.ts    what runs inside the object
 apps/api/src/modules/realtime/room.ts          sockets: hello, subscribe, live delivery, Town signaling
 
-Later phases add to engine/:
-  outbox.ts          durable side effects, drained by the alarm
-  notifications/     rules, recipients, preferences, delivery
+apps/api/src/modules/notifications/
+  notify.ts          recipients for a post, notify(), withdraw(), unread counts
+  operations.ts      list, markRead, preferences, setPreference
 ```
 
 Each module keeps its `procedures.ts` in the Worker. A procedure authenticates, checks membership in core, then calls `execute(caller, "<module>.<name>", input)` on the object. Errors return as data so clients keep their codes. File bodies and core-only writes stay in the Worker.
@@ -98,15 +100,16 @@ mutate(caller, input):
   authorize against local tables and write rows   (transactionSync when several)
   scope.record(change)                            append the change row; seq assigned here
     └─ deliver to sockets                         synchronously, in log order
-  write notification rows                         (Phase 5)
-  append outbox rows                              (Phase 3: ontology ingest, then push)
+  write notification rows                         (same synchronous turn)
+  append outbox rows                              (ontology ingest; push in Phase 6)
   return result
 ```
 
 - **Record right after the write,** with no `await` in between. Writes in one synchronous turn commit together, and nothing else runs on the object in between, so every socket sees changes in log order.
 - **A delivery can cause changes of its own,** for example a Town count when an expired socket is closed. `record` queues those until the current delivery finishes.
 - **Idempotency.** A `clientId` makes DM retries safe through `direct_message_retry_idx`. Reactions only record a change when a row was actually added or removed. Posts have no `clientId` yet.
-- **Side effects use the outbox, never `waitUntil`.** A row is only removed after the queue send succeeds, so an eviction can't drop a push or an ingest. This arrives in Phase 3 with its first user, ontology ingest.
+- **Side effects use the outbox, never `waitUntil`.** The row is written in the same turn as the change, so both commit or neither does. The alarm drains up to 50 rows at a time and deletes them only after delivery succeeds, so an eviction can't drop an ingest or a push. A failed delivery backs off from 10 seconds to an hour and is dropped after eight attempts.
+- **One alarm for every timed task.** The `schedule` table holds a due time per task, and the alarm is set to the earliest of those and the outbox. `wake` only ever moves a task earlier. Tasks: `consolidate` (an hour after a write, then daily) and `town` (every minute while someone is in a call).
 - **Town start** is an ordinary local mutation that records `post.created`. Joins and departures record `town.changed`.
 
 ## Change log
@@ -129,6 +132,9 @@ CREATE TABLE change_log (
 | `reaction.changed` | channel readers | the emoji's absolute count, plus `mine` for the member who reacted |
 | `town.changed` | channel readers | the Town post's live count, or ended at zero |
 | `dm.created` | the two participants | appended to the conversation, inbox preview moved |
+| `notification.created` | the recipient | prepended to the Activity list, with the new unread count |
+| `notifications.changed` | the member | items marked read or removed, with the new unread count |
+| `notification.preference` | the member | the channel's notification level in the preferences cache |
 | `workspace.changed` | everyone | reload the workspace and what it shows; a `channelId` marks an access reset |
 
 - **Who sees a change:** a change with `members` goes only to those members. A change with `channel_id` goes to members who can read that channel (public channel, a `channel_member` grant, or a manager). Anything else goes to the whole workspace. Catch-up applies the same check with current permissions.
@@ -174,41 +180,48 @@ packages/client/src/sync/
 
 ## Notification engine
 
-One entry point inside the object, called from mutations inside their transaction:
+**Built (in-app):** mentions, replies, DMs, Town rings and new posts in channels set to "All new posts". They're stored per recipient in the workspace object, sent live over the sync socket, and listed on the Activity page with an unread badge in the rail.
+
+A mutation resolves recipients first, then writes its rows and the notifications in one synchronous turn:
 
 ```ts
-notify(tx, { kind, actor, target, audience, preview })
+const recipients = await postRecipients(scope, { channelId, parentId, mentions }); // reads CORE_DB
+insertPost(...); scope.record(post.created);
+notify(scope, recipients, { channelId, postId, rootId, messageId, body });           // rows + changes
 ```
 
-| Kind | Recipients |
-| --- | --- |
-| `mention` | Mentioned members who can read the channel |
-| `reply` | Root author and thread participants, except the actor |
-| `dm` | The other participant |
-| `reaction` | Post author, grouped per post |
-| `town.started` | Channel members with "all activity" on |
-| `channel.added` | A member granted access to a restricted channel |
+Recipients need a core lookup (account to member, and roles for channel access), which is async, so it happens before the write. Nothing awaits between the write and `notify`, so the post and its notifications commit together.
 
-Steps:
+| Kind | Recipients | Status |
+| --- | --- | --- |
+| `mention` | Mentioned members who can read the channel | Built |
+| `reply` | Authors of the root and of every reply in the thread, except the actor | Built |
+| `post` | Members with the channel at "All new posts", for top-level posts | Built |
+| `dm` | The other participant (not for notes to self) | Built |
+| `ring` | Members someone in a live Town rings through `town.ring`: everyone in the channel or chosen people. Skips members already in the Town, who muted the channel, who can't read it, or who were rung for this Town in the last 30 seconds. The client plays a ring and shows a Join prompt for 30 seconds. | Built |
+| `reaction` | Post author, grouped per post | Later |
+| `town.started` | Channel members with "All new posts" | Later |
+| `channel.added` | A member granted access to a restricted channel | Later |
 
-1. **Recipients:** the rule for that kind picks members from local tables, already limited to members who can read the target.
-2. **Preferences:** apply each member's per-channel level (`all`, `mentions`, `none`), mutes and do-not-disturb.
-3. **Store:** write `notification` rows, and a `notification.created` change addressed to each recipient.
-4. **Push:** if a recipient has no socket whose client reported `focused`, add an outbox row. The queue consumer loads that user's push subscriptions from `CORE_DB`, sends Web Push (VAPID) and deletes subscriptions that answer `404` or `410`. Expo push uses the same consumer later.
+- **One notification per member per write.** A mention outranks a reply, and a reply outranks a new-post alert.
+- **Preferences:** `notification_preference(member_id, channel_id, level)` with `all`, `mentions` (the default, stored as no row) or `none`. `none` mutes everything from that channel, mentions included. Do-not-disturb and DM mutes come later.
+- **Access:** recipients are filtered by channel access at write time. Reads filter by the reader's current access too, so a member who loses access to a restricted channel stops seeing its notifications and they leave the unread count.
+- **Deleted content:** channel and post keys cascade. Deleting a post whose row survives as a tombstone deletes its notifications explicitly and sends `notifications.changed` with `removed`.
+- **Read state:** `notification.read_at`. `notifications.markRead` takes `all`, a list of IDs, a DM peer or a thread root. The web app marks a DM or thread read while it is on screen, and each change reaches the member's other tabs.
 
-Read state:
+**Push (Phase 6):** if a recipient has no socket whose client reported `focused`, add an outbox row. The queue consumer loads that user's push subscriptions from `CORE_DB`, sends Web Push (VAPID) and deletes subscriptions that answer `404` or `410`. Expo push uses the same consumer later.
+
+**Unread per channel and DM (Phase 4):**
 
 - `channel_read(member_id, channel_id, post_id)` and `dm_read(member_id, peer_id, message_id)` drive unread counts.
-- `notification.read_at` drives the inbox.
 - Marking something read appends a `cursor.moved` change, so a member's other tabs and devices update too.
-
-Unread badges for other workspaces in the switcher: the Worker calls `unreadSummary(memberId)` on each of the user's workspace objects in parallel. A user belongs to few workspaces, so this stays cheap.
+- Unread badges for other workspaces in the switcher: the Worker calls `unreadSummary(memberId)` on each of the user's workspace objects in parallel. A user belongs to few workspaces, so this stays cheap.
 
 ## Ontology
 
 - Ontology tables move into the object.
-- Ingest stays on `KNOWLEDGE_QUEUE`, fed from the outbox. The consumer reads nodes through an RPC method, calls Workers AI and Vectorize, and writes results back through another.
-- The hourly global `scheduled` scan is replaced by each object's own alarm. That way an idle workspace costs nothing, and a busy one consolidates on its own schedule.
+- Ingest goes through the outbox. With `KNOWLEDGE_QUEUE` bound, the alarm sends one message per row and the consumer calls the object's `ingest`. Without it, as in local development, the alarm runs ingest itself.
+- Consolidation runs on each object's own alarm: an hour after a write, then once a day. There is no global cron, so an idle workspace wakes once a day at most.
 
 ## Workspace lifecycle
 
@@ -242,9 +255,9 @@ Each phase ships on its own and keeps `bun run verify` green.
 | 0 · done | Retry transient errors on the workspace query, and redirect only on `NOT_FOUND`/`FORBIDDEN`. | Waking the laptop or restarting the dev worker keeps the current page. |
 | 1 · done | Engine: `Workspace extends DurableObject`, durable-sqlite storage and migrations, the `Caller` type, the operation registry and the Worker-side client. The whole workspace schema, including the ontology, moved into the object. Posts, DMs, channels, reactions, attachment checks, ontology and Town run inside it. The D1 pool, capacity job and `databaseBinding` are deleted. Refetch events are unchanged. | Integration tests run workspace objects in-process on `node:sqlite`, and socket tests run them in workerd. No `WORKSPACE_DB_` references remain. |
 | 2 · done | Change log with inline pruning. Socket protocol with `hello`/`subscribe`/`changes`/`reset`. Client `sync/` engine and `applyChange`. `memberChanged` and `workspaceChanged` replace the old `publish` hints. `sync()` and polling are removed. | A post appears in another tab with no feed refetch. A reconnect catches up from `seq`. Switching channel keeps the same socket. |
-| 3 | The outbox and its alarm. Ingest through the outbox and consolidation on the object's alarm. Remove the global `scheduled` scan. | Ontology tests pass, and ingest survives an object restart mid-queue. |
+| 3 · done | The outbox and its alarm. Ingest through the outbox and consolidation on the object's alarm. Remove the global `scheduled` scan. | Ontology tests pass, and ingest survives an object restart mid-queue. |
 | 4 | Read cursors, unread counts per channel and DM, cross-workspace unread summary. | Badges update across tabs and devices. |
-| 5 | Notification engine, inbox and preferences. | Mentions, replies and DMs create notifications and respect mutes. |
+| 5 · in-app done | Notification engine, inbox and preferences. Left: reactions, Town starts, channel grants, do-not-disturb. | Mentions, replies and DMs create notifications and respect mutes. |
 | 6 | Web Push: service worker, VAPID keys, `push.subscribe`/`unsubscribe`, outbox consumer. Then Expo. | A DM to a member with no focused tab arrives as a push and opens the conversation. |
 
 ## Open decisions

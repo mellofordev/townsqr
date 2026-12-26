@@ -1,11 +1,16 @@
-import { ArrowBendUpLeftIcon, ArrowUpIcon, XIcon } from "@phosphor-icons/react";
 import type { PostId } from "@townsqr/contract/model";
 import type { Post } from "@townsqr/contract/posts";
 import type { Workspace } from "@townsqr/contract/workspace";
 import type { RefObject } from "react";
+import {
+	ArrowBendUpLeftIcon,
+	ArrowUpIcon,
+	XIcon,
+} from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { MessageEditor } from "#/features/composer/message-editor.tsx";
 import { useComposer } from "#/features/composer/use-composer.ts";
+import { cn } from "#/lib/utils.ts";
 
 export function CommentComposer({
 	workspace,
@@ -19,7 +24,7 @@ export function CommentComposer({
 	workspace: Workspace;
 	root: Post;
 	parent: Post;
-	field: RefObject<HTMLTextAreaElement | null>;
+	field: RefObject<HTMLElement | null>;
 	cancel: () => void;
 	onSent: (id: PostId) => void;
 	inline?: boolean;
@@ -31,7 +36,12 @@ export function CommentComposer({
 	return (
 		<form
 			{...draft.formProps}
-			className="ui-control rounded-2xl bg-(--field) p-2 shadow-[inset_0_0_0_1px_var(--panel-ring)] focus-within:bg-(--field-focus) focus-within:ring-1 focus-within:ring-foreground/15"
+			className={cn(
+				"ui-control rounded-2xl p-2",
+				inline
+					? "bg-(--field) shadow-[inset_0_0_0_1px_var(--panel-ring)] focus-within:bg-(--field-focus) focus-within:ring-1 focus-within:ring-foreground/15"
+					: "bg-(--composer-surface) shadow-(--composer-shadow) transition-shadow duration-150 focus-within:shadow-(--composer-shadow-focus)",
+			)}
 			onSubmit={(event) => {
 				event.preventDefault();
 				if (!disabled) send.mutate({ kind: "reply", parentId: parent.id });

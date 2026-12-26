@@ -12,6 +12,7 @@ import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CallMedia, type VideoState } from "#/features/town/call/media.ts";
 import { connectRealtime } from "#/lib/api.ts";
+import { playSound } from "#/lib/sounds.ts";
 
 type Session =
 	| { status: "idle" }
@@ -19,6 +20,7 @@ type Session =
 	| {
 			status: "joined";
 			channel: Channel;
+			postId: PostId;
 			self: Participant["id"];
 			peers: Participant[];
 	  };
@@ -44,10 +46,23 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 	const [muted, setMuted] = useState(false);
 	const [video, setVideo] = useState<VideoState>();
 	const [blocked, setBlocked] = useState(false);
-	const [compact, setCompact] = useState(false);
 	const [expanded, setExpanded] = useState(false);
+	const cards = useRef(new Map<HTMLElement, boolean>());
+	const [cardVisible, setCardVisible] = useState(false);
+	const present = useRef<Set<string> | null>(null);
+
+	const trackCard = useCallback(
+		(element: HTMLElement, visible: boolean | null) => {
+			if (visible === null) cards.current.delete(element);
+			else cards.current.set(element, visible);
+			setCardVisible([...cards.current.values()].some(Boolean));
+		},
+		[],
+	);
 
 	const leave = useCallback((reason = "") => {
+		if (present.current) playSound("leave");
+		present.current = null;
 		disconnect.current?.();
 		disconnect.current = null;
 		owner.current = null;
@@ -57,7 +72,6 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 		setMuted(false);
 		setVideo(undefined);
 		setBlocked(false);
-		setCompact(false);
 		setExpanded(false);
 		if (reason) reportCallError(reason);
 	}, []);
@@ -120,9 +134,17 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 						break;
 					case "town":
 						if (event.self && media.current) {
+							const ids = new Set(event.peers.map((peer) => peer.id));
+							const before = present.current;
+							if (!before || [...ids].some((id) => !before.has(id)))
+								playSound("join");
+							else if ([...before].some((id) => !ids.has(id)))
+								playSound("leave");
+							present.current = ids;
 							setSession({
 								status: "joined",
 								channel: origin,
+								postId: event.postId,
 								self: event.self,
 								peers: event.peers,
 							});
@@ -176,15 +198,22 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 
 	return {
 		channel: session.status === "idle" ? null : session.channel,
+		postId: session.status === "joined" ? session.postId : null,
 		self: session.status === "joined" ? session.self : null,
 		peers: session.status === "joined" ? session.peers : [],
 		muted,
 		video,
 		blocked,
-		compact,
 		expanded,
-		setCompact,
 		setExpanded,
+		cardVisible,
+		trackCard,
+		reveal() {
+			const card = cards.current.keys().next().value;
+			if (!card) return false;
+			card.scrollIntoView({ behavior: "smooth", block: "center" });
+			return true;
+		},
 		join,
 		leave: () => leave(),
 		play: () => media.current?.play(),

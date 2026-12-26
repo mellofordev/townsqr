@@ -63,6 +63,7 @@ test("50 simultaneous cameras reach all 2,450 destinations with a late viewer an
 	vi.stubGlobal("navigator", { userAgent: "desktop" });
 	const roster = Array.from({ length: 50 }, (_, i) => ({
 		id: crypto.randomUUID(),
+		memberId: "member",
 		name: String(i),
 		camera: true,
 		muted: false,

@@ -1,6 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { CircleNotchIcon } from "@phosphor-icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
+import { CircleNotchIcon } from "#/components/icons.tsx";
 import { cn } from "#/lib/utils.ts";
 
 const buttonVariants = cva(

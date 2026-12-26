@@ -204,11 +204,13 @@ test("anyone holding an invite code can preview the workspace before signing in"
 		api.workspaces.previewInvite({ inviteCode });
 	expect(await preview(studio.inviteCode)).toEqual({
 		workspace: "Studio",
+		slug: studio.slug,
 		inviter: null,
 		email: null,
 	});
 	expect(await preview(personal.code)).toEqual({
 		workspace: "Studio",
+		slug: studio.slug,
 		inviter: "owner",
 		email: "bob@example.com",
 	});

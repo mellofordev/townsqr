@@ -1,7 +1,7 @@
-import { CopyIcon, UserPlusIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { links } from "@townsqr/contract/links";
 import { toast } from "sonner";
+import { CopyIcon, UserPlusIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Dialog,

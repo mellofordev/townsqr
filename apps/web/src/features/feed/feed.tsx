@@ -1,4 +1,3 @@
-import { ChatsIcon, PlusIcon } from "@phosphor-icons/react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { feedOptions } from "@townsqr/client/feed";
@@ -6,8 +5,16 @@ import { conversations } from "@townsqr/client/posts";
 import type { PostId } from "@townsqr/contract/model";
 import type { WorkspaceView } from "@townsqr/contract/workspace";
 import { Fragment, type RefObject } from "react";
+import {
+	ChannelsArt,
+	EmptyState,
+	PostsArt,
+} from "#/components/empty-state.tsx";
+import { PlusIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
+import { useReadOnView } from "#/features/activity/use-activity.ts";
+import { FeedRail } from "#/features/feed/feed-rail.tsx";
 import type { FeedDisplay } from "#/features/feed/post.tsx";
 import { FeedPost } from "#/features/feed/post.tsx";
 import { dayLabel } from "#/features/feed/post-time.tsx";
@@ -22,12 +29,25 @@ type FeedProps = WorkspaceView & {
 	onNewPost: () => void;
 };
 
-function emptyFeedHint(workspace: WorkspaceView["workspace"]) {
-	if (workspace.channels.length)
-		return "Be the first to share something with the team.";
-	return workspace.canManageWorkspace
-		? "Use the + beside Channels to create one."
-		: "A workspace admin can create a channel.";
+function emptyFeedTitle(
+	workspace: WorkspaceView["workspace"],
+	channel: WorkspaceView["channel"],
+) {
+	if (!workspace.channels.length) return "No channels yet";
+	return channel ? `Welcome to #${channel.name}` : "Your feed";
+}
+
+function emptyFeedHint(
+	workspace: WorkspaceView["workspace"],
+	channel: WorkspaceView["channel"],
+) {
+	if (!workspace.channels.length)
+		return workspace.canManageWorkspace
+			? "Channels keep conversations organized by topic. Use the + beside Channels to create the first one."
+			: "Channels keep conversations organized by topic. A workspace admin can create the first one.";
+	if (channel)
+		return "This is the start of the channel. Share an update, ask a question or start a Town to talk it through live.";
+	return "Posts from every channel you’re in land here, newest first. Share an update to get the conversation going.";
 }
 
 export function Feed({
@@ -38,6 +58,7 @@ export function Feed({
 	display,
 	onNewPost,
 }: FeedProps) {
+	useReadOnView(workspace, postId ? { kind: "thread", rootId: postId } : null);
 	const feed = useInfiniteQuery({
 		...feedOptions(api, { workspace, channel }),
 		enabled: !postId,
@@ -53,97 +74,100 @@ export function Feed({
 	const navigate = useNavigate();
 	return (
 		<>
-			<ScrollArea
-				hidden={!!postId}
-				viewport={
-					<section
-						ref={viewport}
-						aria-label="Feed posts"
-						data-scroll-restoration-id="feed"
-					/>
-				}
-			>
-				<div className="feed-column flex min-h-full flex-col gap-1 pt-3 pb-10 sm:pt-5">
-					{feed.isPending && (
-						<output className="py-10 text-center text-sm text-muted-foreground">
-							Loading posts…
-						</output>
-					)}
-					{feed.isError && (
-						<div
-							role="alert"
-							className="flex items-center justify-center gap-3 py-8 text-sm"
-						>
-							Could not load posts.
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => void feed.refetch()}
-							>
-								Try again
-							</Button>
-						</div>
-					)}
-					{feed.isSuccess && !entries.length && (
-						<div className="grid flex-1 content-center justify-items-center gap-1.5 px-6 py-16 text-center">
-							<ChatsIcon
-								className="mb-2 size-8 text-muted-foreground/60"
-								weight="light"
-							/>
-							<h2 className="text-body font-semibold tracking-[-0.01em]">
-								{workspace.channels.length ? "No posts yet" : "No channels yet"}
-							</h2>
-							<p className="text-sm text-muted-foreground">
-								{emptyFeedHint(workspace)}
-							</p>
-							{workspace.channels.length > 0 && (
-								<Button onClick={onNewPost} className="mt-3">
-									<PlusIcon />
-									Create first post
+			<div hidden={!!postId} className="flex min-h-0 flex-1">
+				<ScrollArea
+					className="min-w-0"
+					viewport={
+						<section
+							ref={viewport}
+							aria-label="Feed posts"
+							data-scroll-restoration-id="feed"
+						/>
+					}
+				>
+					<div className="flex min-h-full w-full justify-center px-[clamp(0.25rem,1.5vw,1rem)] xl:pl-8">
+						<div className="flex min-w-0 max-w-[46rem] flex-1 flex-col pt-2 pb-10 sm:pt-4">
+							{feed.isPending && (
+								<output className="py-10 text-center text-sm text-muted-foreground">
+									Loading posts…
+								</output>
+							)}
+							{feed.isError && (
+								<div
+									role="alert"
+									className="flex items-center justify-center gap-3 py-8 text-sm"
+								>
+									Could not load posts.
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={() => void feed.refetch()}
+									>
+										Try again
+									</Button>
+								</div>
+							)}
+							{feed.isSuccess && !entries.length && (
+								<EmptyState
+									illustration={
+										workspace.channels.length ? <PostsArt /> : <ChannelsArt />
+									}
+									title={emptyFeedTitle(workspace, channel)}
+									actions={
+										workspace.channels.length > 0 && (
+											<Button onClick={onNewPost}>
+												<PlusIcon />
+												Write the first post
+											</Button>
+										)
+									}
+								>
+									{emptyFeedHint(workspace, channel)}
+								</EmptyState>
+							)}
+							{entries.map((entry, index) => (
+								<Fragment key={entry.id}>
+									{display.groupByDay &&
+										entry.createdAt.toDateString() !==
+											entries[index - 1]?.createdAt.toDateString() && (
+											<h2 className="px-3 pt-6 pb-1 text-xs font-medium text-muted-foreground sm:px-4">
+												{dayLabel(entry.createdAt)}
+											</h2>
+										)}
+									<FeedPost
+										workspace={workspace}
+										entry={entry}
+										source={channel ? undefined : channels.get(entry.channelId)}
+										display={display}
+										onReply={(parent) =>
+											void navigate({
+												...postLink(
+													workspace.slug,
+													channel?.slug ?? null,
+													entry.id,
+												),
+												state: { fromFeed: true, commentOn: parent.id },
+												resetScroll: false,
+											})
+										}
+									/>
+								</Fragment>
+							))}
+							{feed.hasNextPage && (
+								<Button
+									variant="ghost"
+									className="mx-auto mt-4 flex text-muted-foreground"
+									disabled={feed.isFetching}
+									onClick={() => void feed.fetchNextPage()}
+								>
+									Show older posts
 								</Button>
 							)}
 						</div>
-					)}
-					{entries.map((entry, index) => (
-						<Fragment key={entry.id}>
-							{display.groupByDay &&
-								entry.createdAt.toDateString() !==
-									entries[index - 1]?.createdAt.toDateString() && (
-									<h2 className="px-3 pt-5 pb-1 text-xs font-medium text-muted-foreground">
-										{dayLabel(entry.createdAt)}
-									</h2>
-								)}
-							<FeedPost
-								workspace={workspace}
-								entry={entry}
-								source={channel ? undefined : channels.get(entry.channelId)}
-								display={display}
-								onReply={(parent) =>
-									void navigate({
-										...postLink(
-											workspace.slug,
-											channel?.slug ?? null,
-											entry.id,
-										),
-										state: { fromFeed: true, commentOn: parent.id },
-										resetScroll: false,
-									})
-								}
-							/>
-						</Fragment>
-					))}
-					{feed.hasNextPage && (
-						<Button
-							variant="ghost"
-							className="mx-auto mt-4 flex text-muted-foreground"
-							disabled={feed.isFetching}
-							onClick={() => void feed.fetchNextPage()}
-						>
-							Show older posts
-						</Button>
-					)}
-				</div>
-			</ScrollArea>
+					</div>
+				</ScrollArea>
+				<FeedRail workspace={workspace} channel={channel} entries={entries} />
+			</div>
 			{postId && (
 				<PostView
 					key={postId}

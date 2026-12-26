@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { channelId, memberId, messageId, postId } from "./model.ts";
-import { emoji, post } from "./posts.ts";
+import {
+	channelPreference,
+	notification,
+	notificationId,
+} from "./notifications.ts";
+import { emoji, post, townSummary } from "./posts.ts";
 import { callLimit, roomEvent } from "./realtime.ts";
 
 const epoch = z.int().nonnegative();
@@ -32,6 +37,7 @@ export const change = z.discriminatedUnion("kind", [
 		postId,
 		channelId,
 		count: z.int().nonnegative().max(callLimit),
+		summary: townSummary.optional(),
 	}),
 	z.object({
 		kind: z.literal("dm.created"),
@@ -43,6 +49,22 @@ export const change = z.discriminatedUnion("kind", [
 			mine: z.boolean(),
 		}),
 	}),
+	z.object({
+		kind: z.literal("notification.created"),
+		notification,
+		unread: z.int().nonnegative(),
+	}),
+	z.object({
+		kind: z.literal("notifications.changed"),
+		read: z.union([z.literal("all"), notificationId.array()]),
+		removed: notificationId.array(),
+		unread: z.int().nonnegative(),
+	}),
+	z.object({
+		kind: z.literal("notification.preference"),
+		...channelPreference.shape,
+	}),
+	z.object({ kind: z.literal("ontology.changed") }),
 	z.object({
 		kind: z.literal("workspace.changed"),
 		channelId: channelId.optional(),

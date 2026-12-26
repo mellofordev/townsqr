@@ -1,5 +1,6 @@
 import type { ContractInputs } from "@townsqr/contract/contract";
 import type { DirectTarget } from "@townsqr/contract/direct-messages";
+import type { Role } from "@townsqr/contract/model";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { appError } from "#/core/errors.ts";
 import { newMessageId } from "#/core/ids.ts";
@@ -8,6 +9,7 @@ import { directMessage } from "#/db/schema/workspace.ts";
 import type { WorkspaceScope } from "#/engine/scope.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
 import { workspacePeople } from "#/modules/members/people.ts";
+import { notify } from "#/modules/notifications/notify.ts";
 
 type Inputs = ContractInputs["dms"];
 
@@ -23,9 +25,10 @@ async function openConversation(
 ) {
 	const senderId = workspace.memberId;
 	const recipientId = data.peerId ?? senderId;
+	let recipientRole: Role | null = null;
 	if (recipientId !== senderId) {
 		const member = await core
-			.select({ id: organizationMember.id })
+			.select({ id: organizationMember.id, role: organizationMember.role })
 			.from(organizationMember)
 			.where(
 				and(
@@ -35,10 +38,12 @@ async function openConversation(
 			)
 			.get();
 		if (!member) throw appError("MEMBER_NOT_FOUND", 404, "Member unavailable.");
+		recipientRole = member.role;
 	}
 	return {
 		senderId,
 		recipientId,
+		recipientRole,
 		conversation: conversationKey(senderId, recipientId),
 	};
 }
@@ -116,10 +121,8 @@ async function history(scope: WorkspaceScope, data: Inputs["history"]) {
 }
 
 async function send(scope: WorkspaceScope, data: Inputs["send"]) {
-	const { senderId, recipientId, conversation } = await openConversation(
-		scope,
-		data,
-	);
+	const { senderId, recipientId, recipientRole, conversation } =
+		await openConversation(scope, data);
 	const { db } = scope;
 	const { clientId, body } = data;
 	const [sent] = db
@@ -159,6 +162,18 @@ async function send(scope: WorkspaceScope, data: Inputs["send"]) {
 			recipientId,
 		},
 	});
+	if (recipientRole)
+		notify(
+			scope,
+			[{ memberId: recipientId, memberRole: recipientRole, kind: "dm" }],
+			{
+				channelId: null,
+				postId: null,
+				rootId: null,
+				messageId: sent.id,
+				body,
+			},
+		);
 	return sent.id;
 }
 

@@ -24,7 +24,12 @@ export function PostView({
 	channel,
 	postId,
 	preview,
-}: WorkspaceView & { postId: PostId; preview?: Conversation }) {
+	commentsOnly = false,
+}: WorkspaceView & {
+	postId: PostId;
+	preview?: Conversation;
+	commentsOnly?: boolean;
+}) {
 	const result = useInfiniteQuery(
 		feedOptions(api, { workspace, channel, postId }),
 	);
@@ -37,8 +42,8 @@ export function PostView({
 	const [replyId, setReplyId] = useState(
 		initialTarget === postId ? undefined : initialTarget,
 	);
-	const field = useRef<HTMLTextAreaElement>(null);
-	const inlineField = useRef<HTMLTextAreaElement>(null);
+	const field = useRef<HTMLElement>(null);
+	const inlineField = useRef<HTMLElement>(null);
 	const scroller = useRef<HTMLElement>(null);
 	const [sentId, setSentId] = useState<PostId>();
 	const ready = !!root && !!source;
@@ -73,7 +78,7 @@ export function PostView({
 		if (!target?.id || !inlineField.current) return;
 		const input = inlineField.current;
 		input.focus({ preventScroll: true });
-		const form = input.form;
+		const form = input.closest("form");
 		if (!form) return;
 		const observer = new ResizeObserver(() => {
 			if (form.contains(document.activeElement))
@@ -139,8 +144,13 @@ export function PostView({
 					/>
 				}
 			>
-				<div className="feed-column min-h-full pb-8">
-					<PostDetail entry={root} source={source} thread={thread} />
+				<div className="mx-auto min-h-full w-full max-w-[46rem] px-[clamp(0.25rem,1.5vw,1rem)] pb-8">
+					<PostDetail
+						entry={root}
+						source={source}
+						thread={thread}
+						commentsOnly={commentsOnly}
+					/>
 				</div>
 			</ScrollArea>
 			<div
@@ -148,8 +158,8 @@ export function PostView({
 				className="ui-comment-bar absolute inset-x-0 bottom-0 z-20 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
 			>
 				<ProgressiveBlur className="absolute inset-x-0 -top-14 -z-10 h-20 -scale-y-100" />
-				<div className="feed-column">
-					<div className="px-3">
+				<div className="mx-auto w-full max-w-[46rem] px-[clamp(0.25rem,1.5vw,1rem)]">
+					<div className="px-3 sm:px-4">
 						{root.body === null ? (
 							<p className="text-sm text-muted-foreground">
 								This post was deleted. You can still reply to a comment.
