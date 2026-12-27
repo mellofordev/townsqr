@@ -152,6 +152,7 @@ export function NodeItem({
 					/>
 				)}
 				<PostText
+					inline
 					body={node.text || "Attachment"}
 					mentions={node.mentions.flatMap((person) =>
 						person.memberId

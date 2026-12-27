@@ -175,8 +175,11 @@ export async function postRecipients(
 	});
 }
 
-const previewLength = 160;
 const rowsPerInsert = 7;
+
+export function previewOf(body: string) {
+	return Array.from(body).slice(0, 160).join("");
+}
 
 // Call in the same synchronous turn as the write that caused it, so the
 // notifications commit with it and follow its change in the log.
@@ -189,7 +192,7 @@ export function notify(
 	const { db, workspace, user } = scope;
 	const { body, ...target } = content;
 	const createdAt = Date.now();
-	const preview = Array.from(body).slice(0, previewLength).join("");
+	const preview = previewOf(body);
 	const rows = recipients.map((recipient) => ({
 		id: newNotificationId(),
 		memberId: recipient.memberId,

@@ -26,6 +26,7 @@ import {
 	directHistoryInput,
 	directMessageInput,
 } from "./direct-messages.ts";
+import { customEmoji, customEmojiRef, newCustomEmoji } from "./emoji.ts";
 import { files, filesPage } from "./files.ts";
 import { channelTarget, messageId, postId, workspaceTarget } from "./model.ts";
 import {
@@ -53,9 +54,11 @@ import {
 	mentionCandidate,
 	mentionSearch,
 	newPost,
+	postEdit,
 	postRef,
 	reactionChange,
 } from "./posts.ts";
+import { presence, presenceChange } from "./presence.ts";
 import { ticket, ticketRequest } from "./realtime.ts";
 import {
 	account,
@@ -65,6 +68,7 @@ import {
 	sessionUser,
 } from "./session.ts";
 import {
+	channelIconChange,
 	channelRename,
 	createdChannel,
 	createdWorkspace,
@@ -88,6 +92,7 @@ export const contract = {
 	account: {
 		get: oc.output(account),
 		setAvatar: oc.input(avatarChange).output(z.void()),
+		setPresence: oc.input(presenceChange).output(presence),
 		remove: oc.input(accountRemoval).output(z.void()),
 	},
 	workspaces: {
@@ -102,6 +107,11 @@ export const contract = {
 		remove: oc.input(workspaceTarget).output(z.void()),
 		people: oc.input(workspaceTarget).output(person.array()),
 	},
+	emoji: {
+		list: oc.input(workspaceTarget).output(customEmoji.array()),
+		add: oc.input(newCustomEmoji).output(customEmoji),
+		remove: oc.input(customEmojiRef).output(z.void()),
+	},
 	members: {
 		access: oc.input(workspaceTarget).output(workspaceAccess),
 		invite: oc.input(newInvitation).output(createdInvitations),
@@ -113,6 +123,7 @@ export const contract = {
 	channels: {
 		create: oc.input(newChannel).output(createdChannel),
 		rename: oc.input(channelRename).output(createdChannel),
+		setIcon: oc.input(channelIconChange).output(z.void()),
 		remove: oc.input(channelTarget).output(z.void()),
 		access: oc.input(channelTarget).output(channelAccess),
 		setMemberAccess: oc.input(channelGrant).output(z.void()),
@@ -121,6 +132,7 @@ export const contract = {
 	posts: {
 		feed: oc.input(feedPage).output(feed),
 		create: oc.input(newPost).output(postId),
+		edit: oc.input(postEdit).output(z.void()),
 		remove: oc.input(postRef).output(z.void()),
 		react: oc.input(reactionChange).output(z.void()),
 		mentionCandidates: oc.input(mentionSearch).output(mentionCandidate.array()),

@@ -25,10 +25,12 @@ export function PostView({
 	postId,
 	preview,
 	commentsOnly = false,
+	onDeleted,
 }: WorkspaceView & {
 	postId: PostId;
 	preview?: Conversation;
 	commentsOnly?: boolean;
+	onDeleted?: () => void;
 }) {
 	const result = useInfiniteQuery(
 		feedOptions(api, { workspace, channel, postId }),
@@ -108,6 +110,7 @@ export function PostView({
 		);
 	const thread: Thread = {
 		workspace,
+		onDeleted,
 		onReply: (message) => {
 			if (message.id === root.id) {
 				setReplyId(undefined);
@@ -160,20 +163,14 @@ export function PostView({
 				<ProgressiveBlur className="absolute inset-x-0 -top-14 -z-10 h-20 -scale-y-100" />
 				<div className="mx-auto w-full max-w-[46rem] px-[clamp(0.25rem,1.5vw,1rem)]">
 					<div className="px-3 sm:px-4">
-						{root.body === null ? (
-							<p className="text-sm text-muted-foreground">
-								This post was deleted. You can still reply to a comment.
-							</p>
-						) : (
-							<CommentComposer
-								workspace={workspace}
-								root={root}
-								parent={root}
-								field={field}
-								cancel={() => field.current?.blur()}
-								onSent={setSentId}
-							/>
-						)}
+						<CommentComposer
+							workspace={workspace}
+							root={root}
+							parent={root}
+							field={field}
+							cancel={() => field.current?.blur()}
+							onSent={setSentId}
+						/>
 					</div>
 				</div>
 			</div>

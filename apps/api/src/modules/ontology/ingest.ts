@@ -140,8 +140,8 @@ async function analyzeText(
 	const parts = chunks(row.text);
 	const { embed, vectors, label } = services;
 	let neighbors: { nodeId: NodeId; score: number }[] = [];
-	if (embed && vectors && parts.length) {
-		const values = await embed.documents(parts);
+	if (embed && vectors) {
+		const values = parts.length ? await embed.documents(parts) : [];
 		await storeVectors(db, services, organizationId, row, values);
 		const first = values[0];
 		if (first)

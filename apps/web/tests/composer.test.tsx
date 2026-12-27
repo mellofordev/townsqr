@@ -15,7 +15,13 @@ import { afterEach, expect, test, vi } from "vitest";
 import { CommentComposer } from "#/features/composer/comment-composer.tsx";
 import { NewPostDialog } from "#/features/composer/new-post-dialog.tsx";
 import { api } from "#/lib/api.ts";
-import { append, draftOf, stubEditorLayout, typeInto } from "./editor.ts";
+import {
+	append,
+	draftOf,
+	selectText,
+	stubEditorLayout,
+	typeInto,
+} from "./editor.ts";
 import { testPostId } from "./ids.ts";
 
 vi.mock("#/lib/api.ts", async () => (await import("./api-mock.ts")).apiModule);
@@ -27,18 +33,26 @@ const design = {
 	name: "Design",
 	slug: "design",
 	restricted: true,
+	icon: null,
 };
 const general = {
 	id: channelId.parse("g"),
 	name: "General",
 	slug: "general",
 	restricted: false,
+	icon: null,
 };
 const workspace: Workspace = {
 	id: workspaceId.parse("studio"),
 	slug: "studio",
 	name: "Studio",
-	user: { id: "user", name: "Jo", email: "jo@example.com" },
+	user: {
+		id: "user",
+		memberId: "member-user",
+		name: "Jo",
+		email: "jo@example.com",
+		presence: { away: false, status: null },
+	},
 	role: "member",
 	canManageWorkspace: false,
 	inviteCode: null,
@@ -139,6 +153,7 @@ function comment() {
 		attachments: [],
 		mentions: [],
 		authorName: "Jo",
+		isAuthor: false,
 		canDelete: false,
 		createdAt: new Date(),
 		reactions: [],
@@ -234,4 +249,103 @@ test("rejects excess attachments and oversized pastes without changing the draft
 	expect(draftOf(field)).toBe("Keep this text");
 	expect(screen.getAllByLabelText("Remove keep.txt")).toHaveLength(1);
 	expect(publish).not.toHaveBeenCalled();
+});
+
+test("highlighting text floats the formatting bar, which only accepts real links", async () => {
+	compose(design);
+	const field = await screen.findByLabelText("Write a post");
+	typeInto(field, "Read the plan today");
+	const bar = () => screen.queryByRole("dialog", { name: "Formatting" });
+	expect(bar()).toBeNull();
+	selectText(field, "the plan");
+	await waitFor(() => expect(bar()).toBeTruthy());
+	const keepsFocus = !fireEvent.mouseDown(
+		screen.getByRole("button", { name: "Bold" }),
+	);
+	expect(keepsFocus).toBe(true);
+	fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+	expect(draftOf(field)).toBe("Read **the plan** today");
+	expect(
+		screen.getByRole("button", { name: "Bold" }).getAttribute("aria-pressed"),
+	).toBe("true");
+	fireEvent.click(screen.getByRole("button", { name: "Heading 2" }));
+	expect(draftOf(field)).toBe("## Read **the plan** today");
+
+	fireEvent.click(screen.getByRole("button", { name: "Link" }));
+	const address = await screen.findByLabelText("Link address");
+	fireEvent.change(address, { target: { value: "javascript:alert(1)" } });
+	fireEvent.keyDown(address, { key: "Enter" });
+	expect(address.getAttribute("aria-invalid")).toBe("true");
+	fireEvent.change(address, { target: { value: "example.com/plan" } });
+	fireEvent.keyDown(address, { key: "Enter" });
+	expect(draftOf(field)).toBe(
+		"## Read [**the plan**](https://example.com/plan) today",
+	);
+	expect(publish).not.toHaveBeenCalled();
+
+	await waitFor(() => expect(bar()).toBeTruthy());
+	fireEvent.keyDown(field, { key: "Escape" });
+	await waitFor(() => expect(bar()).toBeNull());
+	expect(screen.getByLabelText("Write a post")).toBe(field);
+});
+
+test("typing a slash inserts blocks, and a path is left alone", async () => {
+	const { field, onSent } = comment();
+	publish.mockResolvedValue(testPostId(2));
+	append(field, "/");
+	expect(
+		(await screen.findAllByRole("option")).map((item) => item.textContent),
+	).toEqual([
+		"Text",
+		"Heading 1#",
+		"Heading 2##",
+		"Heading 3###",
+		"Bulleted list-",
+		"Numbered list1.",
+		"Quote>",
+		"Code block```",
+		"Divider---",
+		"Mention someone@",
+		"Attach files",
+	]);
+	append(field, "num");
+	await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(1));
+	fireEvent.keyDown(field, { key: "Enter" });
+	append(field, "First");
+	expect(draftOf(field)).toBe("1. First");
+	expect(screen.queryByRole("listbox")).toBeNull();
+
+	append(field, " /usr");
+	expect(screen.queryByRole("listbox")).toBeNull();
+	fireEvent.keyDown(field, { key: "Enter", metaKey: true });
+	await waitFor(() => expect(onSent).toHaveBeenCalledOnce());
+	expect(publish.mock.calls[0]?.[0].body).toBe("1. First /usr");
+});
+
+test("the add button opens the block menu and its headings work inside lists", async () => {
+	const { field } = comment();
+	typeInto(field, "- One");
+	append(field, " ");
+	fireEvent.click(screen.getByRole("button", { name: "Add a block" }));
+	fireEvent.click(await screen.findByRole("option", { name: /Heading 1/ }));
+	expect(draftOf(field).trim()).toBe("# One");
+});
+
+test("pasted Markdown becomes formatted text and sending clears the editor", async () => {
+	publish.mockResolvedValue(testPostId(2));
+	const { field, send, onSent } = comment();
+	fireEvent.paste(field, {
+		clipboardData: {
+			files: [],
+			types: ["text/plain"],
+			getData: (type: string) =>
+				type === "text/plain" ? "Plan\n\n- **One**\n- Two" : "",
+		},
+	});
+	expect(field.querySelectorAll("li")).toHaveLength(2);
+	expect(draftOf(field)).toBe("Plan\n\n- **One**\n- Two");
+	fireEvent.click(send);
+	await waitFor(() => expect(onSent).toHaveBeenCalledOnce());
+	await waitFor(() => expect(draftOf(field)).toBe(""));
+	expect(field.querySelector("li")).toBeNull();
 });

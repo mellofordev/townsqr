@@ -1,6 +1,7 @@
 import type { Contact, DirectHistory } from "@townsqr/contract/direct-messages";
 import { memo } from "react";
 import { Avatar } from "#/components/avatar.tsx";
+import { EmojiText } from "#/components/emoji.tsx";
 import { cn } from "#/lib/utils.ts";
 
 // Typing a draft should not re-render every message in a long conversation.
@@ -61,7 +62,7 @@ export const MessageRows = memo(function MessageRows({
 						<span className="sr-only">
 							{message.mine ? "You" : person.name}{" "}
 						</span>
-						{message.body}
+						<EmojiText text={message.body} />
 					</p>
 				</div>
 				{lastInGroup && (

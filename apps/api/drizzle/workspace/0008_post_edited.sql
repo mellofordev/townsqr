@@ -1,0 +1,1 @@
+ALTER TABLE `post` ADD `edited_at` integer;

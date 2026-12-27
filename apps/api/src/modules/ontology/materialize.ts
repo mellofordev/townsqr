@@ -138,6 +138,25 @@ export function nodeStatements(
 	];
 }
 
+// Links the author wrote into the old text go; the reply and file links stay.
+export function rewriteNodeStatements(
+	source: Source,
+	users: Map<string, string>,
+) {
+	return [
+		sql`
+			update ${node} set text = ${source.body}, index_state = 'pending', attempts = 0
+			where ${node.id} = ${source.id}
+		`,
+		sql`
+			delete from link
+			where from_id = ${source.id} and type = 'links_to' and origin = 'structural'
+		`,
+		sql`delete from node_mention where node_id = ${source.id}`,
+		...nodeStatements([source], users),
+	];
+}
+
 export async function nodeIdsFor(db: WorkspaceDb, postIds: readonly PostId[]) {
 	if (!postIds.length) return [];
 	const rows = await db

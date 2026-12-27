@@ -5,7 +5,8 @@ import {
 	notification,
 	notificationId,
 } from "./notifications.ts";
-import { emoji, post, townSummary } from "./posts.ts";
+import { emoji, mention, post, townSummary } from "./posts.ts";
+import { presenceSnapshot } from "./presence.ts";
 import { callLimit, roomEvent } from "./realtime.ts";
 
 const epoch = z.int().nonnegative();
@@ -16,7 +17,15 @@ export const seq = z.int().nonnegative();
 export const change = z.discriminatedUnion("kind", [
 	z.object({
 		kind: z.literal("post.created"),
-		post: post.extend({ createdAt: epoch }),
+		post: post.omit({ editedAt: true }).extend({ createdAt: epoch }),
+	}),
+	z.object({
+		kind: z.literal("post.edited"),
+		postId,
+		channelId,
+		body: z.string(),
+		mentions: mention.array(),
+		editedAt: epoch,
 	}),
 	z.object({
 		kind: z.literal("post.deleted"),
@@ -96,6 +105,7 @@ export const serverEvent = z.union([
 		seq,
 	}),
 	z.object({ type: z.literal("reset"), seq }),
+	z.object({ type: z.literal("presence"), members: presenceSnapshot }),
 	z.object({ type: z.literal("change"), ...sequenced.shape }),
 ]);
 export type ServerEvent = z.infer<typeof serverEvent>;

@@ -53,7 +53,7 @@ export function Figure({
 			role="img"
 			aria-label={figure.means}
 			data-hairline={figure.name}
-			style={trim}
+			style={crop && !trim ? { visibility: "hidden" } : trim}
 			className={cn("aspect-[5/4]", className)}
 		/>
 	);

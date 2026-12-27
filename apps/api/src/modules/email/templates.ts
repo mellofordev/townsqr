@@ -65,7 +65,7 @@ function compose({
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:480px;background:#ffffff;border:1px solid #e7e7e4;border-radius:16px;">
 <tr><td style="padding:32px;">${body}</td></tr>
 </table>
-<p style="margin:16px 0 0;font-size:12px;color:#8a8a85;">TownSqr</p>
+<p style="margin:16px 0 0;font-size:12px;color:#8a8a85;">Townsqr</p>
 </td></tr></table>
 </body>
 </html>`;
@@ -83,14 +83,14 @@ export function welcomeEmail({
 }) {
 	return compose({
 		to,
-		subject: "Welcome to TownSqr",
-		heading: `Welcome to TownSqr, ${name}`,
+		subject: "Welcome to Townsqr",
+		heading: `Welcome to Townsqr, ${name}`,
 		paragraphs: [
-			"TownSqr brings your team’s posts, conversations and calls into one place.",
+			"Townsqr brings your team’s posts, conversations and calls into one place.",
 			"Create a workspace and invite your teammates, or open an invite link from your team to join theirs.",
 		],
-		action: { label: "Open TownSqr", url: `${origin}/` },
-		footnote: `You’re receiving this because ${to} was used to create a TownSqr account.`,
+		action: { label: "Open Townsqr", url: `${origin}/` },
+		footnote: `You’re receiving this because ${to} was used to create a Townsqr account.`,
 	});
 }
 
@@ -110,8 +110,8 @@ export function invitationEmail({
 	return compose({
 		to,
 		replyTo: inviter.email,
-		subject: `${inviter.name} invited you to ${workspace} on TownSqr`,
-		heading: `Join ${workspace} on TownSqr`,
+		subject: `${inviter.name} invited you to ${workspace} on Townsqr`,
+		heading: `Join ${workspace} on Townsqr`,
 		paragraphs: [
 			`${inviter.name} (${inviter.email}) invited you to collaborate in ${workspace}.`,
 		],
@@ -123,10 +123,10 @@ export function invitationEmail({
 export function resetPasswordEmail({ to, url }: { to: string; url: string }) {
 	return compose({
 		to,
-		subject: "Reset your TownSqr password",
+		subject: "Reset your Townsqr password",
 		heading: "Reset your password",
 		paragraphs: [
-			"We received a request to reset the password for your TownSqr account.",
+			"We received a request to reset the password for your Townsqr account.",
 		],
 		action: { label: "Choose a new password", url },
 		footnote:
@@ -143,7 +143,7 @@ export function passwordChangedEmail({
 }) {
 	return compose({
 		to,
-		subject: "Your TownSqr password was changed",
+		subject: "Your Townsqr password was changed",
 		heading: "Your password was changed",
 		paragraphs: [
 			`The password for ${to} was just changed.`,

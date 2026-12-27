@@ -45,11 +45,12 @@ import { api } from "#/lib/api.ts";
 import { ontologyEnabled } from "#/lib/feature-flags.ts";
 import { channelLink, feedLink, ontologyLink } from "#/lib/links.ts";
 import { useWorkspace } from "#/store/workspace.ts";
+import { AccountMenu } from "./account-menu.tsx";
 import { Invite } from "./invite.tsx";
-import { ProfileMenu } from "./profile-menu.tsx";
+import { WorkspaceMenu } from "./workspace-menu.tsx";
 
 const row =
-	"ui-row flex h-[34px] min-w-0 shrink-0 items-center gap-2.5 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 aria-[current=page]:text-foreground pointer-coarse:h-11 [&_svg]:size-[18px] [&_svg]:shrink-0 [&:not([aria-current]):not(:hover)_svg]:text-foreground/50";
+	"ui-row flex h-[34px] min-w-0 shrink-0 items-center gap-2.5 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 aria-[current=page]:text-foreground pointer-coarse:h-11 [&_img]:size-[18px] [&_svg]:size-[18px] [&_svg]:shrink-0 [&:not([aria-current]):not(:hover)_svg:not([data-tinted])]:text-foreground/50";
 
 function Count({ value }: { value: number }) {
 	if (!value) return null;
@@ -104,7 +105,7 @@ export function Navigation({ close }: { close?: () => void }) {
 			className="workspace-nav flex h-full min-h-0 flex-col gap-0.5 px-2 pb-2"
 		>
 			<div className="flex h-14 shrink-0 items-center">
-				<ProfileMenu workspace={workspace} close={close} />
+				<WorkspaceMenu workspace={workspace} close={close} />
 			</div>
 			<div className="mb-3 shrink-0">
 				<NewPostButton close={close} />
@@ -195,11 +196,10 @@ export function Navigation({ close }: { close?: () => void }) {
 					))}
 				</CollapsibleContent>
 			</Collapsible>
-			{workspace.inviteCode && (
-				<div className="mt-2 flex h-10 shrink-0 items-center">
-					<Invite code={workspace.inviteCode} />
-				</div>
-			)}
+			<div className="mt-2 flex shrink-0 items-center justify-between gap-1">
+				<AccountMenu close={close} />
+				{workspace.inviteCode && <Invite code={workspace.inviteCode} icon />}
+			</div>
 		</nav>
 	);
 }

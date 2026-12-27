@@ -16,11 +16,13 @@ export function Tool({
 	children,
 	action,
 	pressed,
+	size = "icon",
 }: {
 	label: string;
 	children: ReactNode;
 	action: () => void;
 	pressed?: boolean;
+	size?: "icon" | "icon-sm";
 }) {
 	return (
 		<Tooltip>
@@ -29,7 +31,7 @@ export function Tool({
 					<Button
 						type="button"
 						variant="ghost"
-						size="icon"
+						size={size}
 						aria-label={label}
 						aria-pressed={pressed}
 						className="aria-pressed:bg-foreground/10 aria-pressed:text-foreground"

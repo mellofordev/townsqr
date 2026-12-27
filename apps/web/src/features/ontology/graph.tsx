@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { type GraphEdge, relationLabel } from "@townsqr/client/ontology";
 import type { OntologyNode } from "@townsqr/contract/ontology";
+import { plainText } from "@townsqr/contract/rich-text";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { ontologyLink } from "#/lib/links.ts";
@@ -28,7 +29,7 @@ const tones: Record<string, string> = {
 };
 
 function snippet(node: OntologyNode) {
-	const text = node.text.trim() || "Attachment";
+	const text = plainText(node.text) || "Attachment";
 	return text.length > 90 ? `${text.slice(0, 90)}…` : text;
 }
 

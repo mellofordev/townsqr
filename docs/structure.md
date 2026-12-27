@@ -1,6 +1,6 @@
-# How TownSqr is organized
+# How Townsqr is organized
 
-TownSqr is a Bun workspace with two apps and two shared packages.
+Townsqr is a Bun workspace with two apps and two shared packages.
 
 | Package | Role | May import |
 | --- | --- | --- |

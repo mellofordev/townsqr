@@ -1,10 +1,10 @@
-# TownSqr
+# Townsqr
 
-TownSqr is a workspace feed. A React single-page app talks to one Cloudflare Worker through a typed [oRPC](https://orpc.dev) contract. The same contract will serve the desktop (Electrobun) and mobile (Expo) clients. Better Auth handles sign-in and Drizzle maps the data. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
+Townsqr is a workspace feed. A React single-page app talks to one Cloudflare Worker through a typed [oRPC](https://orpc.dev) contract. The same contract will serve the desktop (Electrobun) and mobile (Expo) clients. Better Auth handles sign-in and Drizzle maps the data. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
 
 Every workspace lives under its own slug: `/<workspace>`, `/<workspace>/channels/<channel>`, `/<workspace>/channels/<channel>/posts/<post>`, `/<workspace>/dm/<member>`. Post and message IDs are UUIDv7. [Platform architecture](docs/platform.md) explains the packages, the URL scheme, client authentication and where upcoming features plug in.
 
-## Using TownSqr
+## Using Townsqr
 
 1. Create an account and name a workspace, or join one with an invite link or code. New workspaces start with `#general`.
 2. Owners and admins can create channels with **+** and share an invite from **Invite people**. Anyone with the code can join as a member. Channels are open to all workspace members by default.

@@ -13,6 +13,7 @@ import {
 } from "#/db/schema/core.ts";
 import { callerFor, callWorkspace, workspaceChanged } from "#/engine/client.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
+import { readPresence } from "#/modules/account/presence.ts";
 import { workspacePeople } from "#/modules/members/people.ts";
 import { destroyWorkspace } from "#/modules/workspaces/destroy.ts";
 import { logoFor, saveWorkspaceLogo } from "#/modules/workspaces/logo.ts";
@@ -159,10 +160,13 @@ export const workspaces = {
 	get: os.workspaces.get.handler(async ({ input, context: { ctx } }) => {
 		const { user } = requireSession(ctx);
 		const workspace = await requireWorkspace(ctx, { slug: input.slug });
-		const channels = await callWorkspace(
-			ctx.env,
-			callerFor(ctx, workspace),
-		).run("workspaces.channels", undefined);
+		const [channels, presence] = await Promise.all([
+			callWorkspace(ctx.env, callerFor(ctx, workspace)).run(
+				"workspaces.channels",
+				undefined,
+			),
+			readPresence(ctx.core, user.id),
+		]);
 		const manager = canManageWorkspace(workspace.memberRole);
 		return {
 			id: workspace.id,
@@ -175,9 +179,11 @@ export const workspaces = {
 				manager && workspace.sharedInvitesEnabled ? workspace.inviteCode : null,
 			user: {
 				id: user.id,
+				memberId: workspace.memberId,
 				name: user.name,
 				email: user.email,
 				...avatarFor(workspace.memberId, user.image),
+				presence,
 			},
 			channels,
 		};

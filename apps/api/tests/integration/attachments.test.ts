@@ -104,10 +104,7 @@ test("private files and mentions follow channel grants, including file-only mess
 	await api.posts.remove({ organizationId, postId: root });
 	expect((await env.ATTACHMENTS?.list())?.objects).toHaveLength(0);
 	expect((await read(1)).status).toBe(404);
-	expect((await feed()).posts[0]).toMatchObject({
-		body: null,
-		attachments: [],
-	});
+	expect((await feed()).posts).toEqual([]);
 });
 
 test("server rejects empty, oversized and excessive drafts before uploading files", async () => {

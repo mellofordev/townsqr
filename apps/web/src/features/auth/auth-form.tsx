@@ -17,7 +17,7 @@ import { authClient } from "#/lib/auth-client.ts";
 
 const copy = {
 	login: {
-		title: "Log in to TownSqr",
+		title: "Log in to Townsqr",
 		email: "Log in with email",
 		submit: "Log in",
 		switch: "Don’t have an account?",
@@ -95,11 +95,11 @@ export function AuthForm({
 	}
 	const choosing = stage === "choose";
 	let title = choosing ? text.title : text.email;
-	if (invite && choosing) title = `Join ${invite.workspace} on TownSqr`;
+	if (invite && choosing) title = `Join ${invite.workspace} on Townsqr`;
 	let description: string | undefined;
 	if (invite) description = inviteDescription(invite);
 	else if (inviteCode)
-		description = "You’ve been invited to a workspace on TownSqr.";
+		description = "You’ve been invited to a workspace on Townsqr.";
 	return (
 		<CenteredStep
 			key={stage}

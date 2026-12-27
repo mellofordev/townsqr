@@ -13,6 +13,11 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "#/components/ui/tooltip.tsx";
 
 export function CopyInviteLink({
 	code,
@@ -71,14 +76,37 @@ export function Invite({
 	code,
 	open,
 	onOpenChange,
+	icon = false,
 }: {
 	code: string;
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
+	icon?: boolean;
 }) {
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			{open === undefined && (
+			{open === undefined && icon && (
+				<Tooltip>
+					<TooltipTrigger
+						render={
+							<DialogTrigger
+								render={
+									<Button
+										variant="ghost"
+										size="icon-lg"
+										aria-label="Invite people"
+										className="rounded-full text-foreground/60 hover:bg-(--workspace-hover) hover:text-foreground"
+									/>
+								}
+							/>
+						}
+					>
+						<UserPlusIcon className="size-[18px]" />
+					</TooltipTrigger>
+					<TooltipContent>Invite people</TooltipContent>
+				</Tooltip>
+			)}
+			{open === undefined && !icon && (
 				<DialogTrigger
 					render={
 						<Button

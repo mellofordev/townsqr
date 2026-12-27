@@ -1,5 +1,6 @@
 import type { ErrorCode } from "@townsqr/contract/errors";
 import type { Role, WorkspaceId } from "@townsqr/contract/model";
+import type { Presence } from "@townsqr/contract/presence";
 import { type RequestContext, requireSession } from "#/core/context.ts";
 import type { AppEnv } from "#/core/env.ts";
 import { appError } from "#/core/errors.ts";
@@ -26,6 +27,7 @@ export type WorkspaceStub = Pick<
 	| "initialize"
 	| "workspaceChanged"
 	| "memberChanged"
+	| "presenceChanged"
 	| "ingest"
 	| "destroy"
 > & { fetch(request: Request): Promise<Response> };
@@ -96,4 +98,13 @@ export function memberChanged(
 	role: Role | null,
 ) {
 	return tell(() => workspaceStub(env, id).memberChanged(memberId, role));
+}
+
+export function presenceChanged(
+	env: AppEnv,
+	id: string,
+	memberId: string,
+	presence: Presence,
+) {
+	return tell(() => workspaceStub(env, id).presenceChanged(memberId, presence));
 }

@@ -44,7 +44,7 @@ export const Route = createFileRoute("/$workspace/ontology/{-$nodeId}")({
 		]);
 	},
 	component: OntologyPage,
-	head: () => ({ meta: [{ title: "Ontology | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Ontology | Townsqr" }] }),
 });
 
 function OntologyPage() {

@@ -7,6 +7,7 @@ import type {
 import type { ErrorCode } from "@townsqr/contract/errors";
 import type { Role } from "@townsqr/contract/model";
 import type { NodeId } from "@townsqr/contract/ontology";
+import type { Presence } from "@townsqr/contract/presence";
 import type { AppEnv } from "#/core/env.ts";
 import { appError, isAppError } from "#/core/errors.ts";
 import { newChannelId } from "#/core/ids.ts";
@@ -186,6 +187,10 @@ export class Workspace extends DurableObject<AppEnv> {
 		if (!this.organizationId()) return;
 		await this.room.memberChanged(memberId, role);
 		this.record({ kind: "workspace.changed" });
+	}
+
+	async presenceChanged(memberId: string, presence: Presence) {
+		if (this.organizationId()) this.room.presenceChanged(memberId, presence);
 	}
 
 	async ingest(nodeIds: readonly NodeId[]) {

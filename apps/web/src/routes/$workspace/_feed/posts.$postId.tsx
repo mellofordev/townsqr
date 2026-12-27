@@ -11,5 +11,5 @@ export const Route = createFileRoute("/$workspace/_feed/posts/$postId")({
 			channel: null,
 			postId: params.postId,
 		}),
-	head: () => ({ meta: [{ title: "Post | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Post | Townsqr" }] }),
 });

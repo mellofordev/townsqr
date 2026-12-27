@@ -86,6 +86,7 @@ export function insertPost(
 			authorName: sql`${user.name}`.as(post.authorName.name),
 			body: sql`${body}`.as(post.body.name),
 			createdAt: sql`${post.createdAt.default}`.as(post.createdAt.name),
+			editedAt: sql`null`.as(post.editedAt.name),
 			attachments: sql`${JSON.stringify(attachments)}`.as(
 				post.attachments.name,
 			),

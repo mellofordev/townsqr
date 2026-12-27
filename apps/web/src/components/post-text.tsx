@@ -1,52 +1,120 @@
-import { type Mention, matchesMention } from "@townsqr/contract/posts";
-import type { ReactNode } from "react";
+import type { Mention } from "@townsqr/contract/posts";
+import {
+	type RichNode,
+	textRuns,
+	toContent,
+} from "@townsqr/contract/rich-text";
+import { Fragment, type ReactNode, useMemo } from "react";
+import {
+	type CustomEmojiSet,
+	emojify,
+	useCustomEmoji,
+} from "#/components/emoji.tsx";
+import { cn } from "#/lib/utils.ts";
 
-// Parse the small set of shortcuts offered by the toolbar as text nodes.
-// Only names resolved by the server can become highlighted mentions.
-function formattedText(text: string, mentions: Mention[]) {
-	const names = mentions
-		.map(({ name }) => name)
-		.sort((a, b) => b.length - a.length);
-	const parts: ReactNode[] = [];
-	let cursor = 0;
-	for (const match of text.matchAll(
-		/\*\*([^*\n]+)\*\*|(?<!\w)_([^_\n]+)_(?!\w)|`([^`\n]+)`|@/gu,
-	)) {
-		const i = match.index;
-		if (i < cursor) continue;
-		const [token, bold, italic, code] = match;
-		const person =
-			token === "@" && names.find((name) => matchesMention(text, i, name));
-		if (token === "@" && !person) continue;
-		parts.push(text.slice(cursor, i));
-		if (person)
-			parts.push(
-				<span key={i} className="rounded bg-foreground/[0.08] px-1 font-medium">
-					@{person}
-				</span>,
-			);
-		else if (bold) parts.push(<strong key={i}>{bold}</strong>);
-		else if (italic) parts.push(<em key={i}>{italic}</em>);
-		else
-			parts.push(
-				<code
-					key={i}
-					className="rounded bg-foreground/[0.07] px-1 font-mono text-[0.92em]"
-				>
-					{code}
-				</code>,
-			);
-		cursor = i + token.length + (person ? person.length : 0);
-	}
-	return cursor ? [...parts, text.slice(cursor)] : text;
+type Options = { custom: CustomEmojiSet; links: boolean };
+
+function renderInline(node: RichNode, key: string, options: Options) {
+	if (node.type === "hardBreak") return <br key={key} />;
+	const has = (type: string) => node.marks?.some((mark) => mark.type === type);
+	const text = node.text ?? "";
+	let content: ReactNode;
+	if (node.type === "mention")
+		content = (
+			<span data-type="mention" className="ui-mention">
+				@{String(node.attrs?.label)}
+			</span>
+		);
+	else if (has("code")) content = <code>{text}</code>;
+	else content = emojify(text, options.custom, key);
+	if (has("italic")) content = <em>{content}</em>;
+	if (has("strike")) content = <s>{content}</s>;
+	if (has("bold")) content = <strong>{content}</strong>;
+	const href = node.marks?.find((mark) => mark.type === "link")?.attrs?.href;
+	if (options.links && typeof href === "string")
+		content = (
+			<a
+				href={href}
+				target="_blank"
+				rel="noopener noreferrer nofollow"
+				className="relative z-10"
+			>
+				{content}
+			</a>
+		);
+	return <Fragment key={key}>{content}</Fragment>;
 }
 
+function renderBlock(node: RichNode, key: string, options: Options): ReactNode {
+	const content = node.content ?? [];
+	const blocks = () =>
+		content.map((child, i) => renderBlock(child, `${key}.${i}`, options));
+	const inline = () =>
+		content.map((child, i) => renderInline(child, `${key}.${i}`, options));
+	switch (node.type) {
+		case "bulletList":
+			return <ul key={key}>{blocks()}</ul>;
+		case "orderedList":
+			return (
+				<ol key={key} start={Number(node.attrs?.start ?? 1)}>
+					{blocks()}
+				</ol>
+			);
+		case "listItem":
+			return <li key={key}>{blocks()}</li>;
+		case "blockquote":
+			return <blockquote key={key}>{blocks()}</blockquote>;
+		case "codeBlock":
+			return (
+				<pre key={key} className="relative z-10">
+					<code>{content[0]?.text}</code>
+				</pre>
+			);
+		case "horizontalRule":
+			return <hr key={key} />;
+		case "heading": {
+			const level = Number(node.attrs?.level);
+			const Heading = `h${level + 2}` as "h3" | "h4" | "h5";
+			return (
+				<Heading key={key} data-heading={level}>
+					{inline()}
+				</Heading>
+			);
+		}
+		default:
+			return <p key={key}>{content.length ? inline() : <br />}</p>;
+	}
+}
+
+// `inline` drops the blocks for snippets that sit inside a line-clamped line.
 export function PostText({
 	body,
-	mentions = [],
+	mentions,
+	inline = false,
+	className,
 }: {
-	mentions?: Mention[];
 	body: string;
+	mentions?: Mention[];
+	inline?: boolean;
+	className?: string;
 }) {
-	return formattedText(body, mentions);
+	const custom = useCustomEmoji();
+	const doc = useMemo(() => toContent(body, mentions), [body, mentions]);
+	if (inline)
+		return textRuns(doc).map((run, i) => (
+			// biome-ignore lint/suspicious/noArrayIndexKey: runs have no identity
+			<Fragment key={i}>
+				{i > 0 && "\n"}
+				{run.map((node, j) =>
+					renderInline(node, `${i}.${j}`, { custom, links: false }),
+				)}
+			</Fragment>
+		));
+	return (
+		<div className={cn("ui-rich", className)}>
+			{doc.content.map((node, i) =>
+				renderBlock(node, String(i), { custom, links: true }),
+			)}
+		</div>
+	);
 }

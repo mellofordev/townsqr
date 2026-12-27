@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { channelIcon } from "./channel-icon.ts";
 import {
 	channelId,
 	channelTarget,
@@ -9,6 +10,7 @@ import {
 	workspaceId,
 	workspaceTarget,
 } from "./model.ts";
+import { customStatus, presence } from "./presence.ts";
 
 // Top-level routes that a workspace slug must never shadow.
 export const reservedSlugs = new Set([
@@ -60,6 +62,9 @@ export const newChannel = workspaceTarget
 		slug: slugify(name),
 	}));
 export const channelRename = newChannel.and(channelTarget);
+export const channelIconChange = channelTarget.extend({
+	icon: channelIcon.nullable(),
+});
 
 const image = z.string().optional();
 export const channel = z.object({
@@ -67,6 +72,7 @@ export const channel = z.object({
 	name: z.string(),
 	slug: z.string(),
 	restricted: z.boolean(),
+	icon: channelIcon.nullable(),
 });
 export type Channel = z.infer<typeof channel>;
 
@@ -90,9 +96,11 @@ export const workspace = workspaceChoice.extend({
 	inviteCode: z.string().nullable(),
 	user: z.object({
 		id: z.string(),
+		memberId,
 		name: z.string(),
 		email: z.string(),
 		image,
+		presence,
 	}),
 	channels: channel.array(),
 });
@@ -104,6 +112,7 @@ export const person = z.object({
 	name: z.string(),
 	role,
 	image,
+	status: customStatus.nullable(),
 });
 export type Person = z.infer<typeof person>;
 

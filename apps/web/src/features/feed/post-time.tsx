@@ -40,19 +40,26 @@ function relativeTime(date: Date) {
 
 export function PostTime({
 	date,
+	editedAt,
 	timeOnly = false,
 }: {
 	date: Date;
+	editedAt?: Date;
 	timeOnly?: boolean;
 }) {
 	return (
-		<time
-			dateTime={date.toISOString()}
-			title={timestamp.format(date)}
-			suppressHydrationWarning
-		>
-			{timeOnly ? clock.format(date) : relativeTime(date)}
-		</time>
+		<>
+			<time
+				dateTime={date.toISOString()}
+				title={timestamp.format(date)}
+				suppressHydrationWarning
+			>
+				{timeOnly ? clock.format(date) : relativeTime(date)}
+			</time>
+			{editedAt && (
+				<span title={`Edited ${timestamp.format(editedAt)}`}> · Edited</span>
+			)}
+		</>
 	);
 }
 

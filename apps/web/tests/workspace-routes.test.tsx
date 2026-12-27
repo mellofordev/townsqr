@@ -63,12 +63,19 @@ function socketSends(index = 0) {
 const getAccountInfo = vi.mocked(api.account.get);
 const updateAvatar = vi.mocked(api.account.setAvatar);
 
-const user = { id: "member", name: "Jo Lee", email: "jo@example.com" };
+const user = {
+	id: "member",
+	memberId: "member-jo",
+	name: "Jo Lee",
+	email: "jo@example.com",
+	presence: { away: false, status: null },
+};
 const general = {
 	id: channelId.parse("channel-1"),
 	name: "General",
 	slug: "general",
 	restricted: false,
+	icon: null,
 };
 function renderWorkspace(
 	role: Workspace["role"],
@@ -157,7 +164,7 @@ test.each([
 	const workspaceControl = (name: string) =>
 		url.includes("/settings/")
 			? screen.findByRole("main").then((main) => within(main).findByText(name))
-			: screen.findByRole("button", { name: `${name} workspace and account` });
+			: screen.findByRole("button", { name: `${name} workspace` });
 	await workspaceControl("Studio");
 	getWorkspaceSummary.mockResolvedValue({
 		...workspace,
@@ -326,7 +333,13 @@ test.each([
 		},
 	);
 	const people = [
-		{ memberId: "bea", name: "Bea", image: undefined, latest: null },
+		{
+			memberId: "bea",
+			name: "Bea",
+			image: undefined,
+			status: null,
+			latest: null,
+		},
 	];
 	getDirectInbox.mockResolvedValueOnce(people).mockResolvedValueOnce(people);
 	function page(ids: number[], before?: number) {
@@ -402,11 +415,11 @@ test("account tabs share a query and the theme switch follows changes from other
 	expect(getAccountInfo).toHaveBeenCalledOnce();
 });
 
+const accountMenu = () => screen.findByRole("button", { name: /^Account: / });
+
 test("profile details and sign out stay inside the menu, with a retry after a failed sign out", async () => {
 	renderWorkspace("member");
-	const trigger = await screen.findByRole("button", {
-		name: "Studio workspace and account",
-	});
+	const trigger = await accountMenu();
 	expect(screen.queryByText(user.email)).toBeNull();
 	expect(screen.queryByText("Sign out")).toBeNull();
 	fireEvent.click(trigger);
@@ -435,17 +448,25 @@ test("profile details and sign out stay inside the menu, with a retry after a fa
 test("profile settings show the workspace role and preserve a failed display name edit", async () => {
 	renderWorkspace("admin");
 	fireEvent.click(
-		await screen.findByRole("button", { name: "Studio workspace and account" }),
+		await screen.findByRole("button", { name: "Studio workspace" }),
 	);
-	const menu = within(await screen.findByRole("menu"));
-	expect(menu.queryByText("Studio")).toBeNull();
-	expect(menu.queryByText("admin")).toBeNull();
+	const workspaceMenu = within(await screen.findByRole("menu"));
 	expect(
-		menu
+		workspaceMenu
 			.getByRole("menuitem", { name: "Workspace settings" })
 			.getAttribute("href"),
 	).toBe("/studio/settings/workspace");
-	expect(menu.getByRole("menuitem", { name: "Invite people" })).toBeTruthy();
+	expect(
+		workspaceMenu.getByRole("menuitem", { name: "Invite people" }),
+	).toBeTruthy();
+	expect(workspaceMenu.queryByText("Account settings")).toBeNull();
+	fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+	await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+	fireEvent.click(await accountMenu());
+	const menu = within(await screen.findByRole("menu"));
+	expect(menu.queryByText("Studio")).toBeNull();
+	expect(menu.queryByText("admin")).toBeNull();
+	expect(menu.queryByText("Workspace settings")).toBeNull();
 	const theme = screen.getByRole("menuitemcheckbox", { name: "Dark mode" });
 	fireEvent.click(theme);
 	expect(document.documentElement.classList.contains("dark")).toBe(true);
@@ -475,9 +496,7 @@ test("profile settings show the workspace role and preserve a failed display nam
 
 test("account actions respect the sign-in method and can end other sessions", async () => {
 	renderWorkspace("owner", { hasPassword: false });
-	fireEvent.click(
-		await screen.findByRole("button", { name: "Studio workspace and account" }),
-	);
+	fireEvent.click(await accountMenu());
 	fireEvent.click(
 		await screen.findByRole("menuitem", { name: "Sign-in and security" }),
 	);
@@ -493,9 +512,7 @@ test("account actions respect the sign-in method and can end other sessions", as
 
 test("password changes check confirmation and clear the form on success", async () => {
 	renderWorkspace("member");
-	fireEvent.click(
-		await screen.findByRole("button", { name: "Studio workspace and account" }),
-	);
+	fireEvent.click(await accountMenu());
 	fireEvent.click(
 		await screen.findByRole("menuitem", { name: "Sign-in and security" }),
 	);
@@ -528,7 +545,7 @@ test("password changes check confirmation and clear the form on success", async 
 test("workspace menu offers switching and joining", async () => {
 	renderWorkspace("member");
 	fireEvent.click(
-		await screen.findByRole("button", { name: "Studio workspace and account" }),
+		await screen.findByRole("button", { name: "Studio workspace" }),
 	);
 	fireEvent.click(
 		await screen.findByRole("menuitem", { name: "Switch workspace" }),
@@ -544,11 +561,47 @@ test("workspace menu offers switching and joining", async () => {
 	).toBe("/join");
 });
 
+test("the account menu sets away and a status that clears itself", async () => {
+	const setPresence = vi.mocked(api.account.setPresence);
+	setPresence.mockResolvedValueOnce({ away: true, status: null });
+	renderWorkspace("member");
+	fireEvent.click(await accountMenu());
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Set yourself as away" }),
+	);
+	expect(
+		await screen.findByRole("button", { name: "Account: Jo Lee, away" }),
+	).toBeTruthy();
+	expect(setPresence).toHaveBeenCalledWith({ away: true });
+
+	setPresence.mockImplementationOnce(async ({ status }) => ({
+		away: true,
+		status: status ?? null,
+	}));
+	fireEvent.click(await accountMenu());
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Set a status" }),
+	);
+	fireEvent.click(await screen.findByRole("button", { name: /In a meeting/ }));
+	fireEvent.change(screen.getByLabelText("Clear after"), {
+		target: { value: "30m" },
+	});
+	const before = Date.now();
+	fireEvent.click(screen.getByRole("button", { name: "Save" }));
+	expect(
+		await screen.findByRole("button", {
+			name: "Account: Jo Lee, away, In a meeting",
+		}),
+	).toBeTruthy();
+	const status = setPresence.mock.lastCall?.[0].status;
+	expect(status).toMatchObject({ emoji: "🗓️", text: "In a meeting" });
+	expect(status?.clearAt).toBeGreaterThanOrEqual(before + 30 * 60_000);
+	expect(status?.clearAt).toBeLessThan(before + 31 * 60_000);
+});
+
 test("profile has a photo picker, rejects non-images and links to security", async () => {
 	renderWorkspace("member");
-	fireEvent.click(
-		await screen.findByRole("button", { name: "Studio workspace and account" }),
-	);
+	fireEvent.click(await accountMenu());
 	fireEvent.click(
 		await screen.findByRole("menuitem", { name: "Account settings" }),
 	);
@@ -557,7 +610,7 @@ test("profile has a photo picker, rejects non-images and links to security", asy
 	).toBeTruthy();
 	expect(
 		screen.queryByText(
-			/Joined TownSqr|shared across all|Applies to this browser/,
+			/Joined Townsqr|shared across all|Applies to this browser/,
 		),
 	).toBeNull();
 	fireEvent.change(screen.getByLabelText("Profile picture"), {
@@ -875,7 +928,13 @@ test("deleting a workspace requires typing its URL and leaves for onboarding", a
 
 test("DM changes patch the inbox without a refetch and a reconnect resumes from the last change", async () => {
 	const people = [
-		{ memberId: "bea", name: "Bea", image: undefined, latest: null },
+		{
+			memberId: "bea",
+			name: "Bea",
+			image: undefined,
+			status: null,
+			latest: null,
+		},
 	];
 	getDirectInbox.mockResolvedValueOnce(people).mockResolvedValueOnce(people);
 	const { workspace, queryClient } = renderWorkspace("member", {

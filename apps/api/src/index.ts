@@ -6,6 +6,7 @@ import {
 } from "@orpc/server/plugins";
 import type { AppEnv } from "#/core/env.ts";
 import { serveAvatar } from "#/modules/account/avatar.ts";
+import { serveCustomEmoji } from "#/modules/emoji/media.ts";
 import { consume, type IngestMessage } from "#/modules/ontology/queue.ts";
 import { serveAttachment } from "#/modules/posts/attachments.ts";
 import { upgrade } from "#/modules/realtime/gateway.ts";
@@ -24,6 +25,7 @@ export const rpc = new RPCHandler(router, {
 const media: Record<string, (request: Request) => Promise<Response>> = {
 	"/api/attachments": serveAttachment,
 	"/api/avatar": serveAvatar,
+	"/api/emoji": serveCustomEmoji,
 	"/api/workspace-logo": serveWorkspaceLogo,
 };
 

@@ -9,6 +9,7 @@ import { channelAccessOptions } from "@townsqr/client/access";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
 import { useEffect } from "react";
 import { DeleteAction } from "#/components/delete-menu.tsx";
+import { ChannelIconMenu } from "#/features/channels/channel-icon-menu.tsx";
 import { ChannelAccess } from "#/features/settings/channel-access.tsx";
 import {
 	SettingsGroup,
@@ -45,7 +46,7 @@ export const Route = createFileRoute(
 			);
 	},
 	component: ChannelSettings,
-	head: () => ({ meta: [{ title: "Channel settings | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Channel settings | Townsqr" }] }),
 });
 
 function ChannelSettings() {
@@ -73,7 +74,7 @@ function ChannelSettings() {
 		);
 
 	return (
-		<SettingsLayout title={`#${channel.name}`} channel={channel}>
+		<SettingsLayout title={`#${channel.name}`}>
 			<nav
 				aria-label="Channel settings"
 				className="mb-6 flex gap-6 border-b px-4"
@@ -111,6 +112,16 @@ function ChannelSettings() {
 								await invalidateWorkspace(client, workspace);
 							}}
 						/>
+						<SettingsRow
+							title="Icon"
+							description="An emoji or icon shown beside the channel name."
+						>
+							<ChannelIconMenu
+								channel={channel}
+								framed
+								className="size-5 shrink-0"
+							/>
+						</SettingsRow>
 					</SettingsGroup>
 					<section className="mt-10">
 						<h2 className="mb-3 px-4 text-body font-semibold">Danger zone</h2>

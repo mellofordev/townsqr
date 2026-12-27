@@ -1,9 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
-import type { Post } from "@townsqr/contract/posts";
-import { type Emoji, reactions } from "@townsqr/contract/posts";
+import type { Emoji, Post } from "@townsqr/contract/posts";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Emoji as EmojiGlyph, emojiText } from "#/components/emoji.tsx";
 import { SmileyIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -16,6 +16,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { EmojiPicker } from "#/features/emoji/emoji-picker.tsx";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";
 
@@ -56,7 +57,7 @@ export function Reactions(props: ReactionProps) {
 					disabled={change.isPending}
 					onClick={() => change.mutate(r.emoji)}
 				>
-					{r.emoji} {r.count}
+					<EmojiGlyph value={r.emoji} className="size-4" /> {r.count}
 				</Button>
 			))}
 		</>
@@ -96,29 +97,16 @@ export function ReactionPicker({
 			) : (
 				<PopoverTrigger render={button}>{content}</PopoverTrigger>
 			)}
-			<PopoverContent
-				side="top"
-				aria-label="Reactions"
-				className="ui-popup flex gap-0.5 rounded-full bg-popover/90 p-1 backdrop-blur-xl backdrop-saturate-150"
-			>
-				{reactions.map((emoji) => (
-					<Button
-						key={emoji}
-						variant="ghost"
-						size="icon"
-						className="text-lg aria-pressed:bg-foreground/[0.07]"
-						aria-pressed={props.entry.reactions.some(
-							(r) => r.emoji === emoji && r.mine,
-						)}
-						disabled={change.isPending}
-						onClick={() => {
-							setOpen(false);
-							change.mutate(emoji);
-						}}
-					>
-						{emoji}
-					</Button>
-				))}
+			<PopoverContent side="top" aria-label="Reactions" className="ui-popup">
+				<EmojiPicker
+					onPick={(pick) => {
+						if (pick.kind === "icon") return;
+						setOpen(false);
+						change.mutate(
+							pick.kind === "emoji" ? emojiText(pick.id) : `:${pick.name}:`,
+						);
+					}}
+				/>
 			</PopoverContent>
 		</Popover>
 	);

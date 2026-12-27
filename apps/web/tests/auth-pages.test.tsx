@@ -27,7 +27,13 @@ vi.mock("#/lib/auth-client.ts", () => ({
 	},
 }));
 
-const user = { id: "bob", name: "Bob", email: "bob@example.com" };
+const user = {
+	id: "bob",
+	memberId: "member-bob",
+	name: "Bob",
+	email: "bob@example.com",
+	presence: { away: false, status: null },
+};
 const studio: Workspace = {
 	channels: [
 		{
@@ -35,6 +41,7 @@ const studio: Workspace = {
 			name: "general",
 			slug: "general",
 			restricted: false,
+			icon: null,
 		},
 	],
 	user,

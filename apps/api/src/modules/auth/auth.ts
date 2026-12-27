@@ -21,7 +21,7 @@ function passwordChanged(to: string) {
 const clientSecret = getEnvValue("GOOGLE_CLIENT_SECRET");
 
 export const auth = betterAuth({
-	appName: "TownSqr",
+	appName: "Townsqr",
 	baseURL: getEnvValue("BETTER_AUTH_URL"),
 	basePath: "/api/auth",
 	database: drizzleAdapter(getCoreDb(getEnv()), {

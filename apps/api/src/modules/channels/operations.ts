@@ -9,6 +9,7 @@ import {
 	post,
 } from "#/db/schema/workspace.ts";
 import type { WorkspaceScope } from "#/engine/scope.ts";
+import { requireCustomEmoji } from "#/modules/emoji/operations.ts";
 import { workspaceRoster } from "#/modules/members/people.ts";
 import { purgeVectors } from "#/modules/ontology/ingest.ts";
 import { removeFiles } from "#/modules/posts/attachments.ts";
@@ -68,6 +69,20 @@ async function rename(scope: WorkspaceScope, data: Inputs["rename"]) {
 		);
 	scope.record({ kind: "workspace.changed" });
 	return updated;
+}
+
+async function setIcon(scope: WorkspaceScope, data: Inputs["setIcon"]) {
+	const { workspace, db } = scope;
+	assertCanManageWorkspace(workspace.memberRole);
+	if (data.icon?.kind === "custom") requireCustomEmoji(db, data.icon.id);
+	const updated = db
+		.update(organizationChannel)
+		.set({ icon: data.icon, updatedAt: new Date() })
+		.where(eq(organizationChannel.id, data.channelId))
+		.returning({ id: organizationChannel.id })
+		.get();
+	if (!updated) throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
+	scope.record({ kind: "workspace.changed" });
 }
 
 async function remove(scope: WorkspaceScope, data: Inputs["remove"]) {
@@ -294,6 +309,7 @@ async function updateAccess(
 export const channelOperations = {
 	create,
 	rename,
+	setIcon,
 	remove,
 	access,
 	setMemberAccess,

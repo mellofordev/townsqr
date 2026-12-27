@@ -19,7 +19,7 @@ export const Route = createFileRoute("/$workspace/activity")({
 			notificationsOptions(api, context.workspace),
 		),
 	component: ActivityPage,
-	head: () => ({ meta: [{ title: "Activity | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Activity | Townsqr" }] }),
 });
 
 const filters = {

@@ -7,7 +7,7 @@
   ],
   "main": "src/index.ts",
   "vars": {
-    "EMAIL_FROM": "TownSqr <notifications@boywithacap.com>"
+    "EMAIL_FROM": "Townsqr <notifications@boywithacap.com>"
   },
   "send_email": [
     { "name": "EMAIL" }

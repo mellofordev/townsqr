@@ -28,7 +28,7 @@ export const Route = createFileRoute("/onboarding/")({
 	loader: ({ context }) =>
 		context.queryClient.ensureQueryData(sessionOptions(api)),
 	component: CreateWorkspace,
-	head: () => ({ meta: [{ title: "Create a workspace | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Create a workspace | Townsqr" }] }),
 });
 
 function typedSlug(value: string) {

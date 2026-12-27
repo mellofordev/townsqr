@@ -84,7 +84,19 @@ test("channel settings and grants are scoped to managers and current workspace m
 		name: "Project team",
 		slug: "project-team",
 		restricted: false,
+		icon: null,
 	});
+	const rocket = { kind: "emoji", id: "1f680" } as const;
+	await api.channels.setIcon({ ...data, icon: rocket });
+	expect(
+		(await summary())?.channels.find((channel) => channel.id === channelId)
+			?.icon,
+	).toEqual(rocket);
+	const icon = { kind: "icon", name: "megaphone", color: "blue" } as const;
+	await api.channels.setIcon({ ...data, icon });
+	await expect(
+		api.channels.setIcon({ ...data, icon: { kind: "emoji", id: "<svg>" } }),
+	).rejects.toThrow();
 	const member = await login("member");
 	await setup("Elsewhere");
 	const [other] = await getCoreDb(env)
@@ -97,6 +109,9 @@ test("channel settings and grants are scoped to managers and current workspace m
 	await expect(access()).rejects.toMatchObject({ status: 404 });
 	await api.workspaces.join({ inviteCode: studio.inviteCode });
 	await expect(access()).rejects.toMatchObject({ status: 403 });
+	await expect(
+		api.channels.setIcon({ ...data, icon: null }),
+	).rejects.toMatchObject({ status: 403 });
 	await expect(restrict([])).rejects.toMatchObject({ status: 403 });
 	await expect(rename("Changed")).rejects.toMatchObject({ status: 403 });
 	const write = () =>

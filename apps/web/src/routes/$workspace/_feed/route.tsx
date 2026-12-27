@@ -12,7 +12,7 @@ import { useWorkspace } from "#/store/workspace.ts";
 // display settings stay mounted while a post opens and closes.
 export const Route = createFileRoute("/$workspace/_feed")({
 	component: FeedPage,
-	head: () => ({ meta: [{ title: "Feed | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Feed | Townsqr" }] }),
 });
 
 function FeedPage() {

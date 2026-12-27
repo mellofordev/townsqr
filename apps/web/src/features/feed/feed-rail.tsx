@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { notificationsOptions } from "@townsqr/client/notifications";
+import type { Notification } from "@townsqr/contract/notifications";
 import type { Conversation } from "@townsqr/contract/posts";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import type { ReactNode } from "react";
@@ -126,9 +127,13 @@ function Summary({
 	);
 }
 
-function RecentActivity({ workspace }: { workspace: Workspace }) {
-	const notifications = useInfiniteQuery(notificationsOptions(api, workspace));
-	const items = notifications.data?.pages[0]?.items.slice(0, 5) ?? [];
+function RecentActivity({
+	workspace,
+	items,
+}: {
+	workspace: Workspace;
+	items: Notification[];
+}) {
 	return (
 		<Section
 			title="Recent activity"
@@ -214,14 +219,22 @@ export function FeedRail({
 	channel: Channel | null;
 	entries: Conversation[];
 }) {
+	const notifications = useInfiniteQuery(notificationsOptions(api, workspace));
+	const items = (notifications.data?.pages[0]?.items ?? [])
+		.filter((item) => !channel || item.channelId === channel.id)
+		.slice(0, 5);
+	const activity = !channel || items.length > 0;
+	if (!entries.length && !activity) return null;
 	return (
 		<aside
 			aria-label="Summary"
 			className="hidden w-80 shrink-0 overflow-y-auto overscroll-contain pt-[5.25rem] pr-8 pb-6 pl-2 xl:block"
 		>
 			<div className="divide-y rounded-2xl border">
-				<Summary workspace={workspace} channel={channel} entries={entries} />
-				<RecentActivity workspace={workspace} />
+				{entries.length > 0 && (
+					<Summary workspace={workspace} channel={channel} entries={entries} />
+				)}
+				{activity && <RecentActivity workspace={workspace} items={items} />}
 			</div>
 		</aside>
 	);

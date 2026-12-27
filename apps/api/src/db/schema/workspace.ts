@@ -1,4 +1,5 @@
 import type { Attachment } from "@townsqr/contract/attachments";
+import type { ChannelIcon } from "@townsqr/contract/channel-icon";
 import type { ChannelId, MessageId, PostId } from "@townsqr/contract/model";
 import type {
 	NotificationId,
@@ -27,7 +28,7 @@ import {
 	text,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { timestampNow } from "./timestamps.ts";
+import { timestamp, timestampNow } from "./timestamps.ts";
 
 // A physical database can be claimed by exactly one organization.
 export const workspaceIdentity = sqliteTable(
@@ -53,6 +54,7 @@ export const organizationChannel = sqliteTable(
 		restricted: integer("restricted", { mode: "boolean" })
 			.notNull()
 			.default(false),
+		icon: text("icon", { mode: "json" }).$type<ChannelIcon>(),
 		createdByUserId: text("created_by_user_id").notNull(),
 		createdAt: timestampNow("created_at"),
 		updatedAt: timestampNow("updated_at"),
@@ -122,6 +124,7 @@ export const post = sqliteTable(
 		authorName: text("author_name").notNull(),
 		body: text("body").notNull(),
 		createdAt: timestampNow("created_at"),
+		editedAt: timestamp("edited_at"),
 		attachments: text("attachments", { mode: "json" })
 			.$type<Attachment[]>()
 			.notNull()
@@ -141,6 +144,13 @@ export const post = sqliteTable(
 		index("post_root_page").on(table.rootId, table.id),
 	],
 );
+
+export const customEmoji = sqliteTable("custom_emoji", {
+	id: text("id").primaryKey(),
+	name: text("name").notNull().unique(),
+	createdByUserId: text("created_by_user_id").notNull(),
+	createdAt: timestampNow("created_at"),
+});
 
 export const reaction = sqliteTable(
 	"reaction",

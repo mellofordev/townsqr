@@ -9,6 +9,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { useDirectUnread } from "#/features/activity/use-activity.ts";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";
+import { usePresence } from "#/store/presence.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 
 export function label(person: Contact) {
@@ -29,6 +30,28 @@ export function useDirectory() {
 	);
 	return { directory, people, current, to };
 }
+function ContactAvatar({ person }: { person: Contact }) {
+	const { availability } = usePresence(person.memberId, person.status);
+	return (
+		<Avatar
+			name={person.name}
+			image={person.image}
+			presence={person.memberId === null ? undefined : availability}
+			className="[--presence-ring:var(--feed)]"
+		/>
+	);
+}
+
+function StatusEmoji({ person }: { person: Contact }) {
+	const { status } = usePresence(person.memberId, person.status);
+	if (!status) return null;
+	return (
+		<span title={status.text} className="shrink-0 self-center text-xs">
+			{status.emoji ?? "💬"}
+		</span>
+	);
+}
+
 export function ContactList({
 	people,
 	current,
@@ -86,7 +109,7 @@ export function ContactList({
 						onClick={close}
 						className="flex min-h-12 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-md outline-none hover:bg-(--workspace-hover) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:text-sm md:aria-[current=page]:bg-(--workspace-selected)"
 					>
-						<Avatar name={person.name} image={person.image} />
+						<ContactAvatar person={person} />
 						<div className="min-w-0 flex-1">
 							<div className="flex items-baseline gap-1">
 								<span
@@ -97,6 +120,7 @@ export function ContactList({
 								>
 									{label(person)}
 								</span>
+								<StatusEmoji person={person} />
 								{person.latest && (
 									<time
 										className="shrink-0 text-[11px] text-muted-foreground"

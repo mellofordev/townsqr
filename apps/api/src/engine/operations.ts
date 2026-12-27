@@ -1,6 +1,7 @@
 import type { WorkspaceScope } from "#/engine/scope.ts";
 import { channelOperations } from "#/modules/channels/operations.ts";
 import { dmOperations } from "#/modules/dms/operations.ts";
+import { emojiOperations } from "#/modules/emoji/operations.ts";
 import { memberOperations } from "#/modules/members/operations.ts";
 import { notificationOperations } from "#/modules/notifications/operations.ts";
 import { ontologyOperations } from "#/modules/ontology/operations.ts";
@@ -13,6 +14,7 @@ import { workspaceOperations } from "#/modules/workspaces/operations.ts";
 const modules = {
 	channels: channelOperations,
 	dms: dmOperations,
+	emoji: emojiOperations,
 	members: memberOperations,
 	notifications: notificationOperations,
 	ontology: ontologyOperations,

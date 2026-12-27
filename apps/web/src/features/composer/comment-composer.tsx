@@ -8,7 +8,7 @@ import {
 	XIcon,
 } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { MessageEditor } from "#/features/composer/message-editor.tsx";
+import { RichEditor } from "#/features/composer/rich-editor.tsx";
 import { useComposer } from "#/features/composer/use-composer.ts";
 import { cn } from "#/lib/utils.ts";
 
@@ -64,7 +64,8 @@ export function CommentComposer({
 					</Button>
 				</div>
 			)}
-			<MessageEditor
+			<RichEditor
+				size="comment"
 				draft={draft}
 				channelId={parent.channelId}
 				field={field}

@@ -41,25 +41,6 @@ export async function readableChannelIds(scope: WorkspaceScope) {
 	return rows.map((row) => row.id as string);
 }
 
-export async function permitted(
-	scope: WorkspaceScope,
-	ids: readonly NodeId[],
-	extra?: ReturnType<typeof and>,
-) {
-	if (!ids.length) return new Set<NodeId>();
-	const rows = await scope.db
-		.select({ id: node.id })
-		.from(node)
-		.where(
-			and(
-				sql`${node.id} in (select value from json_each(${JSON.stringify(ids)}))`,
-				readableNode(scope.workspace),
-				extra,
-			),
-		);
-	return new Set(rows.map((row) => row.id));
-}
-
 export async function personProfiles(
 	scope: WorkspaceScope,
 	people: readonly { id: string; refId: string }[],
@@ -101,7 +82,7 @@ export async function personProfiles(
 	);
 }
 
-// Callers must pass IDs that already passed `permitted` or `readableNode`.
+// Callers must pass IDs that already passed `readableNode`.
 export async function hydrate(
 	scope: WorkspaceScope,
 	ids: readonly NodeId[],

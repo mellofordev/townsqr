@@ -82,6 +82,7 @@ test("a saved socket cannot have a half-joined or conflicting membership", () =>
 		sessionId: "s",
 		expiresAt: Date.now() + 60_000,
 		name: peer.name,
+		presence: { away: false, status: null },
 	};
 	const town = { postId: livePost };
 	const active = { ...viewer, town, peer };

@@ -19,7 +19,7 @@ const resetSearch = z.object({ token: z.string().min(1).optional() }).catch({});
 export const Route = createFileRoute("/reset-password")({
 	validateSearch: resetSearch,
 	component: ResetPassword,
-	head: () => ({ meta: [{ title: "Choose a new password | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Choose a new password | Townsqr" }] }),
 });
 
 const link =

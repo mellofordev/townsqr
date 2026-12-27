@@ -43,6 +43,34 @@
       "when": 1798254192765,
       "tag": "0005_town_session",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798310704437,
+      "tag": "0006_channel_icon",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798344108385,
+      "tag": "0007_custom_emoji",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798344842509,
+      "tag": "0008_post_edited",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798349594263,
+      "tag": "0009_clear_deleted_posts",
+      "breakpoints": true
     }
   ]
 }

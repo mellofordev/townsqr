@@ -22,6 +22,7 @@ const origin = {
 	name: "General",
 	slug: "general",
 	restricted: false,
+	icon: null,
 };
 let workspace = { id: "studio", user: { id: "alex" }, channels: [origin] };
 const send = vi.fn();

@@ -7,6 +7,7 @@ import {
 } from "@townsqr/client/sync/engine";
 import type { ChannelId } from "@townsqr/contract/model";
 import type { Notification } from "@townsqr/contract/notifications";
+import type { PresenceSnapshot } from "@townsqr/contract/presence";
 import type { LiveTown } from "@townsqr/contract/realtime";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { createContext, useEffect, useRef, useState } from "react";
@@ -30,6 +31,7 @@ export function useRoom(
 	const [town, setTown] = useState<
 		(LiveTown & { channelId: ChannelId }) | null
 	>(null);
+	const [presence, setPresence] = useState<PresenceSnapshot | null>(null);
 
 	useEffect(() => {
 		const current = openWorkspaceSync({
@@ -38,6 +40,7 @@ export function useRoom(
 			workspaceId,
 			connect: connectRealtime,
 			onTown: setTown,
+			onPresence: setPresence,
 			onNotification: (notification) => notified.current(notification),
 			onRemoved() {
 				client.removeQueries({ queryKey: userKeys(userId).workspace });
@@ -57,6 +60,7 @@ export function useRoom(
 			current.close();
 			sync.current = null;
 			setTown(null);
+			setPresence(null);
 		};
 	}, [client, router, userId, workspaceId]);
 
@@ -65,7 +69,10 @@ export function useRoom(
 		sync.current?.subscribe(channelId);
 	}, [channelId]);
 
-	return town?.channelId === channelId ? town : null;
+	return {
+		town: town?.channelId === channelId ? town : null,
+		presence,
+	};
 }
 
 export const LiveTownContext = createContext<LiveTown | null>(null);

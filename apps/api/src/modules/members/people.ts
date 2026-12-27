@@ -3,10 +3,11 @@ import { type Mention, maxMentions } from "@townsqr/contract/posts";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { appError } from "#/core/errors.ts";
 import type { CoreDatabase } from "#/db/client.ts";
-import { organizationMember, user } from "#/db/schema/core.ts";
+import { organizationMember, user, userPresence } from "#/db/schema/core.ts";
 import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
 import type { WorkspaceScope } from "#/engine/scope.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
+import { presenceFields, statusFrom } from "#/modules/account/presence.ts";
 import type { WorkspaceContext } from "#/modules/workspaces/membership.ts";
 import {
 	assertCanManageWorkspace,
@@ -118,9 +119,11 @@ export async function workspacePeople(
 			name: user.name,
 			image: user.image,
 			role: organizationMember.role,
+			...presenceFields,
 		})
 		.from(organizationMember)
 		.innerJoin(user, eq(user.id, organizationMember.userId))
+		.leftJoin(userPresence, eq(userPresence.userId, user.id))
 		.where(
 			and(
 				eq(organizationMember.organizationId, workspace.id),
@@ -128,9 +131,12 @@ export async function workspacePeople(
 			),
 		)
 		.orderBy(sql`lower(${user.name})`, asc(organizationMember.id));
-	return people.map(({ image, ...person }) => ({
-		...person,
-		...avatarFor(person.memberId, image),
+	return people.map((row) => ({
+		memberId: row.memberId,
+		name: row.name,
+		role: row.role,
+		status: statusFrom(row),
+		...avatarFor(row.memberId, row.image),
 	}));
 }
 

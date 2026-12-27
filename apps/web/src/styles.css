@@ -491,7 +491,8 @@
     --hairline-plate: var(--feed);
   }
 
-  .ui-editor p.is-editor-empty:first-child::before {
+  .ui-editor:focus .is-empty::before,
+  .ui-editor .is-editor-empty:first-child::before {
     content: attr(data-placeholder);
     float: left;
     height: 0;
@@ -499,12 +500,88 @@
     pointer-events: none;
   }
 
-  .ui-editor code {
+  .ui-editor[data-linking] .ui-held-selection {
+    background-color: color-mix(in oklch, var(--foreground) 14%, transparent);
+  }
+
+  /* Shared by the editor and published text, so both always look the same. */
+  .ui-rich {
+    :is(h1, h2, h3, [data-heading]) {
+      margin-top: 0.75em;
+      font-weight: var(--font-weight-semibold);
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+
+    :is(h1, [data-heading="1"]) { font-size: 1.375em; }
+    :is(h2, [data-heading="2"]) { font-size: 1.2em; }
+    :is(h3:not([data-heading]), [data-heading="3"]) { font-size: 1.05em; }
+
+    :is(ul, ol) {
+      margin-block: 0.25em;
+      padding-inline-start: 1.5em;
+    }
+
+    ul { list-style: disc; }
+    ul ul { list-style: circle; }
+    ol { list-style: decimal; }
+    li + li { margin-top: 0.15em; }
+    li::marker { color: var(--muted-foreground); }
+    li :is(ul, ol) { margin-block: 0.15em 0; }
+
+    blockquote {
+      margin-block: 0.4em;
+      border-inline-start: 3px solid color-mix(in oklch, var(--foreground) 14%, transparent);
+      padding-inline-start: 0.85em;
+      color: color-mix(in oklch, var(--foreground) 72%, transparent);
+    }
+
+    code {
+      border-radius: 0.3rem;
+      background-color: color-mix(in oklch, var(--foreground) 7%, transparent);
+      padding: 0.1em 0.3em;
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+    }
+
+    pre {
+      margin-block: 0.5em;
+      overflow-x: auto;
+      border-radius: 0.75rem;
+      background-color: color-mix(in oklch, var(--foreground) 5%, transparent);
+      padding: 0.75em 0.9em;
+      line-height: 1.55;
+      white-space: pre;
+      overflow-wrap: normal;
+    }
+
+    pre code {
+      background: none;
+      padding: 0;
+    }
+
+    hr {
+      margin-block: 0.9em;
+      border-color: color-mix(in oklch, var(--foreground) 10%, transparent);
+    }
+
+    a {
+      text-decoration: underline;
+      text-decoration-color: color-mix(in oklch, currentColor 35%, transparent);
+      text-underline-offset: 3px;
+    }
+
+    a:hover { text-decoration-color: currentColor; }
+
+    > :first-child { margin-top: 0; }
+    > :last-child { margin-bottom: 0; }
+  }
+
+  .ui-mention {
     border-radius: 0.25rem;
-    background-color: color-mix(in oklch, var(--foreground) 7%, transparent);
+    background-color: color-mix(in oklch, var(--foreground) 8%, transparent);
     padding-inline: 0.25rem;
-    font-family: var(--font-mono);
-    font-size: 0.92em;
+    font-weight: var(--font-weight-medium);
   }
 
   .ui-composer:not([data-resizing]) .ui-composer-frame {
@@ -603,6 +680,16 @@
   --normal-text: var(--popover-foreground);
   --normal-border: transparent;
   --border-radius: theme(--radius-3xl);
+}
+
+.ui-delayed {
+  animation: ui-delayed 150ms ease-out 400ms both;
+}
+
+@keyframes ui-delayed {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes town-bar {

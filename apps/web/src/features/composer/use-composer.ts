@@ -12,6 +12,8 @@ import { toast } from "sonner";
 import { api } from "#/lib/api.ts";
 import type { DraftFile } from "#/lib/media.ts";
 
+export type Composer = ReturnType<typeof useComposer>;
+
 export function useComposer(
 	workspace: Workspace,
 	onSent: (id: PostId) => void,

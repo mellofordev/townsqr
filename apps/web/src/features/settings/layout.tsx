@@ -1,19 +1,22 @@
-import { Link, useRouter } from "@tanstack/react-router";
-import type { Channel } from "@townsqr/contract/workspace";
+import { Link, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import {
 	ArrowLeftIcon,
 	BuildingsIcon,
 	UserCircleIcon,
 } from "#/components/icons.tsx";
-import { Button, buttonVariants } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { WorkspacePanel } from "#/features/workspace/shell.tsx";
 import { channelLink } from "#/lib/links.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 
 export function SettingsNavigation({ close }: { close?: () => void }) {
-	const { canManageWorkspace, slug } = useWorkspace();
+	const { canManageWorkspace, slug, channels } = useWorkspace();
+	const channelSlug = useParams({
+		strict: false,
+		select: (params) => params.channelSlug,
+	});
+	const channel = channels.find((item) => item.slug === channelSlug);
 	const link =
 		"ui-row flex h-[34px] shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 aria-[current=page]:text-foreground pointer-coarse:h-11 [&_svg]:size-4 [&_svg]:shrink-0";
 	const activeOptions = { exact: true, includeSearch: false };
@@ -24,13 +27,16 @@ export function SettingsNavigation({ close }: { close?: () => void }) {
 		>
 			<div className="flex h-14 shrink-0 items-center">
 				<Link
-					to="/$workspace"
-					params={{ workspace: slug }}
+					{...(channel
+						? channelLink(slug, channel.slug)
+						: { to: "/$workspace", params: { workspace: slug } })}
 					onClick={close}
-					className="ui-row flex h-8 items-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 [&_svg]:size-4"
+					className="ui-row flex h-8 min-w-0 items-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 [&_svg]:size-4 [&_svg]:shrink-0"
 				>
 					<ArrowLeftIcon />
-					Back to workspace
+					<span className="truncate">
+						{channel ? `Back to #${channel.name}` : "Back to workspace"}
+					</span>
 				</Link>
 			</div>
 			<h2 className="mb-1 px-2 text-xs font-medium text-muted-foreground">
@@ -64,43 +70,13 @@ export function SettingsNavigation({ close }: { close?: () => void }) {
 
 export function SettingsLayout({
 	title,
-	channel,
 	children,
 }: {
 	title: string;
-	channel?: Channel;
 	children: ReactNode;
 }) {
-	const router = useRouter();
-	const workspace = useWorkspace();
-	const back = buttonVariants({
-		variant: "ghost",
-		size: "sm",
-		className: "min-w-0 shrink text-muted-foreground",
-	});
 	return (
-		<WorkspacePanel
-			title={
-				channel ? (
-					<Link className={back} {...channelLink(workspace.slug, channel.slug)}>
-						<ArrowLeftIcon />
-						<span className="truncate">Back to #{channel.name}</span>
-					</Link>
-				) : (
-					<Button
-						className={back}
-						variant="ghost"
-						size="sm"
-						onClick={() => {
-							if (router.history.canGoBack()) router.history.back();
-							else void router.navigate({ to: "/", replace: true });
-						}}
-					>
-						<ArrowLeftIcon /> Back to app
-					</Button>
-				)
-			}
-		>
+		<WorkspacePanel>
 			<ScrollArea className="bg-foreground/[0.025] dark:bg-transparent">
 				<div className="mx-auto w-full max-w-[44rem] px-4 pt-5 pb-16 text-sm sm:px-8 sm:pt-6">
 					<h1 className="mb-7 px-4 text-2xl leading-8 font-medium tracking-[-0.025em] [overflow-wrap:anywhere] sm:text-[26px]">

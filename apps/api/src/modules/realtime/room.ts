@@ -12,6 +12,7 @@ import {
 	postId as postIdSchema,
 	type Role,
 } from "@townsqr/contract/model";
+import type { Presence, PresenceSnapshot } from "@townsqr/contract/presence";
 import {
 	type Command,
 	callLimit,
@@ -178,6 +179,48 @@ export class Room {
 		return true;
 	}
 
+	private presence(leaving?: Socket) {
+		const members: PresenceSnapshot = {};
+		for (const ws of this.ctx.getWebSockets()) {
+			if (ws === leaving || ws.readyState !== 1) continue;
+			const state = read(ws);
+			members[state.memberId] = state.presence;
+		}
+		return members;
+	}
+
+	private sharePresence(only?: Socket, leaving?: Socket) {
+		const event = {
+			type: "presence",
+			members: this.presence(leaving),
+		} as const;
+		if (only) return send(only, event);
+		for (const socket of this.ctx.getWebSockets())
+			if (socket !== leaving && isWatcher(read(socket))) send(socket, event);
+	}
+
+	private connectedElsewhere(memberId: string, socket: Socket) {
+		return this.ctx
+			.getWebSockets()
+			.some(
+				(other) =>
+					other !== socket &&
+					other.readyState === 1 &&
+					read(other).memberId === memberId,
+			);
+	}
+
+	presenceChanged(memberId: string, presence: Presence) {
+		let found = false;
+		for (const ws of this.ctx.getWebSockets()) {
+			const state = read(ws);
+			if (state.memberId !== memberId) continue;
+			save(ws, { ...state, presence });
+			found = true;
+		}
+		if (found) this.sharePresence();
+	}
+
 	closeAll() {
 		for (const ws of this.ctx.getWebSockets()) {
 			send(ws, { type: "workspace.removed" });
@@ -243,6 +286,10 @@ export class Room {
 		}
 		if (watching) this.roster(watching, ws);
 		else if (data.channelId) this.idle(ws, data.channelId);
+		if (data.type === "hello")
+			this.sharePresence(
+				this.connectedElsewhere(viewer.memberId, ws) ? ws : undefined,
+			);
 	}
 
 	private watchers(id: ChannelId) {
@@ -508,7 +555,10 @@ export class Room {
 
 	private disconnect(ws: Socket, code: number) {
 		this.leave(ws);
+		const { memberId } = read(ws);
 		ws.close(code);
+		if (!this.connectedElsewhere(memberId, ws))
+			this.sharePresence(undefined, ws);
 	}
 
 	webSocketClose(ws: Socket) {

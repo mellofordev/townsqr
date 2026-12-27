@@ -1,4 +1,5 @@
 import { channelId, postId, workspaceId } from "@townsqr/contract/model";
+import { noPresence, presence } from "@townsqr/contract/presence";
 import { participant } from "@townsqr/contract/realtime";
 import { z } from "zod";
 
@@ -11,6 +12,7 @@ export const viewer = z.strictObject({
 	expiresAt: z.int(),
 	name: participant.shape.name,
 	image: participant.shape.image,
+	presence: presence.default(noPresence),
 });
 export type Viewer = z.infer<typeof viewer>;
 

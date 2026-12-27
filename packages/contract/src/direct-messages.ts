@@ -5,6 +5,7 @@ import {
 	messageId,
 	workspaceTarget,
 } from "./model.ts";
+import { customStatus } from "./presence.ts";
 
 // The caller names only the other end. A null peer is the private notes thread.
 export const directTarget = workspaceTarget.extend({
@@ -24,6 +25,7 @@ export const contact = z.object({
 	memberId: memberId.nullable(),
 	name: z.string(),
 	image: z.string().optional(),
+	status: customStatus.nullable(),
 	latest: z
 		.object({
 			id: messageId,

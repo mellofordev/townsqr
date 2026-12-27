@@ -20,6 +20,7 @@ function post(n: number, patch: Partial<Post> = {}): Post {
 		body: `post ${n}`,
 		attachments: [],
 		mentions: [],
+		isAuthor: false,
 		canDelete: false,
 		authorName: "Bea",
 		createdAt: new Date(n),
@@ -134,6 +135,28 @@ test("deletes, reactions and Town counts patch posts in place", () => {
 		authorName: "",
 		canDelete: false,
 	});
+});
+
+test("an edit replaces the text everywhere and keeps the rest of the post", () => {
+	const reactions = [{ emoji: "🎉", count: 2, mine: true }];
+	const { client, find } = feeds([post(1, { reactions }), post(2)]);
+	expect(
+		applyChange(client, scope, {
+			kind: "post.edited",
+			postId: id(1),
+			channelId: general,
+			body: "Fixed",
+			mentions: [],
+			editedAt: 9,
+		}),
+	).toEqual(["ontology", "notifications"]);
+	for (const view of ["all", "thread"] as const)
+		expect(find(view, 1)).toMatchObject({
+			body: "Fixed",
+			editedAt: new Date(9),
+			reactions,
+		});
+	expect(find("all", 2)?.body).toBe("post 2");
 });
 
 test("a deleted post leaves the file gallery without a refetch", () => {

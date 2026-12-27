@@ -23,7 +23,7 @@ export const Route = createFileRoute("/$workspace/settings/workspace")({
 		);
 	},
 	component: WorkspaceSettings,
-	head: () => ({ meta: [{ title: "Workspace settings | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Workspace settings | Townsqr" }] }),
 });
 
 function WorkspaceSettings() {

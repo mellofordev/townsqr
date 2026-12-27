@@ -32,6 +32,9 @@ export const posts = {
 	create: os.posts.create.handler(({ input, context: { ctx } }) =>
 		savePost(ctx, input),
 	),
+	edit: os.posts.edit.handler(({ input, context: { ctx } }) =>
+		runInWorkspace(ctx, "posts.edit", input),
+	),
 	remove: os.posts.remove.handler(({ input, context: { ctx } }) =>
 		runInWorkspace(ctx, "posts.remove", input),
 	),

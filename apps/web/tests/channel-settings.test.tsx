@@ -25,6 +25,7 @@ import type { Workspace } from "@townsqr/contract/workspace";
 import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
 import { DeleteAction } from "#/components/delete-menu.tsx";
+import { ChannelIconMenu } from "#/features/channels/channel-icon-menu.tsx";
 import { ChannelMenu } from "#/features/feed/channel-menu.tsx";
 import { Feed } from "#/features/feed/feed.tsx";
 import { ChannelAccess } from "#/features/settings/channel-access.tsx";
@@ -68,6 +69,7 @@ const channel = {
 	name: "Design",
 	slug: "design",
 	restricted: false,
+	icon: null,
 };
 const workspace: Workspace = {
 	id: workspaceId.parse("w1"),
@@ -76,7 +78,13 @@ const workspace: Workspace = {
 	role: "admin" as const,
 	canManageWorkspace: true,
 	inviteCode: null,
-	user: { id: "a", name: "Alex", email: "a@example.com" },
+	user: {
+		id: "a",
+		memberId: "member-a",
+		name: "Alex",
+		email: "a@example.com",
+		presence: { away: false, status: null },
+	},
 	channels: [channel],
 };
 
@@ -110,6 +118,39 @@ test("the channel dropdown links to management pages without exposing deletion",
 	expect(
 		menu.getByRole("menuitem", { name: "Manage access" }).getAttribute("href"),
 	).toBe("/studio/settings/channels/design/access");
+});
+
+test("the settings icon picker saves a coloured icon and can remove it", async () => {
+	const setIcon = vi.mocked(api.channels.setIcon);
+	const view = (icon: Workspace["channels"][number]["icon"]) => (
+		<QueryClientProvider client={new QueryClient()}>
+			<WorkspaceContext value={workspace}>
+				<ChannelIconMenu channel={{ ...channel, icon }} framed />
+			</WorkspaceContext>
+		</QueryClientProvider>
+	);
+	const { rerender } = render(view(null));
+	fireEvent.click(screen.getByRole("button", { name: "Change channel icon" }));
+	fireEvent.click(await screen.findByRole("tab", { name: "Icons" }));
+	fireEvent.click(screen.getByRole("button", { name: "Blue" }));
+	fireEvent.click(screen.getByRole("button", { name: "megaphone" }));
+	await waitFor(() =>
+		expect(setIcon).toHaveBeenCalledWith({
+			organizationId: workspace.id,
+			channelId: channel.id,
+			icon: { kind: "icon", name: "megaphone", color: "blue" },
+		}),
+	);
+	rerender(view({ kind: "icon", name: "megaphone", color: "blue" }));
+	fireEvent.click(screen.getByRole("button", { name: "Change channel icon" }));
+	fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+	await waitFor(() =>
+		expect(setIcon).toHaveBeenLastCalledWith({
+			organizationId: workspace.id,
+			channelId: channel.id,
+			icon: null,
+		}),
+	);
 });
 
 test("the danger zone asks for confirmation and cancel preserves the channel", async () => {

@@ -3,13 +3,16 @@ import { maxBodyLength } from "@townsqr/contract/model";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
-import { ArrowDownIcon, ArrowUpIcon } from "#/components/icons.tsx";
+import { emojiText } from "#/components/emoji.tsx";
+import { ArrowDownIcon, ArrowUpIcon, SmileyIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
 import { useReadOnView } from "#/features/activity/use-activity.ts";
+import { Picker } from "#/features/composer/editor-tools.tsx";
 import { useDirectDraft } from "#/features/dm/use-direct-draft.ts";
 import { useDirectHistory } from "#/features/dm/use-direct-history.ts";
+import { type EmojiPick, EmojiPicker } from "#/features/emoji/emoji-picker.tsx";
 import { MessageRows } from "./message-rows.tsx";
 
 type ConversationProps = {
@@ -47,6 +50,22 @@ function Chat({
 	const stickToEnd = useRef(true);
 	const beforeLoad = useRef<number | null>(null);
 	const [unseen, setUnseen] = useState(false);
+	const field = useRef<HTMLTextAreaElement>(null);
+
+	function insertEmoji(pick: EmojiPick) {
+		if (pick.kind === "icon" || draft.pending) return;
+		const text = pick.kind === "emoji" ? emojiText(pick.id) : `:${pick.name}:`;
+		const input = field.current;
+		const start = input?.selectionStart ?? draft.body.length;
+		const end = input?.selectionEnd ?? draft.body.length;
+		const next = draft.body.slice(0, start) + text + draft.body.slice(end);
+		if (next.length > maxBodyLength) return;
+		draft.edit(next);
+		requestAnimationFrame(() => {
+			input?.focus();
+			input?.setSelectionRange(start + text.length, start + text.length);
+		});
+	}
 	const placeholder = self ? "Message yourself" : `Message ${person.name}`;
 
 	const scrollToLatest = useCallback(() => {
@@ -181,6 +200,7 @@ function Chat({
 					}}
 				>
 					<Textarea
+						ref={field}
 						aria-label={placeholder}
 						placeholder={placeholder}
 						rows={1}
@@ -200,6 +220,21 @@ function Chat({
 							event.currentTarget.form?.requestSubmit();
 						}}
 					/>
+					<div className="text-muted-foreground">
+						<Picker
+							label="Add emoji"
+							icon={<SmileyIcon className="size-[18px]" />}
+						>
+							{(close) => (
+								<EmojiPicker
+									onPick={(pick) => {
+										close();
+										insertEmoji(pick);
+									}}
+								/>
+							)}
+						</Picker>
+					</div>
 					<Button
 						type="submit"
 						size="icon"

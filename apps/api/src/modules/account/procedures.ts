@@ -11,6 +11,7 @@ import {
 } from "#/db/schema/core.ts";
 import { memberChanged } from "#/engine/client.ts";
 import { saveAvatar } from "#/modules/account/avatar.ts";
+import { savePresence } from "#/modules/account/presence.ts";
 import {
 	deleteStoredFiles,
 	destroyWorkspace,
@@ -68,6 +69,9 @@ export const account = {
 	}),
 	setAvatar: os.account.setAvatar.handler(({ input, context: { ctx } }) =>
 		saveAvatar(ctx, input),
+	),
+	setPresence: os.account.setPresence.handler(({ input, context: { ctx } }) =>
+		savePresence(ctx, input),
 	),
 	remove: os.account.remove.handler(async ({ input, context: { ctx } }) => {
 		const { user, session } = requireSession(ctx);

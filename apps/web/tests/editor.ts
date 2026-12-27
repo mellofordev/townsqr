@@ -1,6 +1,6 @@
 import { act } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
-import { toBody, toContent } from "#/features/composer/rich-text.ts";
+import { toBody, toContent } from "@townsqr/contract/rich-text";
 
 // ProseMirror measures selections, which jsdom does not lay out.
 export function stubEditorLayout() {
@@ -16,7 +16,7 @@ function editorOf(field: HTMLElement) {
 
 export function typeInto(field: HTMLElement, text: string) {
 	act(() => {
-		editorOf(field).commands.setContent(toContent(text, []));
+		editorOf(field).commands.setContent(toContent(text));
 	});
 }
 
@@ -28,4 +28,17 @@ export function append(field: HTMLElement, text: string) {
 
 export function draftOf(field: HTMLElement) {
 	return toBody(editorOf(field).getJSON());
+}
+
+export function selectText(field: HTMLElement, text: string) {
+	act(() => {
+		const editor = editorOf(field);
+		editor.commands.focus();
+		editor.state.doc.descendants((node, pos) => {
+			const at = node.text?.indexOf(text) ?? -1;
+			if (at === -1) return;
+			const from = pos + at;
+			editor.commands.setTextSelection({ from, to: from + text.length });
+		});
+	});
 }

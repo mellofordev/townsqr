@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { feedOptions } from "@townsqr/client/feed";
 import { conversations } from "@townsqr/client/posts";
 import type { PostId } from "@townsqr/contract/model";
@@ -19,7 +19,7 @@ import type { FeedDisplay } from "#/features/feed/post.tsx";
 import { FeedPost } from "#/features/feed/post.tsx";
 import { dayLabel } from "#/features/feed/post-time.tsx";
 import { api } from "#/lib/api.ts";
-import { postLink } from "#/lib/links.ts";
+import { feedLink, postLink } from "#/lib/links.ts";
 import { PostView } from "./post-view.tsx";
 
 type FeedProps = WorkspaceView & {
@@ -72,6 +72,7 @@ export function Feed({
 			),
 		) ?? [];
 	const navigate = useNavigate();
+	const router = useRouter();
 	return (
 		<>
 			<div hidden={!!postId} className="flex min-h-0 flex-1">
@@ -88,7 +89,7 @@ export function Feed({
 					<div className="flex min-h-full w-full justify-center px-[clamp(0.25rem,1.5vw,1rem)] xl:pl-8">
 						<div className="flex min-w-0 max-w-[46rem] flex-1 flex-col pt-2 pb-10 sm:pt-4">
 							{feed.isPending && (
-								<output className="py-10 text-center text-sm text-muted-foreground">
+								<output className="ui-delayed py-10 text-center text-sm text-muted-foreground">
 									Loading posts…
 								</output>
 							)}
@@ -175,6 +176,13 @@ export function Feed({
 					channel={channel}
 					postId={postId}
 					preview={entries.find((p) => p.id === postId)}
+					onDeleted={() => {
+						if (router.state.location.pathname.endsWith(`/posts/${postId}`))
+							void navigate({
+								...feedLink(workspace.slug, channel?.slug ?? null),
+								replace: true,
+							});
+					}}
 				/>
 			)}
 		</>

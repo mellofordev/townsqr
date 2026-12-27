@@ -16,6 +16,7 @@ import { Navigation } from "#/features/workspace/navigation.tsx";
 import { type Section, WorkspaceShell } from "#/features/workspace/shell.tsx";
 import { api } from "#/lib/api.ts";
 import { requireSessionRoute } from "#/lib/route-guards.ts";
+import { PresenceContext } from "#/store/presence.ts";
 import { LiveTownContext, useRoom } from "#/store/room.ts";
 import { WorkspaceContext } from "#/store/workspace.ts";
 
@@ -79,7 +80,7 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 		workspace.channels.find((item) => item.id === channelId) ?? null;
 	const call = useCall(workspace.id, workspace.user.id);
 	const ring = useIncomingRing(workspace, call);
-	const town = useRoom(workspace, channel, (notification) =>
+	const { town, presence } = useRoom(workspace, channel, (notification) =>
 		notification.kind === "ring"
 			? ring(notification)
 			: alertNotification(notification),
@@ -88,9 +89,11 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 		<WorkspaceContext value={workspace}>
 			<CallContext value={call}>
 				<LiveTownContext value={town}>
-					<WorkspaceShell workspace={workspace} sidebar={sidebars[section]}>
-						<Outlet />
-					</WorkspaceShell>
+					<PresenceContext value={presence}>
+						<WorkspaceShell workspace={workspace} sidebar={sidebars[section]}>
+							<Outlet />
+						</WorkspaceShell>
+					</PresenceContext>
 				</LiveTownContext>
 			</CallContext>
 		</WorkspaceContext>

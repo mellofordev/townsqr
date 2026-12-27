@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ChannelId, WorkspaceId } from "@townsqr/contract/model";
 import type { Notification } from "@townsqr/contract/notifications";
+import type { PresenceSnapshot } from "@townsqr/contract/presence";
 import type { LiveTown } from "@townsqr/contract/realtime";
 import type { Change } from "@townsqr/contract/sync";
 import {
@@ -21,6 +22,7 @@ type Options = {
 	connect: Parameters<typeof openRoomSocket>[0]["connect"];
 	onTown: (town: (LiveTown & { channelId: ChannelId }) | null) => void;
 	onRemoved: () => void;
+	onPresence?: (members: PresenceSnapshot | null) => void;
 	onNotification?: (notification: Notification) => void;
 };
 
@@ -35,6 +37,7 @@ export function openWorkspaceSync({
 	connect,
 	onTown,
 	onRemoved,
+	onPresence,
 	onNotification,
 }: Options) {
 	const scope = { userId, workspaceId };
@@ -63,6 +66,10 @@ export function openWorkspaceSync({
 		if (stale.has("ontology"))
 			void refreshOntology(client, userId, workspaceId);
 		if (stale.has("files")) void refreshFiles(client, userId, workspaceId);
+		if (stale.has("notifications"))
+			void client.invalidateQueries({
+				queryKey: workspaceKeys(userId, workspaceId).notifications,
+			});
 	}
 
 	function open() {
@@ -97,6 +104,9 @@ export function openWorkspaceSync({
 								: null,
 						);
 						break;
+					case "presence":
+						onPresence?.(event.members);
+						break;
 					case "workspace.removed":
 						close();
 						onRemoved();
@@ -105,6 +115,7 @@ export function openWorkspaceSync({
 			},
 			onClose(code) {
 				onTown(null);
+				onPresence?.(null);
 				if (closed) return;
 				if (code === 4003) everything();
 				const backoff = Math.min(30_000, 750 * 2 ** failures++);

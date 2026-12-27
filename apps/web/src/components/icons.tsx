@@ -183,6 +183,42 @@ export const ChatCircleIcon = hero(
 	Solid.ChatBubbleOvalLeftIcon,
 	"ChatCircleIcon",
 );
+export const CodeBlockIcon = hero(
+	Outline.CodeBracketSquareIcon,
+	Solid.CodeBracketSquareIcon,
+	"CodeBlockIcon",
+);
+export const HeadingOneIcon = hero(
+	Outline.H1Icon,
+	Solid.H1Icon,
+	"HeadingOneIcon",
+);
+export const HeadingTwoIcon = hero(
+	Outline.H2Icon,
+	Solid.H2Icon,
+	"HeadingTwoIcon",
+);
+export const HeadingThreeIcon = hero(
+	Outline.H3Icon,
+	Solid.H3Icon,
+	"HeadingThreeIcon",
+);
+export const ListBulletsIcon = hero(
+	Outline.ListBulletIcon,
+	Solid.ListBulletIcon,
+	"ListBulletsIcon",
+);
+export const MinusIcon = hero(Outline.MinusIcon, Solid.MinusIcon, "MinusIcon");
+export const ListNumbersIcon = hero(
+	Outline.NumberedListIcon,
+	Solid.NumberedListIcon,
+	"ListNumbersIcon",
+);
+export const TextStrikethroughIcon = hero(
+	Outline.StrikethroughIcon,
+	Solid.StrikethroughIcon,
+	"TextStrikethroughIcon",
+);
 export const ChatTextIcon = hero(
 	Outline.ChatBubbleBottomCenterTextIcon,
 	Solid.ChatBubbleBottomCenterTextIcon,
@@ -438,6 +474,10 @@ export const PictureInPictureIcon = drawn(
 		<path d="M21 11.25V6.75A2.25 2.25 0 0 0 18.75 4.5H5.25A2.25 2.25 0 0 0 3 6.75v10.5a2.25 2.25 0 0 0 2.25 2.25h5.25" />
 		<rect x="13.5" y="13.5" width="7.5" height="6" rx="1.25" />
 	</>,
+);
+export const QuotesIcon = drawn(
+	"QuotesIcon",
+	<path d="M4.5 5.25v13.5M9 7.5h10.5M9 12h10.5M9 16.5h6" />,
 );
 export const TextAaIcon = drawn(
 	"TextAaIcon",

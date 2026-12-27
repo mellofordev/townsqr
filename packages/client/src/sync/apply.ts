@@ -23,7 +23,7 @@ function townAfter(
 }
 
 // What still has to be fetched after a change is patched into the cache.
-export type FollowUp = "ontology" | "files" | "everything";
+export type FollowUp = "ontology" | "files" | "notifications" | "everything";
 
 function updateFeeds(
 	client: QueryClient,
@@ -145,13 +145,25 @@ export function applyChange(
 			return change.post.attachments.length
 				? ["ontology", "files"]
 				: ["ontology"];
+		case "post.edited":
+			mapPosts(client, scope, (post) =>
+				post.id === change.postId
+					? {
+							...post,
+							body: change.body,
+							mentions: change.mentions,
+							editedAt: new Date(change.editedAt),
+						}
+					: post,
+			);
+			return ["ontology", "notifications"];
 		case "post.deleted": {
 			const removed = new Set(change.removed);
 			removeFiles(client, scope, new Set([...change.removed, change.postId]));
 			mapPosts(client, scope, (post) => {
 				if (removed.has(post.id)) return null;
 				if (post.id !== change.postId) return post;
-				const { authorImage: _, ...rest } = post;
+				const { authorImage: _, editedAt: __, ...rest } = post;
 				return {
 					...rest,
 					body: null,
@@ -159,6 +171,7 @@ export function applyChange(
 					attachments: [],
 					mentions: [],
 					reactions: [],
+					isAuthor: false,
 					canDelete: false,
 				};
 			});

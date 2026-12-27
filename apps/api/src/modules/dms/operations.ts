@@ -8,6 +8,7 @@ import { organizationMember } from "#/db/schema/core.ts";
 import { directMessage } from "#/db/schema/workspace.ts";
 import type { WorkspaceScope } from "#/engine/scope.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
+import { readPresence } from "#/modules/account/presence.ts";
 import { workspacePeople } from "#/modules/members/people.ts";
 import { notify } from "#/modules/notifications/notify.ts";
 
@@ -50,9 +51,18 @@ async function openConversation(
 
 async function inbox({ db, workspace, core, user }: WorkspaceScope) {
 	const viewer = workspace.memberId;
+	const [mine, others] = await Promise.all([
+		readPresence(core, user.id),
+		workspacePeople(core, workspace),
+	]);
 	const people = [
-		{ memberId: null, name: user.name, ...avatarFor(viewer, user.image) },
-		...(await workspacePeople(core, workspace)),
+		{
+			memberId: null,
+			name: user.name,
+			status: mine.status,
+			...avatarFor(viewer, user.image),
+		},
+		...others,
 	];
 	const keys = people.map((person) => conversationKey(viewer, person.memberId));
 	// One indexed lookup per current contact, with a single SQL parameter
@@ -71,12 +81,13 @@ async function inbox({ db, workspace, core, user }: WorkspaceScope) {
 				order by id desc limit 1) from json_each(${JSON.stringify(keys)}) as contacts
 		)`);
 	const latest = new Map(rows.map((row) => [row.conversation, row]));
-	return people.map(({ memberId, name, image }) => {
+	return people.map(({ memberId, name, image, status }) => {
 		const last = latest.get(conversationKey(viewer, memberId));
 		return {
 			memberId,
 			name,
 			image,
+			status,
 			latest: last
 				? {
 						id: last.id,

@@ -23,7 +23,7 @@ export function PopoverContent({
 				align={align}
 				side={side}
 				sideOffset={sideOffset}
-				className="isolate z-[60]"
+				className="isolate z-[60] data-anchor-hidden:has-data-format-bar:invisible"
 			>
 				<PopoverPrimitive.Popup
 					data-slot="popover-content"

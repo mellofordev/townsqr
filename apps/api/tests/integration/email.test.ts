@@ -18,7 +18,7 @@ function useEmail() {
 		.fn<EmailBinding["send"]>()
 		.mockResolvedValue({ messageId: "test" });
 	env.EMAIL = { send };
-	env.EMAIL_FROM = "TownSqr <notifications@townsqr.test>";
+	env.EMAIL_FROM = "Townsqr <notifications@townsqr.test>";
 	return send;
 }
 
@@ -43,10 +43,10 @@ test("a new account gets a welcome email", async () => {
 	await login("ana");
 	expect(await sent(send)).toMatchObject([
 		{
-			from: { name: "TownSqr", email: "notifications@townsqr.test" },
+			from: { name: "Townsqr", email: "notifications@townsqr.test" },
 			to: "ana@example.com",
-			subject: "Welcome to TownSqr",
-			text: expect.stringContaining(`Open TownSqr: ${origin}/`),
+			subject: "Welcome to Townsqr",
+			text: expect.stringContaining(`Open Townsqr: ${origin}/`),
 		},
 	]);
 });
@@ -70,7 +70,7 @@ test("a password reset link sets a new password, signs out other sessions and co
 	const reset = itemAt(await sent(send));
 	expect(reset).toMatchObject({
 		to: "ana@example.com",
-		subject: "Reset your TownSqr password",
+		subject: "Reset your Townsqr password",
 	});
 	const link = String(reset.text).match(/Choose a new password: (\S+)/)?.[1];
 	expect.assert(link);
@@ -88,7 +88,7 @@ test("a password reset link sets a new password, signs out other sessions and co
 	});
 	expect(changed.status).toBe(200);
 	expect(await sent(send)).toMatchObject([
-		{ subject: "Your TownSqr password was changed" },
+		{ subject: "Your Townsqr password was changed" },
 	]);
 	expect(
 		(await auth("/reset-password", { newPassword: "another-one!", token }))
@@ -129,7 +129,7 @@ test("changing the password in settings sends a security notice only on success"
 	expect(await sent(send)).toMatchObject([
 		{
 			to: "ana@example.com",
-			subject: "Your TownSqr password was changed",
+			subject: "Your Townsqr password was changed",
 		},
 	]);
 });
@@ -159,7 +159,7 @@ test("Cloudflare receives one invitation per new address with a reply-to and joi
 		from: "hello@townsqr.test",
 		to: "ana@example.com",
 		replyTo: "owner@example.com",
-		subject: "owner invited you to Studio on TownSqr",
+		subject: "owner invited you to Studio on Townsqr",
 		text: expect.stringContaining(link),
 		html: expect.stringContaining(link),
 	});

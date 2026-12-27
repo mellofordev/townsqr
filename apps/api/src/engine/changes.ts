@@ -4,7 +4,12 @@ import type {
 	NotificationId,
 	NotificationLevel,
 } from "@townsqr/contract/notifications";
-import type { Emoji, Post, TownSummary } from "@townsqr/contract/posts";
+import type {
+	Emoji,
+	Mention,
+	Post,
+	TownSummary,
+} from "@townsqr/contract/posts";
 import type { TownSnapshot } from "@townsqr/contract/realtime";
 import { type Change, catchUpLimit } from "@townsqr/contract/sync";
 import { and, asc, eq, gt, lt, sql } from "drizzle-orm";
@@ -18,13 +23,21 @@ import { townStatusFor } from "#/modules/posts/feed.ts";
 
 export type PostRecord = Omit<
 	Post,
-	"canDelete" | "reactions" | "town" | "createdAt"
+	"isAuthor" | "canDelete" | "reactions" | "town" | "createdAt" | "editedAt"
 > & { createdAt: number; authorMemberId: string; town: boolean };
 
 // What the log stores. Viewer-specific fields are derived when each socket
 // receives the change.
 export type Recorded =
 	| { kind: "post.created"; post: PostRecord }
+	| {
+			kind: "post.edited";
+			postId: PostId;
+			channelId: ChannelId;
+			body: string;
+			mentions: Mention[];
+			editedAt: number;
+	  }
 	| {
 			kind: "post.deleted";
 			postId: PostId;
@@ -223,11 +236,13 @@ export function present(
 	switch (change.kind) {
 		case "post.created": {
 			const { authorMemberId, town, ...post } = change.post;
+			const isAuthor = authorMemberId === viewer.memberId;
 			return {
 				kind: change.kind,
 				post: {
 					...post,
-					canDelete: authorMemberId === viewer.memberId,
+					isAuthor,
+					canDelete: isAuthor || viewer.manager,
 					town: town ? townStatusFor(towns(), post.id) : undefined,
 					reactions: [],
 				},

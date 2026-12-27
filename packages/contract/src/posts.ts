@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { attachment, maxFiles } from "./attachments.ts";
+import { emojiValue } from "./emoji.ts";
 import {
 	channelId,
 	channelTarget,
@@ -11,8 +12,9 @@ import {
 import { liveTown } from "./realtime.ts";
 
 export const reactions = ["👍", "❤️", "😂", "🎉", "👏", "👀"] as const;
-export const emoji = z.enum(reactions);
+export const emoji = emojiValue;
 export type Emoji = z.infer<typeof emoji>;
+export const maxReactionKinds = 24;
 
 export const feedPage = workspaceTarget.extend({
 	channelId: channelId.nullable(),
@@ -64,6 +66,12 @@ export const newPost = workspaceTarget
 	);
 export type NewPost = z.input<typeof newPost>;
 
+export const postEdit = workspaceTarget.extend({
+	postId,
+	body: z.string().trim().max(maxBodyLength),
+	mentions: z.array(mention).max(maxMentions).optional(),
+});
+
 export const reactionChange = workspaceTarget.extend({
 	postId,
 	emoji,
@@ -98,15 +106,17 @@ export const post = z.object({
 	id: postId,
 	channelId,
 	parentId: postId.nullable(),
-	// Null marks a deleted post that still has replies.
+	// Null marks a deleted comment that still has replies.
 	body: z.string().nullable(),
 	town: townStatus.optional(),
 	attachments: attachment.array(),
 	mentions: mention.array(),
+	isAuthor: z.boolean(),
 	canDelete: z.boolean(),
 	authorName: z.string(),
 	authorImage: z.string().optional(),
 	createdAt: z.date(),
+	editedAt: z.date().optional(),
 	reactions: z
 		.object({ emoji, count: z.int().positive(), mine: z.boolean() })
 		.array(),

@@ -8,6 +8,9 @@ export const channels = {
 	rename: os.channels.rename.handler(({ input, context: { ctx } }) =>
 		runInWorkspace(ctx, "channels.rename", input),
 	),
+	setIcon: os.channels.setIcon.handler(({ input, context: { ctx } }) =>
+		runInWorkspace(ctx, "channels.setIcon", input),
+	),
 	remove: os.channels.remove.handler(({ input, context: { ctx } }) =>
 		runInWorkspace(ctx, "channels.remove", input),
 	),

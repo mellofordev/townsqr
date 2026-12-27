@@ -66,10 +66,28 @@ test("a workspace socket catches up from its position and only sees what its mem
 	expect(caught).toMatchObject([
 		{ kind: "post.created", post: { id: missed, canDelete: false } },
 		{ kind: "reaction.changed", postId: missed, count: 1 },
-		{ kind: "post.created", post: { id: own, canDelete: true } },
+		{
+			kind: "post.created",
+			post: { id: own, isAuthor: true, canDelete: true },
+		},
 	]);
 	expect(caught[1]).not.toHaveProperty("mine");
 	expect(back.answer.seq).toBe(back.answer.changes.at(-1)?.seq);
+
+	const manager = await watchWorkspace(owner, organizationId, {
+		since: position,
+	});
+	expect.assert(manager.answer.type === "changes");
+	expect(manager.answer.changes.map(({ change }) => change)).toContainEqual(
+		expect.objectContaining({
+			kind: "post.created",
+			post: expect.objectContaining({
+				id: own,
+				isAuthor: false,
+				canDelete: true,
+			}),
+		}),
+	);
 
 	const ahead = await watchWorkspace(guest, organizationId, {
 		since: back.answer.seq + 100,

@@ -1,12 +1,14 @@
 import type { Conversation } from "@townsqr/contract/posts";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
-import type { ReactElement, ReactNode } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
 import { ChatCircleIcon } from "#/components/icons.tsx";
 import { Attachments } from "#/components/media/attachments.tsx";
 import { PostText } from "#/components/post-text.tsx";
+import { EditCommentForm } from "#/features/composer/edit-comment-form.tsx";
+import { EditPostDialog } from "#/features/composer/edit-post-dialog.tsx";
 import { ActionBar, ChannelLink, MessageBody } from "#/features/feed/post.tsx";
 import { formatTimestamp, PostTime } from "#/features/feed/post-time.tsx";
 import { cn } from "#/lib/utils.ts";
@@ -15,6 +17,7 @@ export type Thread = {
 	workspace: Workspace;
 	onReply: (message: Conversation) => void;
 	composer: (entry: Conversation) => ReactElement | null;
+	onDeleted?: () => void;
 };
 
 export function PostDetail({
@@ -29,72 +32,81 @@ export function PostDetail({
 	commentsOnly?: boolean;
 }) {
 	const count = entry.commentCount;
+	const [editing, setEditing] = useState(false);
 	return (
 		<article>
-			{!commentsOnly &&
-				(entry.body === null ? (
-					<p className="mx-3 mt-5 rounded-2xl border border-dashed px-5 py-3.5 text-sm text-muted-foreground sm:mx-4">
-						Post deleted
-					</p>
-				) : (
-					<div className="ui-reveal-host px-3 pt-5 sm:px-4">
-						<header className="flex min-w-0 items-center gap-3">
-							<Avatar
-								name={entry.authorName}
-								image={entry.authorImage}
-								className="size-10 text-xs"
-							/>
-							<p className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px]">
-								<span className="truncate font-semibold tracking-[-0.01em]">
-									{entry.authorName}
-								</span>
-								{source && (
-									<>
-										<span className="shrink-0 text-muted-foreground">in</span>
-										<span className="min-w-0 truncate font-medium [&_a]:text-foreground/80">
-											<ChannelLink channel={source} />
-										</span>
-									</>
-								)}
-							</p>
-							<span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-								<PostTime date={entry.createdAt} />
-							</span>
-						</header>
-						<MessageBody
-							entry={entry}
-							workspace={thread.workspace}
-							className="mt-4 whitespace-pre-wrap text-[17px] leading-[1.65] [overflow-wrap:anywhere]"
+			{!commentsOnly && (
+				<div className="ui-reveal-host px-3 pt-5 sm:px-4">
+					<header className="flex min-w-0 items-center gap-3">
+						<Avatar
+							name={entry.authorName}
+							image={entry.authorImage}
+							className="size-10 text-xs"
 						/>
-						<Attachments workspaceId={thread.workspace.id} entry={entry} wide />
-						<div className="mt-4 flex items-center">
-							<ActionBar
-								workspace={thread.workspace}
-								entry={entry}
-								onReply={thread.onReply}
-							/>
-							{entry.canDelete && (
-								<span className="ui-reveal ml-auto -mr-2">
-									<DeleteAction
-										workspace={thread.workspace}
-										target={{ kind: "post", post: entry }}
-									/>
-								</span>
+						<p className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px]">
+							<span className="truncate font-semibold tracking-[-0.01em]">
+								{entry.authorName}
+							</span>
+							{source && (
+								<>
+									<span className="shrink-0 text-muted-foreground">in</span>
+									<span className="min-w-0 truncate font-medium [&_a]:text-foreground/80">
+										<ChannelLink channel={source} />
+									</span>
+								</>
 							)}
-						</div>
-						<p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
-							<time
-								dateTime={entry.createdAt.toISOString()}
-								suppressHydrationWarning
-								className="tabular-nums"
-							>
-								{formatTimestamp(entry.createdAt)}
-							</time>
-							<span aria-hidden="true">·</span>
-							<CopyLink />
 						</p>
+						<span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+							<PostTime date={entry.createdAt} editedAt={entry.editedAt} />
+						</span>
+					</header>
+					<MessageBody
+						entry={entry}
+						workspace={thread.workspace}
+						className="mt-4 whitespace-pre-wrap text-[17px] leading-[1.65] [overflow-wrap:anywhere]"
+					/>
+					{editing && (
+						<EditPostDialog
+							workspace={thread.workspace}
+							post={entry}
+							onClosed={() => setEditing(false)}
+						/>
+					)}
+					<Attachments workspaceId={thread.workspace.id} entry={entry} wide />
+					<div className="mt-4 flex items-center">
+						<ActionBar
+							workspace={thread.workspace}
+							entry={entry}
+							onReply={thread.onReply}
+						/>
+						{entry.canDelete && (
+							<span className="ui-reveal ml-auto -mr-2">
+								<DeleteAction
+									workspace={thread.workspace}
+									target={{ kind: "post", post: entry }}
+									onEdit={
+										entry.isAuthor && !entry.town
+											? () => setEditing(true)
+											: undefined
+									}
+									onDeleted={thread.onDeleted}
+								/>
+							</span>
+						)}
 					</div>
-				))}
+					<p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+						<time
+							dateTime={entry.createdAt.toISOString()}
+							suppressHydrationWarning
+							className="tabular-nums"
+						>
+							{formatTimestamp(entry.createdAt)}
+						</time>
+						<span aria-hidden="true">·</span>
+						<CopyLink />
+					</p>
+				</div>
+			)}
 			<section
 				aria-label="Comments"
 				className={cn(
@@ -205,6 +217,7 @@ function Comment({
 	parentName?: string;
 	thread: Thread;
 }) {
+	const [editing, setEditing] = useState(false);
 	const body = entry.body;
 	const deleted = body === null;
 	const composer = deleted ? null : thread.composer(entry);
@@ -254,20 +267,33 @@ function Comment({
 									·
 								</span>
 								<span className="shrink-0 text-muted-foreground tabular-nums">
-									<PostTime date={entry.createdAt} />
+									<PostTime date={entry.createdAt} editedAt={entry.editedAt} />
 								</span>
-								{entry.canDelete && (
+								{entry.canDelete && !editing && (
 									<span className="ui-reveal ml-auto">
 										<DeleteAction
 											workspace={thread.workspace}
 											target={{ kind: "comment", post: entry }}
+											onEdit={
+												entry.isAuthor ? () => setEditing(true) : undefined
+											}
 										/>
 									</span>
 								)}
 							</header>
-							<p className="-mt-1 whitespace-pre-wrap text-[15px] leading-[1.6] [overflow-wrap:anywhere]">
-								<PostText body={body} mentions={entry.mentions} />
-							</p>
+							{editing ? (
+								<EditCommentForm
+									workspace={thread.workspace}
+									comment={entry}
+									onClose={() => setEditing(false)}
+								/>
+							) : (
+								<PostText
+									body={body}
+									mentions={entry.mentions}
+									className="-mt-1 whitespace-pre-wrap text-[15px] leading-[1.6] [overflow-wrap:anywhere]"
+								/>
+							)}
 							<Attachments workspaceId={thread.workspace.id} entry={entry} />
 							<div className="mt-1">
 								<ActionBar

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { Conversation, Post } from "@townsqr/contract/posts";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
+import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
 import { ChatCircleIcon, LockSimpleIcon } from "#/components/icons.tsx";
@@ -12,11 +13,11 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { EditPostDialog } from "#/features/composer/edit-post-dialog.tsx";
 import { PostTime } from "#/features/feed/post-time.tsx";
 import { ReactionPicker, Reactions } from "#/features/feed/reactions.tsx";
 import { TownMessage } from "#/features/town/live-room.tsx";
 import { channelLink, postLink } from "#/lib/links.ts";
-import { cn } from "#/lib/utils.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 
 export type FeedDisplay = {
@@ -105,9 +106,11 @@ export function MessageBody({
 			/>
 		);
 	return (
-		<p className={className}>
-			<PostText body={entry.body} mentions={entry.mentions} />
-		</p>
+		<PostText
+			body={entry.body}
+			mentions={entry.mentions}
+			className={className}
+		/>
 	);
 }
 
@@ -118,8 +121,7 @@ export function FeedPost({
 	display,
 	onReply,
 }: EntryProps & { source?: Channel; display: FeedDisplay }) {
-	const body = entry.body;
-	const deleted = body === null;
+	const [editing, setEditing] = useState(false);
 	const current = source
 		? null
 		: (workspace.channels.find((item) => item.id === entry.channelId)?.slug ??
@@ -129,23 +131,8 @@ export function FeedPost({
 		state: { fromFeed: true },
 		resetScroll: false,
 	};
-	const row =
-		"ui-reveal-host relative border-b border-foreground/[0.06] px-3 py-5 last-of-type:border-b-0 sm:px-4";
-	if (deleted)
-		return (
-			<article className={cn(row, "flex items-center gap-3 text-sm")}>
-				<span className="size-10 shrink-0 rounded-full bg-foreground/[0.05]" />
-				<span className="text-muted-foreground">Post deleted</span>
-				<Link
-					{...open}
-					className="font-medium text-foreground/70 hover:text-foreground"
-				>
-					View comments
-				</Link>
-			</article>
-		);
 	return (
-		<article className={row}>
+		<article className="ui-reveal-host relative border-b border-foreground/[0.06] px-3 py-5 last-of-type:border-b-0 sm:px-4">
 			<Link
 				{...open}
 				aria-label={`Open post by ${entry.authorName}`}
@@ -171,7 +158,11 @@ export function FeedPost({
 					)}
 				</p>
 				<span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-					<PostTime date={entry.createdAt} timeOnly={display.groupByDay} />
+					<PostTime
+						date={entry.createdAt}
+						editedAt={entry.editedAt}
+						timeOnly={display.groupByDay}
+					/>
 				</span>
 			</header>
 			<MessageBody
@@ -180,7 +171,19 @@ export function FeedPost({
 				className="mt-3 whitespace-pre-wrap text-[16px] leading-[1.65] [overflow-wrap:anywhere]"
 			/>
 			<Attachments workspaceId={workspace.id} entry={entry} wide />
-			<PostFooter workspace={workspace} entry={entry} onReply={onReply} />
+			<PostFooter
+				workspace={workspace}
+				entry={entry}
+				onReply={onReply}
+				onEdit={() => setEditing(true)}
+			/>
+			{editing && (
+				<EditPostDialog
+					workspace={workspace}
+					post={entry}
+					onClosed={() => setEditing(false)}
+				/>
+			)}
 		</article>
 	);
 }
@@ -201,7 +204,12 @@ function commenters(entry: Conversation) {
 	return [...people.values()].slice(0, 3);
 }
 
-function PostFooter({ workspace, entry, onReply }: EntryProps) {
+function PostFooter({
+	workspace,
+	entry,
+	onReply,
+	onEdit,
+}: EntryProps & { onEdit: () => void }) {
 	const count = entry.commentCount;
 	const people = commenters(entry);
 	return (
@@ -248,6 +256,7 @@ function PostFooter({ workspace, entry, onReply }: EntryProps) {
 					<DeleteAction
 						workspace={workspace}
 						target={{ kind: "post", post: entry }}
+						onEdit={entry.isAuthor && !entry.town ? onEdit : undefined}
 					/>
 				</span>
 			)}

@@ -11,6 +11,7 @@ export const workspaceOperations = {
 				name: organizationChannel.name,
 				slug: organizationChannel.slug,
 				restricted: organizationChannel.restricted,
+				icon: organizationChannel.icon,
 			})
 			.from(organizationChannel)
 			.where(visibleChannel(workspace))

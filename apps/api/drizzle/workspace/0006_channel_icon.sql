@@ -1,0 +1,1 @@
+ALTER TABLE `organization_channel` ADD `icon` text;

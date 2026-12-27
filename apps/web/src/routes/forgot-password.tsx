@@ -13,7 +13,7 @@ import { authClient } from "#/lib/auth-client.ts";
 
 export const Route = createFileRoute("/forgot-password")({
 	component: ForgotPassword,
-	head: () => ({ meta: [{ title: "Reset your password | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Reset your password | Townsqr" }] }),
 });
 
 const back =

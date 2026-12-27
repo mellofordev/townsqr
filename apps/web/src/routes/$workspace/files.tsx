@@ -15,7 +15,7 @@ export const Route = createFileRoute("/$workspace/files")({
 			filesOptions(api, context.workspace),
 		),
 	component: FilesPage,
-	head: () => ({ meta: [{ title: "Files | TownSqr" }] }),
+	head: () => ({ meta: [{ title: "Files | Townsqr" }] }),
 });
 
 function FilesPage() {
