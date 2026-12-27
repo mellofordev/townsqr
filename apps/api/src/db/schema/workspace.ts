@@ -12,8 +12,6 @@ import {
 	modalities,
 	type NodeId,
 	nodeKinds,
-	nodeStatuses,
-	speechActs,
 } from "@townsqr/contract/ontology";
 import type { Mention } from "@townsqr/contract/posts";
 import { sql } from "drizzle-orm";
@@ -197,8 +195,6 @@ export const node = sqliteTable(
 			.references(() => entity.id),
 		modality: text("modality", { enum: modalities }).notNull(),
 		text: text("text").notNull(),
-		act: text("act", { enum: speechActs }),
-		status: text("status", { enum: nodeStatuses }),
 		weight: real("weight").notNull().default(0),
 		indexState: text("index_state", {
 			enum: ["pending", "indexed", "failed"],
@@ -215,7 +211,6 @@ export const node = sqliteTable(
 		index("node_post_idx").on(table.postId),
 		index("node_thread_idx").on(table.threadId),
 		index("node_author_idx").on(table.authorId, table.id),
-		index("node_status_idx").on(table.status, table.id),
 		index("node_index_state_idx").on(table.indexState, table.attempts),
 	],
 );
@@ -249,19 +244,11 @@ export const link = sqliteTable(
 			.notNull()
 			.references(() => node.id, { onDelete: "cascade" }),
 		type: text("type", { enum: linkTypes }).notNull(),
-		origin: text("origin", { enum: ["structural", "derived"] }).notNull(),
-		confidence: real("confidence").notNull().default(1),
-		model: text("model"),
-		state: text("state", { enum: ["active", "decayed"] })
-			.notNull()
-			.default("active"),
 		createdAt: timestampNow("created_at"),
-		confirmedAt: timestampNow("confirmed_at"),
 	},
 	(table) => [
 		primaryKey({ columns: [table.fromId, table.toId, table.type] }),
 		index("link_to_idx").on(table.toId, table.type),
-		index("link_decay_idx").on(table.origin, table.state, table.confirmedAt),
 	],
 );
 

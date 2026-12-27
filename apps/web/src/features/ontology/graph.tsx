@@ -1,13 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { type GraphEdge, relationLabel } from "@townsqr/client/ontology";
-import type { OntologyNode } from "@townsqr/contract/ontology";
+import { relationLabel } from "@townsqr/client/ontology";
+import type { OntologyNode, RelatedNode } from "@townsqr/contract/ontology";
 import { plainText } from "@townsqr/contract/rich-text";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { ontologyLink } from "#/lib/links.ts";
 import { cn } from "#/lib/utils.ts";
 import { useWorkspace } from "#/store/workspace.ts";
-import { KindIcon, StatusBadge } from "./node-item.tsx";
+import { KindIcon } from "./node-item.tsx";
 
 export function graphLimit(space: number) {
 	if (space < 355) return 5;
@@ -19,32 +19,23 @@ function position(index: number, count: number) {
 	return { x: 50 + Math.cos(angle) * 40, y: 50 + Math.sin(angle) * 40 };
 }
 
-const tones: Record<string, string> = {
-	answers: "stroke-emerald-500",
-	resolves: "stroke-emerald-500",
-	supersedes: "stroke-zinc-400",
-	contradicts: "stroke-rose-500",
-	duplicates: "stroke-amber-500",
-	follows_up: "stroke-blue-500",
-};
-
 function snippet(node: OntologyNode) {
 	const text = plainText(node.text) || "Attachment";
 	return text.length > 90 ? `${text.slice(0, 90)}…` : text;
 }
 
 function caption(
-	shown: GraphEdge[],
-	edges: GraphEdge[],
-	highlighted?: GraphEdge,
+	shown: RelatedNode[],
+	edges: RelatedNode[],
+	highlighted?: RelatedNode,
 ) {
 	if (highlighted)
-		return `${relationLabel(highlighted.type, highlighted.incoming)} · ${highlighted.node.author.name}: ${snippet(highlighted.node)}`;
+		return `${relationLabel(highlighted.relation, highlighted.incoming)} · ${highlighted.node.author.name}: ${snippet(highlighted.node)}`;
 	if (!shown.length)
-		return "No connections yet. Links appear as the workspace replies, answers and refers back.";
+		return "No connections yet. Links appear as people reply, refer back and discuss the same things.";
 	const total = edges.length > shown.length ? ` of ${edges.length}` : "";
 	const noun = edges.length === 1 ? "message" : "messages";
-	return `${shown.length}${total} connected ${noun} · dashed lines were inferred`;
+	return `${shown.length}${total} connected ${noun} · dashed lines are related conversations`;
 }
 
 export function NeighborhoodGraph({
@@ -53,7 +44,7 @@ export function NeighborhoodGraph({
 	limit,
 }: {
 	center: OntologyNode;
-	edges: GraphEdge[];
+	edges: RelatedNode[];
 	limit: number;
 }) {
 	const workspace = useWorkspace();
@@ -82,9 +73,11 @@ export function NeighborhoodGraph({
 									y2={point.y}
 									vectorEffect="non-scaling-stroke"
 									strokeWidth={edge.node.id === hover ? 2.5 : 1.5}
-									strokeDasharray={edge.derived ? "4 4" : undefined}
+									strokeDasharray={
+										edge.relation === "related" ? "4 4" : undefined
+									}
 									className={cn(
-										tones[edge.type] ?? "stroke-foreground/25",
+										"stroke-foreground/25",
 										hover && edge.node.id !== hover && "opacity-30",
 									)}
 								/>
@@ -105,7 +98,6 @@ export function NeighborhoodGraph({
 							<span className="min-w-0 flex-1 truncate font-semibold">
 								{center.author.name}
 							</span>
-							<StatusBadge status={center.status} />
 						</div>
 						<p className="mt-1.5 line-clamp-4 whitespace-pre-wrap [overflow-wrap:anywhere]">
 							{snippet(center)}
@@ -116,7 +108,7 @@ export function NeighborhoodGraph({
 					</div>
 					{shown.map((edge, i) => {
 						const point = position(i, shown.length);
-						const label = relationLabel(edge.type, edge.incoming);
+						const label = relationLabel(edge.relation, edge.incoming);
 						return (
 							<Link
 								key={edge.node.id}
@@ -129,12 +121,7 @@ export function NeighborhoodGraph({
 								style={{ left: `${point.x}%`, top: `${point.y}%` }}
 								className="group absolute grid -translate-x-1/2 -translate-y-1/2 justify-items-center rounded-full outline-none"
 							>
-								<span
-									className={cn(
-										"relative grid size-10 place-items-center rounded-full bg-popover shadow-[0_0_0_4px_var(--feed)] ring-1 ring-border group-hover:ring-2 group-hover:ring-foreground/40 group-focus-visible:ring-2 group-focus-visible:ring-ring",
-										edge.node.status === "superseded" && "opacity-60",
-									)}
-								>
+								<span className="relative grid size-10 place-items-center rounded-full bg-popover shadow-[0_0_0_4px_var(--feed)] ring-1 ring-border group-hover:ring-2 group-hover:ring-foreground/40 group-focus-visible:ring-2 group-focus-visible:ring-ring">
 									<Avatar
 										name={edge.node.author.name}
 										image={

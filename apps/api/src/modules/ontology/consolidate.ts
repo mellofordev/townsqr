@@ -1,15 +1,10 @@
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { AppEnv } from "#/core/env.ts";
 import { getCoreDb } from "#/db/client.ts";
-import { link, node, post } from "#/db/schema/workspace.ts";
+import { node, post } from "#/db/schema/workspace.ts";
 import type { WorkspaceScope } from "#/engine/scope.ts";
 import { runAll, type WorkspaceDb } from "#/engine/storage.ts";
-import {
-	decayLinks,
-	purgeVectors,
-	refreshStatus,
-	staleAfter,
-} from "./ingest.ts";
+import { purgeVectors } from "./ingest.ts";
 import { mentionedUsers, nodeIdsFor, nodeStatements } from "./materialize.ts";
 
 const batchSize = 100;
@@ -70,8 +65,7 @@ function refreshWeights(db: WorkspaceDb) {
 			weight: sql`
 				(select count(*) from ${post} r where r.parent_id = ${node.postId})
 				+ (select count(*) from reaction x where x.post_id = ${node.postId})
-				+ (select count(*) from link l where l.to_id = ${node.id}
-					and l.origin = 'derived' and l.state = 'active' and l.type <> 'similar')`,
+				+ (select count(*) from link l where l.to_id = ${node.id} and l.type = 'links_to')`,
 		})
 		.where(
 			and(
@@ -94,19 +88,6 @@ export async function consolidateWorkspace({
 	const adopted = await adoptPosts(env, db, organizationId);
 	const retry = await retryable(db);
 	await index([...new Set([...adopted, ...retry])]);
-	const decayed = await decayLinks(db).returning({ id: link.toId });
-	const aging = await db
-		.select({ id: node.id })
-		.from(node)
-		.where(
-			and(
-				eq(node.status, "open_question"),
-				lt(node.createdAt, new Date(Date.now() - staleAfter)),
-			),
-		)
-		.limit(500);
-	const recheck = [...decayed, ...aging].map((row) => row.id);
-	if (recheck.length) await refreshStatus(db, [...new Set(recheck)]);
 	await refreshWeights(db);
 	await purgeVectors(env, db);
 }

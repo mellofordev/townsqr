@@ -1,15 +1,14 @@
 import type { ChannelId } from "@townsqr/contract/model";
 import type {
 	NodeId,
+	OntologyConnections,
 	OntologyContext,
 	OntologyFilters,
-	OntologyLink,
-	OntologyNeighborhood,
 	OntologyNode,
 	OntologySearchInput,
-	OntologyTriage,
 	RelatedNode,
 } from "@townsqr/contract/ontology";
+import { plainText } from "@townsqr/contract/rich-text";
 import { and, desc, eq, inArray, ne, or, type SQL, sql } from "drizzle-orm";
 import { getEnv } from "#/core/env.ts";
 import { appError } from "#/core/errors.ts";
@@ -17,6 +16,7 @@ import {
 	channelMember,
 	link,
 	node,
+	nodeChunk,
 	nodeMention,
 	organizationChannel,
 	readState,
@@ -33,6 +33,12 @@ import {
 
 const pageSize = 30;
 const day = 24 * 60 * 60 * 1000;
+const relatedLimit = 8;
+const candidateLimit = 50;
+const textSimilarity = 0.6;
+const mediaSimilarity = 0.7;
+const keywordOverlap = 0.15;
+const minOverlapWords = 3;
 
 function filterConditions(filters: OntologyFilters) {
 	return and(
@@ -44,16 +50,18 @@ function filterConditions(filters: OntologyFilters) {
 				)
 			: undefined,
 		filters.kinds?.length ? inArray(node.kind, filters.kinds) : undefined,
-		filters.status ? eq(node.status, filters.status) : undefined,
 	);
 }
 
-function ftsExpression(query: string) {
-	const words = query
+function searchWords(text: string) {
+	const words = text
 		.split(/\s+/u)
-		.filter((word) => [...word].length >= 3)
-		.slice(0, 12);
-	if (!words.length) return null;
+		.map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, ""))
+		.filter((word) => [...word].length >= 3);
+	return [...new Set(words)];
+}
+
+function matchAny(words: string[]) {
 	return words.map((word) => `"${word.replaceAll('"', '""')}"`).join(" OR ");
 }
 
@@ -63,7 +71,7 @@ async function keywordCandidates(
 	conditions: SQL | undefined,
 	limit: number,
 ) {
-	const expression = ftsExpression(query);
+	const expression = matchAny(searchWords(query).slice(0, 12));
 	const where = and(readableNode(scope.workspace), conditions);
 	if (!expression) {
 		const rows = await scope.db
@@ -78,7 +86,7 @@ async function keywordCandidates(
 		select ${node.id} as id from node_fts
 		join ${node} on ${node.ftsId} = node_fts.rowid
 		where node_fts match ${expression} ${where ? sql`and ${where}` : sql``}
-		order by bm25(node_fts) limit ${limit}
+		order by bm25(node_fts), ${node.createdAt} desc limit ${limit}
 	`);
 	return rows.map((row) => row.id);
 }
@@ -106,13 +114,45 @@ async function vectorCandidates(
 	}
 }
 
-const statusFactor: Record<string, number> = {
-	decision: 1.25,
-	open_question: 1.1,
-	answered: 1.05,
-	stale: 0.85,
-	superseded: 0.6,
-};
+// Reciprocal rank fusion, tilted toward discussed messages. The recency factor
+// is smaller than one rank step, so age settles near-ties and nothing more.
+async function fuse(
+	scope: WorkspaceScope,
+	lists: NodeId[][],
+	conditions: SQL | undefined,
+) {
+	const fused = new Map<NodeId, number>();
+	for (const list of lists)
+		for (const [index, id] of list.entries())
+			fused.set(id, (fused.get(id) ?? 0) + 1 / (60 + index));
+	if (!fused.size) return [];
+	const rows = await scope.db
+		.select({
+			id: node.id,
+			threadId: node.threadId,
+			weight: node.weight,
+			createdAt: node.createdAt,
+		})
+		.from(node)
+		.where(
+			and(
+				sql`${node.id} in (select value from json_each(${JSON.stringify([...fused.keys()])}))`,
+				readableNode(scope.workspace),
+				conditions,
+			),
+		);
+	const now = Date.now();
+	return rows
+		.map(({ id, threadId, weight, createdAt }) => ({
+			id,
+			threadId,
+			score:
+				(fused.get(id) ?? 0) *
+				(1 + 0.15 * Math.log1p(weight)) *
+				(1 + 0.015 * 2 ** ((createdAt.getTime() - now) / (30 * day))),
+		}))
+		.sort((a, b) => b.score - a.score);
+}
 
 async function rank(
 	scope: WorkspaceScope,
@@ -124,32 +164,8 @@ async function rank(
 		keywordCandidates(scope, query, conditions, limit * 2),
 		vectorCandidates(scope, query, Math.min(100, limit * 3)),
 	]);
-	const fused = new Map<NodeId, number>();
-	for (const list of [keyword, semantic ?? []])
-		for (const [index, id] of list.entries())
-			fused.set(id, (fused.get(id) ?? 0) + 1 / (60 + index));
-	if (!fused.size) return { ranked: [], semantic: semantic !== null };
-	const rows = await scope.db
-		.select({ id: node.id, status: node.status, weight: node.weight })
-		.from(node)
-		.where(
-			and(
-				sql`${node.id} in (select value from json_each(${JSON.stringify([...fused.keys()])}))`,
-				readableNode(scope.workspace),
-				conditions,
-			),
-		);
-	const ranked = rows
-		.map((row) => ({
-			id: row.id,
-			score:
-				(fused.get(row.id) ?? 0) *
-				(statusFactor[row.status ?? ""] ?? 1) *
-				(1 + 0.15 * Math.log1p(row.weight)),
-		}))
-		.sort((a, b) => b.score - a.score)
-		.slice(0, limit);
-	return { ranked, semantic: semantic !== null };
+	const ranked = await fuse(scope, [keyword, semantic ?? []], conditions);
+	return { ranked: ranked.slice(0, limit), semantic: semantic !== null };
 }
 
 export async function search(
@@ -209,15 +225,9 @@ async function requireNode(scope: WorkspaceScope, nodeId: NodeId) {
 	return item;
 }
 
-async function visibleLinks(scope: WorkspaceScope, nodeId: NodeId) {
+async function linkedNodes(scope: WorkspaceScope, nodeId: NodeId) {
 	const rows = await scope.db
-		.select({
-			from: link.fromId,
-			to: link.toId,
-			type: link.type,
-			origin: link.origin,
-			confidence: link.confidence,
-		})
+		.select({ id: node.id, relation: link.type, to: link.toId })
 		.from(link)
 		.innerJoin(
 			node,
@@ -226,68 +236,144 @@ async function visibleLinks(scope: WorkspaceScope, nodeId: NodeId) {
 		.where(
 			and(
 				or(eq(link.fromId, nodeId), eq(link.toId, nodeId)),
-				eq(link.state, "active"),
 				readableNode(scope.workspace),
 			),
 		)
-		.orderBy(desc(link.confidence), desc(link.createdAt))
+		.orderBy(desc(link.createdAt))
 		.limit(60);
-	return rows satisfies OntologyLink[];
+	return rows.map(({ id, relation, to }) => ({
+		id,
+		relation,
+		incoming: to === nodeId,
+	}));
 }
 
-export async function neighborhood(
-	scope: WorkspaceScope,
-	nodeId: NodeId,
-): Promise<OntologyNeighborhood> {
-	const [center, links] = await Promise.all([
-		requireNode(scope, nodeId),
-		visibleLinks(scope, nodeId),
-	]);
-	const others = [
-		...new Set(links.map((l) => (l.from === nodeId ? l.to : l.from))),
-	];
-	return { node: center, neighbors: await hydrate(scope, others), links };
+// A message's own BM25 score is the best its words can do, so another message's
+// share of it says how much of the distinctive wording they have in common.
+async function sharedWording(scope: WorkspaceScope, center: OntologyNode) {
+	const text = center.mentions.reduce(
+		(body, person) => body.replaceAll(`@${person.name}`, " "),
+		plainText(center.text),
+	);
+	const words = searchWords(text)
+		.filter((word) => [...word].length >= 4)
+		.sort((a, b) => b.length - a.length)
+		.slice(0, 24);
+	if (words.length < minOverlapWords) return [];
+	const expression = matchAny(words);
+	const readable = readableNode(scope.workspace);
+	const rows = await scope.db.all<{ id: NodeId }>(sql`
+		with own as (
+			select bm25(node_fts) as score from node_fts
+			where node_fts match ${expression}
+				and rowid = (select ${node.ftsId} from ${node} where ${node.id} = ${center.id})
+		)
+		select ${node.id} as id from node_fts
+		join ${node} on ${node.ftsId} = node_fts.rowid
+		where node_fts match ${expression}
+			and ${node.threadId} <> ${center.threadId}
+			and bm25(node_fts) <= (select score from own) * ${keywordOverlap}
+			${readable ? sql`and ${readable}` : sql``}
+		order by bm25(node_fts), ${node.createdAt} desc limit ${candidateLimit}
+	`);
+	return rows.map((row) => row.id);
 }
 
-export async function triage(
+async function sharedMeaning(
 	scope: WorkspaceScope,
-	nodeId: NodeId,
-): Promise<OntologyTriage> {
-	const [center, links] = await Promise.all([
-		requireNode(scope, nodeId),
-		visibleLinks(scope, nodeId),
-	]);
-	const related = new Map<NodeId, Omit<RelatedNode, "node"> & { id: NodeId }>();
-	for (const item of links) {
-		if (item.type === "attaches") continue;
-		const incoming = item.to === nodeId;
-		const id = incoming ? item.from : item.to;
-		if (!related.has(id))
-			related.set(id, {
-				id,
-				relation: item.type,
-				incoming,
-				confidence: item.confidence,
-			});
+	center: OntologyNode,
+	minimum: number,
+) {
+	const vectors = vectorStore(getEnv());
+	const chunk = await scope.db
+		.select({ id: nodeChunk.vectorId })
+		.from(nodeChunk)
+		.where(eq(nodeChunk.nodeId, center.id))
+		.orderBy(nodeChunk.vectorId)
+		.get();
+	if (!vectors || !chunk) return [];
+	try {
+		const [values, channelIds] = await Promise.all([
+			vectors.valuesOf(chunk.id),
+			readableChannelIds(scope),
+		]);
+		if (!values) return [];
+		const matches = await vectors.query(scope.workspace.id, values, {
+			topK: candidateLimit,
+			channelIds,
+		});
+		return matches
+			.filter((match) => match.score >= minimum)
+			.sort((a, b) => b.score - a.score)
+			.map((match) => match.nodeId);
+	} catch (error) {
+		console.warn("Semantic relations failed", error);
+		return [];
 	}
-	if (related.size < 8 && center.text.trim()) {
-		const { ranked } = await rank(
-			scope,
-			center.text.slice(0, 200),
-			ne(node.threadId, center.threadId),
-			8,
+}
+
+// Replies already connect a thread, so this looks for other conversations and
+// takes the closest message from each.
+async function relatedElsewhere(scope: WorkspaceScope, center: OntologyNode) {
+	const media = /^(image|video)\//.test(center.attachment?.preview ?? "");
+	const lists = await Promise.all([
+		media ? [] : sharedWording(scope, center),
+		sharedMeaning(scope, center, media ? mediaSimilarity : textSimilarity),
+	]);
+	const ranked = await fuse(scope, lists, ne(node.threadId, center.threadId));
+	const threads = new Map<string, NodeId>();
+	for (const { id, threadId } of ranked)
+		if (!threads.has(threadId)) threads.set(threadId, id);
+	return [...threads.values()].slice(0, relatedLimit);
+}
+
+function peopleIn(related: RelatedNode[], center: OntologyNode) {
+	const people = new Map<
+		string,
+		{ person: OntologyNode["author"]; n: number }
+	>();
+	for (const { node: item } of related) {
+		if (item.author.id === center.author.id || item.author.memberId === null)
+			continue;
+		const entry = people.get(item.author.id) ?? { person: item.author, n: 0 };
+		entry.n += 1;
+		people.set(item.author.id, entry);
+	}
+	return [...people.values()]
+		.sort((a, b) => b.n - a.n)
+		.slice(0, 5)
+		.map((entry) => entry.person);
+}
+
+export async function connections(
+	scope: WorkspaceScope,
+	nodeId: NodeId,
+): Promise<OntologyConnections> {
+	const center = await requireNode(scope, nodeId);
+	const [linked, elsewhere] = await Promise.all([
+		linkedNodes(scope, nodeId),
+		relatedElsewhere(scope, center),
+	]);
+	const pick = (relation: RelatedNode["relation"], incoming?: boolean) =>
+		linked.filter(
+			(item) =>
+				item.relation === relation &&
+				(incoming === undefined || item.incoming === incoming),
 		);
-		const top = ranked[0]?.score ?? 1;
-		for (const item of ranked)
-			if (item.id !== nodeId && !related.has(item.id))
-				related.set(item.id, {
-					id: item.id,
-					relation: "similar",
-					incoming: false,
-					confidence: Math.round((item.score / top) * 100) / 100,
-				});
-	}
-	const items = [...related.values()].slice(0, 12);
+	const ordered = [
+		...pick("links_to"),
+		...pick("reply_to", false),
+		...elsewhere.map((id) => ({
+			id,
+			relation: "related" as const,
+			incoming: false,
+		})),
+		...pick("reply_to", true),
+		...pick("attaches"),
+	];
+	const items = ordered.filter(
+		(item, i) => ordered.findIndex((other) => other.id === item.id) === i,
+	);
 	const nodes = new Map(
 		(
 			await hydrate(
@@ -296,34 +382,11 @@ export async function triage(
 			)
 		).map((item) => [item.id, item]),
 	);
-	const result = items.flatMap(({ id, ...rest }) => {
+	const related = items.flatMap(({ id, relation, incoming }) => {
 		const item = nodes.get(id);
-		return item ? [{ node: item, ...rest }] : [];
+		return item ? [{ node: item, relation, incoming }] : [];
 	});
-	const people = new Map<
-		string,
-		{ person: OntologyNode["author"]; n: number }
-	>();
-	for (const { node: item, relation, incoming } of result) {
-		if (item.author.id === center.author.id || item.author.memberId === null)
-			continue;
-		const weight =
-			(incoming && (relation === "answers" || relation === "resolves")) ||
-			item.status === "decision"
-				? 3
-				: 1;
-		const entry = people.get(item.author.id) ?? { person: item.author, n: 0 };
-		entry.n += weight;
-		people.set(item.author.id, entry);
-	}
-	return {
-		node: center,
-		related: result,
-		people: [...people.values()]
-			.sort((a, b) => b.n - a.n)
-			.slice(0, 5)
-			.map((entry) => entry.person),
-	};
+	return { node: center, related, people: peopleIn(related, center) };
 }
 
 // A source qualifies for an audience channel when everyone who can read the
@@ -384,24 +447,7 @@ export async function context(
 		limit,
 	);
 	const ids = ranked.map((item) => item.id);
-	const [nodes, superseding] = await Promise.all([
-		hydrate(scope, ids),
-		ids.length
-			? scope.db
-					.select({ target: link.toId, by: link.fromId })
-					.from(link)
-					.innerJoin(node, eq(node.id, link.fromId))
-					.where(
-						and(
-							eq(link.type, "supersedes"),
-							eq(link.state, "active"),
-							sql`${link.toId} in (select value from json_each(${JSON.stringify(ids)}))`,
-							readableNode(scope.workspace),
-							audience,
-						),
-					)
-			: [],
-	]);
+	const nodes = await hydrate(scope, ids);
 	const threadIds = [...new Set(nodes.map((item) => item.threadId))];
 	const threadRows = threadIds.length
 		? await scope.db
@@ -432,8 +478,6 @@ export async function context(
 		items: nodes.map((item) => ({
 			node: item,
 			score: scores.get(item.id) ?? 0,
-			supersededBy:
-				superseding.find((row) => row.target === item.id)?.by ?? null,
 			thread: threadRows
 				.filter((row) => row.threadId === item.threadId && row.id !== item.id)
 				.slice(-6)
@@ -455,57 +499,36 @@ export async function catchUp(scope: WorkspaceScope) {
 			.get(),
 		personFor(scope),
 	]);
-	const now = Date.now();
-	const since = seen?.seenAt ?? new Date(now - 7 * day);
-	const readable = readableNode(workspace);
-	const notMine = me ? ne(node.authorId, me) : undefined;
-	const select = (where: SQL | undefined, limit: number) =>
-		db
-			.select({ id: node.id })
-			.from(node)
-			.where(and(readable, notMine, ne(node.kind, "artifact"), where))
-			.orderBy(desc(node.createdAt))
-			.limit(limit);
-	const [forYou, openQuestions, decisions] = await Promise.all([
-		me
-			? select(
+	const since = seen?.seenAt ?? new Date(Date.now() - 7 * day);
+	const rows = me
+		? await db
+				.select({ id: node.id })
+				.from(node)
+				.where(
 					and(
+						readableNode(workspace),
+						ne(node.authorId, me),
+						ne(node.kind, "artifact"),
 						sql`${node.createdAt} > ${since.getTime()}`,
 						or(
 							sql`exists (select 1 from ${nodeMention} where ${nodeMention.nodeId} = ${node.id} and ${nodeMention.personId} = ${me})`,
 							sql`${node.threadId} in (select mine.thread_id from ${node} mine where mine.author_id = ${me})`,
 							sql`exists (select 1 from ${link} join ${node} mine on mine.id = ${link.toId}
 								where ${link.fromId} = ${node.id} and mine.author_id = ${me}
-									and ${link.type} in ('answers', 'resolves', 'follows_up', 'contradicts'))`,
+									and ${link.type} = 'links_to')`,
 						),
 					),
-					20,
 				)
-			: [],
-		select(
-			and(
-				eq(node.status, "open_question"),
-				sql`${node.createdAt} > ${now - 14 * day}`,
-			),
-			10,
+				.orderBy(desc(node.createdAt))
+				.limit(20)
+		: [];
+	return {
+		since,
+		forYou: await hydrate(
+			scope,
+			rows.map((row) => row.id),
 		),
-		select(
-			and(
-				eq(node.status, "decision"),
-				sql`${node.createdAt} > ${since.getTime()}`,
-			),
-			10,
-		),
-	]);
-	const [a, b, c] = await Promise.all(
-		[forYou, openQuestions, decisions].map((rows) =>
-			hydrate(
-				scope,
-				rows.map((row) => row.id),
-			),
-		),
-	);
-	return { since, forYou: a ?? [], openQuestions: b ?? [], decisions: c ?? [] };
+	};
 }
 
 export async function markSeen(scope: WorkspaceScope) {

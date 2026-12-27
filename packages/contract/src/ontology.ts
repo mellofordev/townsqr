@@ -13,33 +13,9 @@ export const personId = z.uuid().brand<"PersonId">();
 export type PersonId = z.infer<typeof personId>;
 export const entityTypes = ["person"] as const;
 
-export const nodeStatuses = [
-	"open_question",
-	"answered",
-	"decision",
-	"superseded",
-	"stale",
-] as const;
-export const nodeStatus = z.enum(nodeStatuses);
-export type NodeStatus = z.infer<typeof nodeStatus>;
-export const speechActs = ["question", "decision", "info"] as const;
-export type SpeechAct = (typeof speechActs)[number];
-
-export const structuralLinks = ["reply_to", "attaches", "links_to"] as const;
-export const derivedLinks = [
-	"answers",
-	"resolves",
-	"supersedes",
-	"duplicates",
-	"contradicts",
-	"follows_up",
-	"similar",
-] as const;
-export const linkTypes = [...structuralLinks, ...derivedLinks] as const;
-export const linkType = z.enum(linkTypes);
-export type LinkType = z.infer<typeof linkType>;
-export type DerivedLinkType = (typeof derivedLinks)[number];
-export const linkOrigin = z.enum(["structural", "derived"]);
+export const linkTypes = ["reply_to", "attaches", "links_to"] as const;
+export const relation = z.enum([...linkTypes, "related"]);
+export type Relation = z.infer<typeof relation>;
 
 export const person = z.object({
 	id: personId,
@@ -54,7 +30,6 @@ export const ontologyNode = z.object({
 	kind: nodeKind,
 	text: z.string(),
 	createdAt: z.date(),
-	status: nodeStatus.nullable(),
 	postId,
 	threadId: postId,
 	channel: z.object({ id: channelId, name: z.string(), slug: z.string() }),
@@ -64,15 +39,6 @@ export const ontologyNode = z.object({
 });
 export type OntologyNode = z.infer<typeof ontologyNode>;
 
-export const ontologyLink = z.object({
-	from: nodeId,
-	to: nodeId,
-	type: linkType,
-	origin: linkOrigin,
-	confidence: z.number(),
-});
-export type OntologyLink = z.infer<typeof ontologyLink>;
-
 const query = z.string().trim().max(200);
 
 export const ontologySearchInput = workspaceTarget.extend({
@@ -80,7 +46,6 @@ export const ontologySearchInput = workspaceTarget.extend({
 	channelId: channelId.optional(),
 	personId: personId.optional(),
 	kinds: nodeKind.array().max(nodeKinds.length).optional(),
-	status: nodeStatus.optional(),
 	before: nodeId.optional(),
 });
 export type OntologySearchInput = z.infer<typeof ontologySearchInput>;
@@ -97,12 +62,20 @@ export const ontologySearchResult = z.object({
 export type OntologySearchResult = z.infer<typeof ontologySearchResult>;
 
 export const ontologyNodeInput = workspaceTarget.extend({ nodeId });
-export const ontologyNeighborhood = z.object({
+// `related` nodes come from retrieval and have no stored link. `incoming` means
+// the other node points at this one, for example a reply to it.
+export const relatedNode = z.object({
 	node: ontologyNode,
-	neighbors: ontologyNode.array(),
-	links: ontologyLink.array(),
+	relation,
+	incoming: z.boolean(),
 });
-export type OntologyNeighborhood = z.infer<typeof ontologyNeighborhood>;
+export type RelatedNode = z.infer<typeof relatedNode>;
+export const ontologyConnections = z.object({
+	node: ontologyNode,
+	related: relatedNode.array(),
+	people: person.array(),
+});
+export type OntologyConnections = z.infer<typeof ontologyConnections>;
 
 // A context pack for an agent or a reader. When an audience channel is set,
 // every source is also readable by everyone who can read that channel.
@@ -115,7 +88,6 @@ export const contextItem = z.object({
 	node: ontologyNode,
 	score: z.number(),
 	thread: ontologyNode.array(),
-	supersededBy: nodeId.nullable(),
 });
 export const ontologyContext = z.object({
 	question: z.string(),
@@ -124,26 +96,8 @@ export const ontologyContext = z.object({
 });
 export type OntologyContext = z.infer<typeof ontologyContext>;
 
-// `incoming` means the related node points at the triaged node, for example
-// a reply that answers it.
-export const relatedNode = z.object({
-	node: ontologyNode,
-	relation: linkType,
-	incoming: z.boolean(),
-	confidence: z.number(),
-});
-export type RelatedNode = z.infer<typeof relatedNode>;
-export const ontologyTriage = z.object({
-	node: ontologyNode,
-	related: relatedNode.array(),
-	people: person.array(),
-});
-export type OntologyTriage = z.infer<typeof ontologyTriage>;
-
 export const ontologyCatchUp = z.object({
 	since: z.date(),
 	forYou: ontologyNode.array(),
-	openQuestions: ontologyNode.array(),
-	decisions: ontologyNode.array(),
 });
 export type OntologyCatchUp = z.infer<typeof ontologyCatchUp>;

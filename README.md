@@ -45,9 +45,9 @@ Use HTTPS or localhost. [How a Town works](docs/town.md) walks through the Durab
 
 The Ontology UI is temporarily hidden. Direct links return to the workspace feed. Indexing and permission checks continue in the background. Set `VITE_ENABLE_ONTOLOGY=true` in the web build environment and rebuild or restart Vite to restore the UI.
 
-Ontology is the workspace's memory. Every post, reply, file and Town in a channel becomes a node as soon as it is sent. Nobody tags or curates anything. Nodes link to each other: replies, attached files and pasted post links connect immediately, and the Worker later infers which messages answer, resolve, supersede, duplicate, contradict or follow up on earlier ones. Questions show as **Open question**, **Answered** or **Unanswered** after two weeks. Decisions show as **Decision** until a later message replaces them.
+Ontology is the workspace's memory. Every post, reply, file and Town in a channel becomes a node as soon as it is sent. Nobody tags or curates anything. Nodes link to each other: replies, attached files and pasted post links connect immediately, and opening a message finds related conversations in other threads by shared wording and meaning. No language model labels messages.
 
-Choose **Ontology** in the sidebar to catch up. **For you** lists replies in your threads, mentions and answers to your questions since your last visit. **Open questions** and **Decisions** show what the team still needs and what it settled. Search finds messages and files by keyword in any language, and by meaning when embeddings are configured. Select a result to see the messages connected to it, who can help and the original discussion.
+Choose **Ontology** in the sidebar to catch up. **For you** lists replies in your threads, mentions and links to your messages since your last visit. Search finds messages and files by keyword in any language, and by meaning when embeddings are configured. Select a result to see the messages connected to it, who can help and the original discussion.
 
 Restricted channels stay restricted. You only see nodes, links and suggestions from channels you can open. Owners and admins see everything. DMs are never part of Ontology.
 
@@ -120,6 +120,6 @@ wrangler vectorize create townsqr-knowledge --dimensions=768 --metric=cosine
 wrangler vectorize create-metadata-index townsqr-knowledge --property-name=channel_id --type=string
 ```
 
-The deployment config adds the `AI` and `KNOWLEDGE_INDEX` bindings. Locally there is no Workers AI or Vectorize simulation, so `bun run dev` indexes with keyword search and simple question and decision heuristics.
+The deployment config adds the `AI` and `KNOWLEDGE_INDEX` bindings. Locally there is no Workers AI or Vectorize simulation, so `bun run dev` relates and searches messages by keyword only.
 
 The [storage guide](docs/storage.md#remote-setup) covers the core database and runner credentials. The deployment runner generates the remote configuration. Leave the checked-in configuration local. For each release, run `bun run db:migrate:remote` followed by `bun run deploy`.

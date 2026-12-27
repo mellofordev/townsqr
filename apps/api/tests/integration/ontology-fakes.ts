@@ -1,13 +1,17 @@
 import type { AiBinding, AppEnv } from "#/core/env.ts";
 
 const dims = 768;
-const prefixes = ["title: none | text: ", "task: search result | query: "];
 
 function words(text: string) {
-	let value = text;
-	for (const prefix of prefixes)
-		if (value.startsWith(prefix)) value = value.slice(prefix.length);
-	return value.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+	return (
+		text
+			.replace(
+				/^title: (?:none )?|^task: search result \| query: |\| text: /g,
+				"",
+			)
+			.toLowerCase()
+			.match(/[\p{L}\p{N}]{3,}/gu) ?? []
+	);
 }
 
 function hash(word: string) {
@@ -31,29 +35,12 @@ export function fakeAi(calls: Call[] = []): AiBinding {
 	return {
 		async run(model, input) {
 			calls.push({ model, input });
-			if (model.includes("embeddinggemma")) {
-				const texts = Array.isArray(input.input)
-					? (input.input as string[])
-					: (input.messages as unknown[]).map((_, i) => `media item ${i}`);
-				return {
-					data: texts.map((text, index) => ({ index, embedding: embed(text) })),
-				};
-			}
-			const messages = input.messages as { content: string }[];
-			const prompt = messages.at(-1)?.content ?? "";
-			const [subjectPart, ...candidateParts] =
-				prompt.split(/\n\nCANDIDATE \d+:\n/);
-			const subject = (subjectPart ?? "").replace(/^SUBJECT:\n/, "");
-			let act = subject.includes("?") ? "question" : "info";
-			if (/decided/i.test(subject)) act = "decision";
-			const links = candidateParts.map((candidate, index) => {
-				if (/^answer/i.test(subject) && candidate.includes("?"))
-					return { candidate: index, relation: "answers", confidence: 0.9 };
-				if (/instead/i.test(subject) && /decided/i.test(candidate))
-					return { candidate: index, relation: "supersedes", confidence: 0.9 };
-				return { candidate: index, relation: "none", confidence: 0.1 };
-			});
-			return { response: { act, links } };
+			const texts = Array.isArray(input.input)
+				? (input.input as string[])
+				: (input.messages as unknown[]).map((_, i) => `media item ${i}`);
+			return {
+				data: texts.map((text, index) => ({ index, embedding: embed(text) })),
+			};
 		},
 	};
 }
@@ -94,6 +81,9 @@ export function fakeIndex() {
 				.sort((a, b) => b.score - a.score)
 				.slice(0, options.topK ?? 5);
 			return { matches, count: matches.length };
+		},
+		async getByIds(ids: string[]) {
+			return ids.flatMap((id) => vectors.get(id) ?? []);
 		},
 		async deleteByIds(ids: string[]) {
 			for (const id of ids) vectors.delete(id);

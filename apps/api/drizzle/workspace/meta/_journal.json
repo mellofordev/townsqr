@@ -71,6 +71,13 @@
       "when": 1798349594263,
       "tag": "0009_clear_deleted_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798391107913,
+      "tag": "0010_ontology_retrieval",
+      "breakpoints": true
     }
   ]
 }

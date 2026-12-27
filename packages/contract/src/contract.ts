@@ -40,13 +40,12 @@ import {
 } from "./notifications.ts";
 import {
 	ontologyCatchUp,
+	ontologyConnections,
 	ontologyContext,
 	ontologyContextInput,
-	ontologyNeighborhood,
 	ontologyNodeInput,
 	ontologySearchInput,
 	ontologySearchResult,
-	ontologyTriage,
 } from "./ontology.ts";
 import {
 	feed,
@@ -145,9 +144,8 @@ export const contract = {
 	},
 	ontology: {
 		search: oc.input(ontologySearchInput).output(ontologySearchResult),
-		node: oc.input(ontologyNodeInput).output(ontologyNeighborhood),
+		node: oc.input(ontologyNodeInput).output(ontologyConnections),
 		context: oc.input(ontologyContextInput).output(ontologyContext),
-		triage: oc.input(ontologyNodeInput).output(ontologyTriage),
 		catchUp: oc.input(workspaceTarget).output(ontologyCatchUp),
 		markSeen: oc.input(workspaceTarget).output(z.void()),
 	},
