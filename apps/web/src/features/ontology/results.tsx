@@ -25,26 +25,6 @@ export function NodeList({
 	);
 }
 
-function Section({
-	title,
-	nodes,
-	empty,
-}: {
-	title: string;
-	nodes: OntologyNode[];
-	empty: string;
-}) {
-	return (
-		<section aria-label={title} className="min-w-0">
-			<h2 className="px-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-				{title}
-				<span className="ml-1.5 tabular-nums">{nodes.length || ""}</span>
-			</h2>
-			<NodeList nodes={nodes} empty={empty} />
-		</section>
-	);
-}
-
 export function CatchUp({ data }: { data: OntologyCatchUp }) {
 	return (
 		<div className="mx-auto grid w-full max-w-2xl gap-6 px-2 py-4">
@@ -57,21 +37,13 @@ export function CatchUp({ data }: { data: OntologyCatchUp }) {
 					minute: "2-digit",
 				})}
 			</p>
-			<Section
-				title="For you"
-				nodes={data.forYou}
-				empty="Nothing new in your threads or mentions."
-			/>
-			<Section
-				title="Open questions"
-				nodes={data.openQuestions}
-				empty="No unanswered questions in the last two weeks."
-			/>
-			<Section
-				title="Decisions"
-				nodes={data.decisions}
-				empty="No new decisions."
-			/>
+			<section aria-label="For you" className="min-w-0">
+				<h2 className="px-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+					For you
+					<span className="ml-1.5 tabular-nums">{data.forYou.length}</span>
+				</h2>
+				<NodeList nodes={data.forYou} />
+			</section>
 		</div>
 	);
 }

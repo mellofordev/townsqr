@@ -1,34 +1,21 @@
-import type { PostId } from "@townsqr/contract/model";
-import type {
-	DerivedLinkType,
-	NodeId,
-	SpeechAct,
-} from "@townsqr/contract/ontology";
-import { and, eq, inArray, lt, ne, notInArray, sql } from "drizzle-orm";
+import type { NodeId } from "@townsqr/contract/ontology";
+import { plainText } from "@townsqr/contract/rich-text";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { AppEnv } from "#/core/env.ts";
-import { link, node, nodeChunk, post } from "#/db/schema/workspace.ts";
-import { runAll, type WorkspaceDb } from "#/engine/storage.ts";
+import { node, nodeChunk, post } from "#/db/schema/workspace.ts";
+import type { WorkspaceDb } from "#/engine/storage.ts";
 import {
-	type Candidate,
 	type Embedder,
 	embedder,
-	heuristicAct,
-	type Labeler,
-	labeler,
-	labelModel,
 	type VectorStore,
 	vectorId,
 	vectorModel,
 	vectorStore,
 } from "./models.ts";
 
-const day = 24 * 60 * 60 * 1000;
-export const staleAfter = 14 * day;
 const chunkSize = 4000;
+const maxTitleLength = 200;
 const maxMediaBytes = 10 * 1024 * 1024;
-const relateThreshold = 0.5;
-const similarThreshold = 0.8;
-const mediaSimilarThreshold = 0.7;
 
 function chunks(text: string) {
 	const trimmed = text.trim();
@@ -39,43 +26,25 @@ function chunks(text: string) {
 	return parts;
 }
 
-type Row = {
-	id: NodeId;
-	postId: PostId;
-	kind: string;
-	modality: string;
-	text: string;
-	channelId: string;
-	authorId: string;
-	createdAt: Date;
-};
-
-type Derived = { id: NodeId; type: DerivedLinkType; confidence: number };
-
-type Services = {
-	embed: Embedder | null;
-	vectors: VectorStore | null;
-	label: Labeler | null;
-};
+type Row = Pick<
+	typeof node.$inferSelect,
+	"id" | "postId" | "threadId" | "kind" | "modality" | "text" | "channelId"
+>;
 
 async function storeVectors(
 	db: WorkspaceDb,
-	services: Services,
+	vectors: VectorStore,
 	organizationId: string,
 	row: Row,
 	values: number[][],
 ) {
-	const { vectors } = services;
-	if (!vectors) return;
-	const ids = values.map((_, i) => vectorId(row.id, i));
-	await vectors.upsert(
-		organizationId,
-		values.map((v, i) => ({
-			id: ids[i] ?? vectorId(row.id, i),
-			values: v,
-			channelId: row.channelId,
-		})),
-	);
+	const items = values.map((v, i) => ({
+		id: vectorId(row.id, i),
+		values: v,
+		channelId: row.channelId,
+	}));
+	const ids = items.map((item) => item.id);
+	await vectors.upsert(organizationId, items);
 	const stale = await db
 		.select({ id: nodeChunk.vectorId })
 		.from(nodeChunk)
@@ -95,183 +64,46 @@ async function storeVectors(
 	});
 }
 
-async function candidatesFor(
-	db: WorkspaceDb,
-	row: Row,
-	neighborIds: NodeId[],
-	parentId: NodeId | undefined,
-) {
-	const ids = [...new Set([...(parentId ? [parentId] : []), ...neighborIds])];
-	if (!ids.length) return [];
-	const rows = await db
-		.select({
-			id: node.id,
-			text: node.text,
-			act: node.act,
-			authorId: node.authorId,
-		})
-		.from(node)
-		.where(
-			and(
-				inArray(node.id, ids),
-				ne(node.id, row.id),
-				inArray(node.kind, ["post", "reply"]),
-				sql`(${node.createdAt}, ${node.id}) <= (${row.createdAt.getTime()}, ${row.id})`,
-			),
-		);
-	return ids.flatMap((id) => rows.filter((r) => r.id === id));
-}
-
-async function parentOf(db: WorkspaceDb, id: NodeId) {
-	const row = await db
-		.select({ id: link.toId })
-		.from(link)
-		.where(and(eq(link.fromId, id), eq(link.type, "reply_to")))
-		.get();
-	return row?.id;
-}
-
-async function analyzeText(
-	db: WorkspaceDb,
-	services: Services,
-	organizationId: string,
-	row: Row,
-): Promise<{ act: SpeechAct; links: Derived[] }> {
+// "Yes, Frankfurt" means little alone, so a reply is embedded under the
+// message that opened its thread.
+async function embedText(db: WorkspaceDb, embed: Embedder, row: Row) {
 	const parts = chunks(row.text);
-	const { embed, vectors, label } = services;
-	let neighbors: { nodeId: NodeId; score: number }[] = [];
-	if (embed && vectors) {
-		const values = parts.length ? await embed.documents(parts) : [];
-		await storeVectors(db, services, organizationId, row, values);
-		const first = values[0];
-		if (first)
-			neighbors = (
-				await vectors.query(organizationId, first, { topK: 12 })
-			).filter((match) => match.nodeId !== row.id);
-	}
-	const parentId = await parentOf(db, row.id);
-	const scores = new Map(neighbors.map((n) => [n.nodeId, n.score]));
-	const candidates = await candidatesFor(
-		db,
-		row,
-		neighbors
-			.filter((n) => n.score >= relateThreshold)
-			.slice(0, 6)
-			.map((n) => n.nodeId),
-		parentId,
-	);
-	if (label && parts.length) {
-		try {
-			return await label(
-				row.text,
-				candidates.map(({ id, text }): Candidate => ({ id, text })),
-			);
-		} catch (error) {
-			console.warn("Labeling failed, using heuristics", row.id, error);
-		}
-	}
-	const links: Derived[] = [];
-	for (const candidate of candidates) {
-		const score = scores.get(candidate.id) ?? 0;
-		if (
-			candidate.id === parentId &&
-			candidate.act === "question" &&
-			candidate.authorId !== row.authorId
-		)
-			links.push({ id: candidate.id, type: "answers", confidence: 0.5 });
-		else if (score >= similarThreshold)
-			links.push({ id: candidate.id, type: "similar", confidence: score });
-	}
-	return { act: heuristicAct(row.text), links };
+	if (row.kind !== "reply") return embed.documents(parts);
+	const root = await db
+		.select({ text: node.text })
+		.from(node)
+		.where(sql`${node.id} = ${row.threadId}`)
+		.get();
+	const title = plainText(root?.text ?? "")
+		.replace(/\s+/g, " ")
+		.slice(0, maxTitleLength);
+	return embed.documents(parts, title || undefined);
 }
 
-async function analyzeMedia(
+async function embedMedia(
 	env: AppEnv,
 	db: WorkspaceDb,
-	services: Services,
+	embed: Embedder,
 	organizationId: string,
 	row: Row,
-): Promise<Derived[]> {
-	const { embed, vectors } = services;
-	const bucket = env.ATTACHMENTS;
-	if (!embed || !vectors || !bucket) return [];
-	if (row.modality !== "image" && row.modality !== "video") return [];
-	const object = await bucket.get(`${organizationId}/${row.id}`);
-	if (!object || object.size > maxMediaBytes) return [];
+) {
+	if (row.modality !== "image" && row.modality !== "video") return null;
+	const object = await env.ATTACHMENTS?.get(`${organizationId}/${row.id}`);
+	if (!object || object.size > maxMediaBytes) return null;
 	const owner = await db
 		.select({ attachments: post.attachments })
 		.from(post)
 		.where(eq(post.id, row.postId))
 		.get();
 	const type = owner?.attachments.find((file) => file.id === row.id)?.preview;
-	if (!type) return [];
-	const bytes = new Uint8Array(await object.arrayBuffer());
-	const vector = await embed.media({
-		type: row.modality,
-		dataUri: `data:${type};base64,${Buffer.from(bytes).toString("base64")}`,
-	});
-	await storeVectors(db, services, organizationId, row, [vector]);
-	const matches = await vectors.query(organizationId, vector, {
-		topK: 6,
-	});
-	return matches
-		.filter((m) => m.nodeId !== row.id && m.score >= mediaSimilarThreshold)
-		.map((m) => ({ id: m.nodeId, type: "similar", confidence: m.score }));
-}
-
-async function saveLinks(
-	db: WorkspaceDb,
-	row: Row,
-	links: Derived[],
-	model: string,
-) {
-	const kept = links.filter((l) => l.id !== row.id && l.confidence >= 0.5);
-	const now = new Date();
-	runAll(db, [
-		db
-			.delete(link)
-			.where(
-				and(
-					eq(link.fromId, row.id),
-					eq(link.origin, "derived"),
-					kept.length
-						? sql`(${link.toId}, ${link.type}) not in (select value ->> 'id', value ->> 'type' from json_each(${JSON.stringify(kept)}))`
-						: undefined,
-				),
-			),
-		sql`
-			insert into ${link} (from_id, to_id, type, origin, confidence, model, state, created_at, confirmed_at)
-			select ${row.id}, value ->> 'id', value ->> 'type', 'derived', value ->> 'confidence', ${model}, 'active', ${now.getTime()}, ${now.getTime()}
-			from json_each(${JSON.stringify(kept)})
-			where exists (select 1 from ${node} where ${node.id} = value ->> 'id')
-			on conflict (from_id, to_id, type) do update set
-				confidence = excluded.confidence, model = excluded.model,
-				state = 'active', confirmed_at = excluded.confirmed_at
-		`,
-	]);
-	return kept.map((l) => l.id);
-}
-
-export function refreshStatus(db: WorkspaceDb, ids: readonly NodeId[]) {
-	const staleBefore = Date.now() - staleAfter;
-	const linked = (types: string) =>
-		sql`exists (select 1 from ${link} l where l.to_id = ${node.id} and l.state = 'active' and l.type in (${sql.raw(types)}))`;
-	return db
-		.update(node)
-		.set({
-			status: sql`case
-				when ${node.act} = 'decision' and ${linked("'supersedes'")} then 'superseded'
-				when ${node.act} = 'decision' then 'decision'
-				when ${node.act} = 'question' and ${linked("'answers', 'resolves'")} then 'answered'
-				when ${node.act} = 'question' and ${linked("'duplicates'")} then 'answered'
-				when ${node.act} = 'question' and ${node.createdAt} < ${staleBefore} then 'stale'
-				when ${node.act} = 'question' then 'open_question'
-				else null
-			end`,
-		})
-		.where(
-			sql`${node.id} in (select value from json_each(${JSON.stringify(ids)}))`,
-		);
+	if (!type) return null;
+	const bytes = Buffer.from(await object.arrayBuffer());
+	return [
+		await embed.media({
+			type: row.modality,
+			dataUri: `data:${type};base64,${bytes.toString("base64")}`,
+		}),
+	];
 }
 
 export async function ingest(
@@ -281,21 +113,17 @@ export async function ingest(
 	nodeIds: readonly NodeId[],
 ) {
 	if (!nodeIds.length) return;
-	const services: Services = {
-		embed: embedder(env),
-		vectors: vectorStore(env),
-		label: labeler(env),
-	};
+	const embed = embedder(env);
+	const vectors = vectorStore(env);
 	const rows = await db
 		.select({
 			id: node.id,
 			postId: node.postId,
+			threadId: node.threadId,
 			kind: node.kind,
 			modality: node.modality,
 			text: node.text,
 			channelId: node.channelId,
-			authorId: node.authorId,
-			createdAt: node.createdAt,
 		})
 		.from(node)
 		.where(inArray(node.id, [...nodeIds]))
@@ -306,24 +134,18 @@ export async function ingest(
 			.set({ attempts: sql`${node.attempts} + 1` })
 			.where(eq(node.id, row.id));
 		try {
-			let act: SpeechAct = "info";
-			let links: Derived[] = [];
-			let model = "heuristic";
-			if (row.kind === "post" || row.kind === "reply") {
-				const result = await analyzeText(db, services, organizationId, row);
-				act = result.act;
-				links = result.links;
-				if (services.label) model = labelModel;
-			} else if (row.kind === "artifact") {
-				links = await analyzeMedia(env, db, services, organizationId, row);
-				model = vectorModel;
+			if (embed && vectors && row.kind !== "town") {
+				const values =
+					row.kind === "artifact"
+						? await embedMedia(env, db, embed, organizationId, row)
+						: await embedText(db, embed, row);
+				if (values)
+					await storeVectors(db, vectors, organizationId, row, values);
 			}
-			const targets = await saveLinks(db, row, links, model);
 			await db
 				.update(node)
-				.set({ act, indexState: "indexed" })
+				.set({ indexState: "indexed" })
 				.where(eq(node.id, row.id));
-			await refreshStatus(db, [row.id, ...targets]);
 		} catch (error) {
 			console.warn("Knowledge ingest failed", row.id, error);
 			await db
@@ -345,18 +167,4 @@ export async function purgeVectors(env: AppEnv, db: WorkspaceDb, limit = 500) {
 	await vectorStore(env)?.remove(ids);
 	await db.delete(nodeChunk).where(inArray(nodeChunk.vectorId, ids));
 	return ids.length;
-}
-
-export function decayLinks(db: WorkspaceDb) {
-	return db
-		.update(link)
-		.set({ state: "decayed" })
-		.where(
-			and(
-				eq(link.origin, "derived"),
-				eq(link.state, "active"),
-				lt(link.confidence, 0.6),
-				lt(link.confirmedAt, new Date(Date.now() - 30 * day)),
-			),
-		);
 }

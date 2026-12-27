@@ -114,8 +114,6 @@ function renderWorkspace(
 	vi.mocked(api.ontology.catchUp).mockResolvedValue({
 		since: new Date(),
 		forYou: [],
-		openQuestions: [],
-		decisions: [],
 	});
 	vi.mocked(api.ontology.markSeen).mockResolvedValue();
 	getDirectInbox.mockResolvedValue([]);
@@ -784,17 +782,11 @@ test("the ontology opens a message with its connected knowledge and people to as
 	vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	const id = testPostId(20);
 	const answerId = testPostId(21);
-	const node = (
-		nodeId: string,
-		text: string,
-		status: "open_question" | "answered" | null,
-		name: string,
-	) => ({
+	const node = (nodeId: string, text: string, name: string) => ({
 		id: nodeId as never,
 		kind: "post" as const,
 		text,
 		createdAt: new Date(),
-		status,
 		postId: nodeId as never,
 		threadId: id,
 		channel: general,
@@ -802,44 +794,24 @@ test("the ontology opens a message with its connected knowledge and people to as
 		author: { id: `${nodeId.slice(0, -1)}9` as never, memberId: name, name },
 		mentions: [],
 	});
-	const question = node(
-		id,
-		"Which region should we use?",
-		"answered",
-		"Jo Lee",
-	);
-	const answer = node(answerId, "Frankfurt, for latency", null, "Ana Ruiz");
+	const question = node(id, "Which region should we use?", "Jo Lee");
+	const answer = node(answerId, "Frankfurt, for latency", "Ana Ruiz");
 	vi.mocked(api.ontology.node).mockResolvedValue({
 		node: question,
-		neighbors: [answer],
-		links: [
-			{
-				from: answer.id,
-				to: question.id,
-				type: "answers",
-				origin: "derived",
-				confidence: 0.9,
-			},
-		],
-	});
-	vi.mocked(api.ontology.triage).mockResolvedValue({
-		node: question,
-		related: [
-			{ node: answer, relation: "answers", incoming: true, confidence: 0.9 },
-		],
+		related: [{ node: answer, relation: "related", incoming: false }],
 		people: [answer.author],
 	});
 	renderWorkspace("member", { url: `/studio/ontology/${id}` });
 	expect(
 		await screen.findByRole("link", {
-			name: "answered by: Ana Ruiz, Frankfurt, for latency",
+			name: "related to: Ana Ruiz, Frankfurt, for latency",
 		}),
 	).toBeTruthy();
 	const help = await screen.findByRole("region", {
 		name: "People who can help",
 	});
 	expect(within(help).getByText("Ana Ruiz")).toBeTruthy();
-	expect(screen.getAllByText("answered by")).toHaveLength(2);
+	expect(screen.getAllByText("related to")).toHaveLength(2);
 	expect(api.ontology.node).toHaveBeenCalledWith({
 		organizationId: "studio",
 		nodeId: id,

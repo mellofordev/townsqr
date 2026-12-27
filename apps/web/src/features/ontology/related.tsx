@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ontologyTriageOptions } from "@townsqr/client/ontology";
+import { ontologyNodeOptions } from "@townsqr/client/ontology";
 import type { NodeId } from "@townsqr/contract/ontology";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { Avatar } from "#/components/avatar.tsx";
@@ -14,20 +14,20 @@ export function Related({
 	workspace: Workspace;
 	nodeId: NodeId;
 }) {
-	const triage = useQuery(ontologyTriageOptions(api, workspace, nodeId));
-	if (triage.isPending)
+	const connections = useQuery(ontologyNodeOptions(api, workspace, nodeId));
+	if (connections.isPending)
 		return <p className="p-4 text-muted-foreground">Finding related…</p>;
-	if (triage.isError)
+	if (connections.isError)
 		return (
 			<Button
 				variant="outline"
 				className="m-4"
-				onClick={() => void triage.refetch()}
+				onClick={() => void connections.refetch()}
 			>
 				Couldn’t load related knowledge. Try again
 			</Button>
 		);
-	const { people, related } = triage.data;
+	const { people, related } = connections.data;
 	return (
 		<>
 			{people.length > 0 && (

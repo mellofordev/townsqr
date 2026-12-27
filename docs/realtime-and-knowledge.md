@@ -23,14 +23,14 @@ A Town is a channel conversation for up to 50 people with audio, optional camera
 
 ## What the ontology represents
 
-The ontology is a graph of content, stored in each workspace's Durable Object next to the posts it describes. It builds and corrects itself from channel activity. No person or agent creates nodes, links or tags.
+The ontology is a graph of content, stored in each workspace's Durable Object next to the posts it describes. It builds itself from channel activity. No person or agent creates nodes or tags, and no language model labels them. Retrieval relates messages when someone reads them, so there are no stored guesses to correct.
 
 | Table | Holds |
 | --- | --- |
-| `node` | One row per post, reply, attached file or Town. The ID is the post or attachment ID. It stores the channel, thread, author entity, modality, searchable text, a derived speech act (`question`, `decision`, `info`), a derived status, a usage weight and the indexing state. |
+| `node` | One row per post, reply, attached file or Town. The ID is the post or attachment ID. It stores the channel, thread, author entity, modality, searchable text, a usage weight and the indexing state. |
 | `entity` | People, referenced by UUID. A person row stores only the account ID. Names and photos are read from the core database at read time, so profile changes never rewrite content. Leaving and rejoining keeps the same person. |
 | `node_mention` | Which people a node mentions. |
-| `link` | Directed, typed links between nodes. Structural links (`reply_to`, `attaches`, `links_to`) are written with the post. Derived links (`answers`, `resolves`, `supersedes`, `duplicates`, `contradicts`, `follows_up`, `similar`) carry a confidence, the model that produced them and when they were last confirmed. |
+| `link` | Directed links that people made: `reply_to`, `attaches` and `links_to`. They are written with the post. |
 | `node_fts` | An FTS5 trigram index over node text, kept in sync by triggers. Trigrams match substrings in any script. |
 | `node_chunk` | Which Vectorize vectors belong to which node. It has no foreign key so vectors can be removed after their node is gone. |
 | `read_state` | When each member last opened catch-up. |
@@ -38,9 +38,8 @@ The ontology is a graph of content, stored in each workspace's Durable Object ne
 [server/ontology](../apps/api/src/modules/ontology) holds the pipeline:
 
 1. **Materialize.** [materialize.ts](../apps/api/src/modules/ontology/materialize.ts) builds the statements that run in the post's write batch.
-2. **Ingest.** The post's node IDs go into the workspace's outbox in the same write. The workspace's alarm sends them to the `townsqr-knowledge` queue, or runs ingest itself when no queue is bound, as in local development. [ingest.ts](../apps/api/src/modules/ontology/ingest.ts) embeds text with `@cf/google/embeddinggemma-2`, and embeds image and video attachments natively in the same 768-dimension space. It stores the vectors in Vectorize under the workspace's namespace with a `channel_id` metadata field. It then finds the nearest earlier nodes and asks a Workers AI model to classify the new message and its relation to each candidate. The parent of a reply is always a candidate. Without AI bindings, a reply from someone else to a question counts as an answer and a simple pattern detects questions and decisions.
-3. **Derive status.** A question becomes `answered` when an active `answers`, `resolves` or `duplicates` link points at it, and `stale` after 14 days without one. A decision becomes `superseded` when a later node supersedes it. Statuses are recomputed for the new node and every node it links to.
-4. **Consolidate.** Each workspace's alarm runs [consolidate.ts](../apps/api/src/modules/ontology/consolidate.ts) an hour after a write and then daily. It adopts posts that have no node, retries pending or failed indexing, lets derived links below 0.6 confidence decay after 30 days without confirmation, ages open questions, recomputes weights from replies, reactions and inbound links, and deletes vectors of removed nodes. Re-ingesting a node replaces its derived links and confirms the ones that still hold.
+2. **Ingest.** The post's node IDs go into the workspace's outbox in the same write. The workspace's alarm sends them to the `townsqr-knowledge` queue, or runs ingest itself when no queue is bound, as in local development. [ingest.ts](../apps/api/src/modules/ontology/ingest.ts) embeds text with `@cf/google/embeddinggemma-2`, and embeds image and video attachments natively in the same 768-dimension space. It stores the vectors in Vectorize under the workspace's namespace with a `channel_id` metadata field. A reply is embedded with the start of its thread as the title, so a short answer keeps its context.
+3. **Consolidate.** Each workspace's alarm runs [consolidate.ts](../apps/api/src/modules/ontology/consolidate.ts) an hour after a write and then daily. It adopts posts that have no node, retries pending or failed indexing, recomputes weights from replies, reactions and inbound links, and deletes vectors of removed nodes.
 
 ### Access
 
@@ -48,15 +47,16 @@ A node's channel is its only access key. Every read applies the existing `visibl
 
 ### Retrieval
 
-[retrieve.ts](../apps/api/src/modules/ontology/retrieve.ts) implements the `ontology` procedures. Search merges FTS5 and Vectorize candidates by reciprocal rank, then boosts decisions and open questions and demotes superseded nodes.
+[retrieve.ts](../apps/api/src/modules/ontology/retrieve.ts) implements the `ontology` procedures. Search merges FTS5 and Vectorize candidates by reciprocal rank, then favors messages with more replies, reactions and inbound links. Near-ties go to the newer message.
+
+Opening a message relates it to other conversations with the same fusion. Its stored vector finds messages close in meaning. Its most distinctive words find messages that share at least 15% of its own BM25 score, which matters for names and error codes. Results skip the message's own thread and keep the closest message from each other thread. Without embeddings, only the wording is used.
 
 | Procedure | Returns |
 | --- | --- |
-| `search` | Ranked results for a query, or recent nodes by time, filtered by channel, person, kind or status |
-| `node` | A node with its visible links and neighbors |
-| `triage` | Related nodes with the relation and its direction, plus people who answered or decided related things |
-| `context` | A cited context pack for an agent: ranked nodes, their thread and what superseded them. With `audienceChannelId`, every source is also readable by everyone in that channel. |
-| `catchUp`, `markSeen` | Replies, mentions and answers since the last visit, recent open questions and new decisions |
+| `search` | Ranked results for a query, or recent nodes by time, filtered by channel, person or kind |
+| `node` | A node with its linked messages, up to eight related conversations and the people in them |
+| `context` | A cited context pack for an agent: ranked nodes with their dates and threads, so the agent can tell which version is current. With `audienceChannelId`, every source is also readable by everyone in that channel. |
+| `catchUp`, `markSeen` | Replies, mentions and links to the member's messages since the last visit |
 
 Use the workspace ID and node ID as the durable citation key, because channel slugs can change.
 
@@ -72,6 +72,6 @@ The [T3 Code provider adapter](https://github.com/pingdotgg/t3code/blob/main/pac
 
 ## Local verification
 
-Apply local migrations with `bun run db:migrate`, then run `bun run dev`. Use two browser profiles and two different workspace members. Open a channel in one profile and Feed in the other. Ask a question in one profile and answer it from the other, then check that Ontology shows it as answered. Start a Town in the composer and join it from the other profile. Mute one side, then remove that member’s channel access and check that audio stops and the source disappears. Use headphones if testing real microphones on nearby devices.
+Apply local migrations with `bun run db:migrate`, then run `bun run dev`. Use two browser profiles and two different workspace members. Open a channel in one profile and Feed in the other. Post about the same thing from both profiles in separate threads, then check that opening one in Ontology shows the other as related. Start a Town in the composer and join it from the other profile. Mute one side, then remove that member’s channel access and check that audio stops and the source disappears. Use headphones if testing real microphones on nearby devices.
 
 The Miniflare tests exercise authentication, channel isolation, targeted signaling, access removal, ontology indexing with stand-ins for Workers AI and Vectorize, and source deletion. Run `bun run test`, `bun run typecheck` and `bun run build`. Remote releases need the workspace migrations and the Worker’s `v1` Durable Object migration in [wrangler.jsonc](../apps/api/wrangler.jsonc).

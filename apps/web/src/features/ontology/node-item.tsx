@@ -1,10 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { relationLabel } from "@townsqr/client/ontology";
-import type {
-	LinkType,
-	NodeStatus,
-	OntologyNode,
-} from "@townsqr/contract/ontology";
+import type { OntologyNode, Relation } from "@townsqr/contract/ontology";
 import { Avatar } from "#/components/avatar.tsx";
 import {
 	ArrowBendDownRightIcon,
@@ -19,50 +15,6 @@ import { PostText } from "#/components/post-text.tsx";
 import { ontologyLink, postLink } from "#/lib/links.ts";
 import { cn } from "#/lib/utils.ts";
 import { useWorkspace } from "#/store/workspace.ts";
-
-const statuses: Record<NodeStatus, { label: string; className: string }> = {
-	open_question: {
-		label: "Open question",
-		className:
-			"bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-	},
-	answered: {
-		label: "Answered",
-		className:
-			"bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-	},
-	decision: {
-		label: "Decision",
-		className: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-	},
-	superseded: {
-		label: "Superseded",
-		className: "bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
-	},
-	stale: {
-		label: "Unanswered",
-		className: "bg-foreground/[0.06] text-muted-foreground",
-	},
-};
-
-export const statusOptions = Object.entries(statuses).map(
-	([value, { label }]) => ({ value: value as NodeStatus, label }),
-);
-
-export function StatusBadge({ status }: { status: NodeStatus | null }) {
-	if (!status) return null;
-	const { label, className } = statuses[status];
-	return (
-		<span
-			className={cn(
-				"shrink-0 rounded-full px-1.5 py-px text-[11px] leading-4 font-medium",
-				className,
-			)}
-		>
-			{label}
-		</span>
-	);
-}
 
 export function KindIcon({
 	node,
@@ -100,7 +52,7 @@ export function NodeItem({
 	active,
 }: {
 	node: OntologyNode;
-	relation?: { type: LinkType; incoming: boolean };
+	relation?: { type: Relation; incoming: boolean };
 	active?: boolean;
 }) {
 	const workspace = useWorkspace();
@@ -128,7 +80,6 @@ export function NodeItem({
 				>
 					{node.author.name}
 				</Link>
-				<StatusBadge status={node.status} />
 				<time
 					className="shrink-0 text-xs text-muted-foreground"
 					dateTime={node.createdAt.toISOString()}
@@ -139,12 +90,7 @@ export function NodeItem({
 					})}
 				</time>
 			</div>
-			<p
-				className={cn(
-					"mt-1.5 line-clamp-3 whitespace-pre-wrap [overflow-wrap:anywhere]",
-					node.status === "superseded" && "text-muted-foreground",
-				)}
-			>
+			<p className="mt-1.5 line-clamp-3 whitespace-pre-wrap [overflow-wrap:anywhere]">
 				{node.kind === "artifact" && (
 					<KindIcon
 						node={node}

@@ -104,16 +104,16 @@ export function nodeStatements(
 			on conflict (id) do nothing
 		`,
 		sql`
-			insert into link (from_id, to_id, type, origin)
-			select ${post.id}, ${post.parentId}, 'reply_to', 'structural' from ${post}
+			insert into link (from_id, to_id, type)
+			select ${post.id}, ${post.parentId}, 'reply_to' from ${post}
 			where ${live}
 				and exists (select 1 from ${node} where ${node.id} = ${post.id})
 				and exists (select 1 from ${node} where ${node.id} = ${post.parentId})
 			on conflict do nothing
 		`,
 		sql`
-			insert into link (from_id, to_id, type, origin)
-			select ${post.id}, file.value ->> 'id', 'attaches', 'structural'
+			insert into link (from_id, to_id, type)
+			select ${post.id}, file.value ->> 'id', 'attaches'
 			from ${post}, json_each(${post.attachments}) file
 			where ${live}
 				and exists (select 1 from ${node} where ${node.id} = ${post.id})
@@ -121,8 +121,8 @@ export function nodeStatements(
 			on conflict do nothing
 		`,
 		sql`
-			insert into link (from_id, to_id, type, origin)
-			select value ->> 'from', value ->> 'to', 'links_to', 'structural'
+			insert into link (from_id, to_id, type)
+			select value ->> 'from', value ->> 'to', 'links_to'
 			from json_each(${JSON.stringify(links)})
 			where exists (select 1 from ${node} where ${node.id} = value ->> 'from')
 				and exists (select 1 from ${node} where ${node.id} = value ->> 'to')
@@ -150,7 +150,7 @@ export function rewriteNodeStatements(
 		`,
 		sql`
 			delete from link
-			where from_id = ${source.id} and type = 'links_to' and origin = 'structural'
+			where from_id = ${source.id} and type = 'links_to'
 		`,
 		sql`delete from node_mention where node_id = ${source.id}`,
 		...nodeStatements([source], users),

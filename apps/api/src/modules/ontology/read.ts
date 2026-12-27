@@ -96,7 +96,6 @@ export async function hydrate(
 				id: node.id,
 				kind: node.kind,
 				text: node.text,
-				status: node.status,
 				createdAt: node.createdAt,
 				postId: node.postId,
 				threadId: node.threadId,

@@ -104,7 +104,7 @@ test("posts, replies and files become linked nodes that reference people by ID",
 		),
 	).toBe(1);
 
-	const { node, neighbors, links } = await api.ontology.node({
+	const { node, related } = await api.ontology.node({
 		organizationId,
 		nodeId: root as unknown as NodeId,
 	});
@@ -114,18 +114,11 @@ test("posts, replies and files become linked nodes that reference people by ID",
 		mentions: [{ name: "studio-owner" }],
 		channel: { id: channelId, slug: "general" },
 	});
-	expect(neighbors.map((n) => n.kind).sort()).toEqual([
-		"artifact",
-		"post",
-		"reply",
+	expect(related.map((r) => [r.node.kind, r.relation, r.incoming])).toEqual([
+		["post", "links_to", true],
+		["reply", "reply_to", true],
+		["artifact", "attaches", false],
 	]);
-	expect(links.map((l) => l.type).sort()).toEqual([
-		"answers",
-		"attaches",
-		"links_to",
-		"reply_to",
-	]);
-	expect(node.status).toBe("answered");
 
 	await env.CORE_DB.prepare(
 		"update user set name = 'Guest Renamed' where name = 'guest'",
@@ -153,108 +146,135 @@ test("posts, replies and files become linked nodes that reference people by ID",
 	).toMatchObject([{ kind: "artifact", postId: root, text: "atlas-plan.md" }]);
 });
 
-test("keyword search, heuristics and statuses work without AI bindings, in any script", async () => {
-	const { organizationId, inviteCode, write } = await workspace();
+test("keyword search works without AI bindings, in any script", async () => {
+	const { organizationId, write } = await workspace();
 	const question = await write("How do we rotate the staging keys?");
 	await write("ഞങ്ങൾ നാളെ റിലീസ് ചെയ്യും");
 	await settle();
-	const status = () =>
-		api.ontology.search({ organizationId, query: "staging keys" });
-	expect((await status()).nodes).toMatchObject([
-		{ id: question, status: "open_question" },
-	]);
-	expect((await status()).semantic).toBe(false);
-	expect(
-		(await api.ontology.search({ organizationId, query: "റിലീസ്" })).nodes,
-	).toHaveLength(1);
-	expect(
-		(await api.ontology.search({ organizationId, query: "ro" })).nodes.map(
-			(n) => n.id,
-		),
-	).toContain(question);
-
-	await join(inviteCode, "helper");
-	await api.posts.create({
-		organizationId,
-		target: { kind: "reply", parentId: question },
-		body: "Use the rotate script in ops",
-	});
-	await settle();
-	expect((await status()).nodes[0]?.status).toBe("answered");
-	expect(
-		(await api.ontology.search({ organizationId, status: "answered" })).nodes,
-	).toHaveLength(1);
+	const search = (query: string) =>
+		api.ontology.search({ organizationId, query });
+	const found = await search("staging keys?");
+	expect(found.nodes.map((n) => n.id)).toEqual([question]);
+	expect(found.semantic).toBe(false);
+	expect((await search("റിലീസ്")).nodes).toHaveLength(1);
+	expect((await search("ro")).nodes.map((n) => n.id)).toContain(question);
 });
 
-test("ingest embeds content, derives links and corrects statuses as the workspace moves on", async () => {
+test("messages relate across threads by distinctive wording without AI bindings", async () => {
+	const { organizationId, inviteCode, write } = await workspace();
+	const outage = await write(
+		"The billing webhook times out when Frankfurt restarts",
+	);
+	for (const topic of ["lunch", "hiring", "design", "parking", "travel"])
+		await write(`The weekly note about ${topic} when everyone is back`);
+	await join(inviteCode, "helper");
+	const fix = await api.posts.create({
+		organizationId,
+		target: {
+			kind: "channel",
+			channelId: itemAt((await summary())?.channels ?? []).id,
+		},
+		body: "Raised the billing webhook limit so Frankfurt stops failing",
+	});
+	await settle();
+	const { related, people } = await api.ontology.node({
+		organizationId,
+		nodeId: outage as unknown as NodeId,
+	});
+	expect(related.map((r) => [r.node.id, r.relation])).toEqual([
+		[fix, "related"],
+	]);
+	expect(people.map((person) => person.name)).toEqual(["helper"]);
+});
+
+test("mentioning the same person does not relate two messages", async () => {
+	const { organizationId, channelId, inviteCode, write } = await workspace();
+	await join(inviteCode, "writer");
+	const [person] = await api.workspaces.people({ organizationId });
+	expect.assert(person);
+	const mention = (body: string) =>
+		api.posts.create({
+			organizationId,
+			target: { kind: "channel", channelId },
+			body: `@${person.name} ${body}`,
+			mentions: [person],
+		});
+	const first = await mention("please review invoices");
+	await mention("lunch arrives downstairs");
+	for (const topic of [
+		"hiring",
+		"design",
+		"parking",
+		"travel",
+		"budget",
+		"snacks",
+		"music",
+		"keys",
+	])
+		await write(`Weekly note about ${topic}`);
+	await settle();
+	const { related } = await api.ontology.node({
+		organizationId,
+		nodeId: first as unknown as NodeId,
+	});
+	expect(related).toEqual([]);
+});
+
+test("embeddings relate conversations, give replies their thread's context and prefer newer messages", async () => {
 	const { index, calls } = withOntologyServices(env);
 	const { organizationId, channelId, write } = await workspace();
-	const question = await write("Which region should Atlas deploy to?");
+	const region = await write("Which region should Atlas deploy to?");
+	const reply = await write("Frankfurt for latency", region);
+	const navy = await write("Use navy as the Atlas brand color");
+	const teal = await write("Use teal as the Atlas brand color");
+	const lunch = await write("Lunch is at noon tomorrow");
 	await settle();
-	const answer = await write(
-		"Answer: Atlas should deploy to the Frankfurt region for latency",
-	);
-	await settle();
-	const navy = await write("We decided to use navy as the Atlas brand color");
-	await settle();
-	const teal = await write(
-		"We decided to use teal as the Atlas brand color instead of navy",
-	);
-	await settle();
+	await workspaceDb()
+		.prepare(
+			"update node set created_at = created_at - 7776000000 where id = ?",
+		)
+		.bind(navy)
+		.run();
 
-	expect(index.vectors.size).toBe(4);
-	expect(calls.some((c) => c.model.includes("embeddinggemma"))).toBe(true);
-	const byId = async (id: string) =>
+	expect(index.vectors.size).toBe(5);
+	expect(calls.every((c) => c.model.includes("embeddinggemma"))).toBe(true);
+	expect(calls.flatMap((c) => c.input.input)).toContain(
+		"title: Which region should Atlas deploy to? | text: Frankfurt for latency",
+	);
+
+	const connections = async (id: string) =>
 		(
 			await api.ontology.node({
 				organizationId,
 				nodeId: id as unknown as NodeId,
 			})
-		).node;
-	expect((await byId(question)).status).toBe("answered");
-	expect((await byId(navy)).status).toBe("superseded");
-	expect((await byId(teal)).status).toBe("decision");
+		).related.map((r) => [r.node.id, r.relation]);
+	expect(await connections(teal)).toEqual([[navy, "related"]]);
+	expect(await connections(region)).toEqual([[reply, "reply_to"]]);
+	expect(await connections(lunch)).toEqual([]);
 
 	const found = await api.ontology.search({
 		organizationId,
 		query: "Atlas brand color",
 	});
 	expect(found.semantic).toBe(true);
-	expect(found.nodes[0]?.id).toBe(teal);
-
-	const triage = await api.ontology.triage({
-		organizationId,
-		nodeId: question as unknown as NodeId,
-	});
-	expect(triage.related).toContainEqual(
-		expect.objectContaining({
-			relation: "answers",
-			incoming: true,
-			node: expect.objectContaining({ id: answer }),
-		}),
-	);
-
+	expect(found.nodes.slice(0, 2).map((n) => n.id)).toEqual([teal, navy]);
 	const pack = await api.ontology.context({
 		organizationId,
 		question: "What is the Atlas brand color?",
 		audienceChannelId: channelId as ChannelId,
 	});
-	const old = pack.items.find((item) => String(item.node.id) === navy);
-	expect(old?.supersededBy).toBe(teal);
+	expect(pack.items.slice(0, 2).map((item) => item.node.id)).toEqual([
+		teal,
+		navy,
+	]);
 
 	await api.posts.remove({ organizationId, postId: navy });
-	expect(index.vectors.size).toBe(3);
-	expect(
-		await count(
-			"select count(*) as n from link where to_id = ? or from_id = ?",
-			navy,
-			navy,
-		),
-	).toBe(0);
-	expect((await byId(teal)).status).toBe("decision");
+	expect(index.vectors.size).toBe(4);
+	expect(await connections(teal)).toEqual([]);
 });
 
-test("restricted channels hide nodes, links and catch-up items while admins see everything", async () => {
+test("restricted channels hide nodes and links while admins see everything", async () => {
 	const { owner, organizationId, channelId, inviteCode, write } =
 		await workspace();
 	await api.channels.create({ organizationId, name: "leads" });
@@ -283,7 +303,7 @@ test("restricted channels hide nodes, links and catch-up items while admins see 
 				organizationId,
 				nodeId: open as unknown as NodeId,
 			})
-		).links,
+		).related,
 	).toEqual([]);
 	await expect(
 		api.ontology.node({ organizationId, nodeId: hidden as unknown as NodeId }),
@@ -291,8 +311,6 @@ test("restricted channels hide nodes, links and catch-up items while admins see 
 	expect(
 		(await api.ontology.search({ organizationId, query: "budget" })).nodes,
 	).toEqual([]);
-	const catchUp = await api.ontology.catchUp({ organizationId });
-	expect(catchUp.openQuestions.map((n) => n.id)).toEqual([open]);
 	await expect(
 		api.ontology.context({
 			organizationId,
@@ -309,8 +327,10 @@ test("restricted channels hide nodes, links and catch-up items while admins see 
 				organizationId,
 				nodeId: open as unknown as NodeId,
 			})
-		).links,
-	).toMatchObject([{ type: "links_to", from: hidden, to: open }]);
+		).related,
+	).toMatchObject([
+		{ relation: "links_to", incoming: true, node: { id: hidden } },
+	]);
 	const forGeneral = await api.ontology.context({
 		organizationId,
 		question: "budget approved",
@@ -321,6 +341,37 @@ test("restricted channels hide nodes, links and catch-up items while admins see 
 	await expect(
 		api.ontology.search({ organizationId: "missing" as WorkspaceId }),
 	).rejects.toMatchObject({ status: 404 });
+});
+
+test("related messages from a restricted channel stay hidden from members", async () => {
+	withOntologyServices(env);
+	const { organizationId, inviteCode, write } = await workspace();
+	await api.channels.create({ organizationId, name: "leads" });
+	const secret = itemAt(
+		((await summary())?.channels ?? []).filter((c) => c.slug === "leads"),
+	).id;
+	await api.channels.updateAccess({
+		organizationId,
+		channelId: secret,
+		restricted: true,
+	});
+	const open = await write("Hire a second product designer");
+	const hidden = await api.posts.create({
+		organizationId,
+		target: { kind: "channel", channelId: secret },
+		body: "Hire a second product designer quietly",
+	});
+	await settle();
+	const related = async () =>
+		(
+			await api.ontology.node({
+				organizationId,
+				nodeId: open as unknown as NodeId,
+			})
+		).related.map((r) => r.node.id);
+	expect(await related()).toEqual([hidden]);
+	await join(inviteCode, "member");
+	expect(await related()).toEqual([]);
 });
 
 test("catch-up surfaces replies and mentions since the last visit", async () => {

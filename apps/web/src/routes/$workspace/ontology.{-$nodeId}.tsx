@@ -4,11 +4,7 @@ import {
 	ontologyNodeOptions,
 	ontologySearchOptions,
 } from "@townsqr/client/ontology";
-import {
-	nodeId as nodeIdSchema,
-	nodeKind,
-	nodeStatus,
-} from "@townsqr/contract/ontology";
+import { nodeId as nodeIdSchema, nodeKind } from "@townsqr/contract/ontology";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { MagnifyingGlassIcon } from "#/components/icons.tsx";
@@ -28,10 +24,9 @@ export const Route = createFileRoute("/$workspace/ontology/{-$nodeId}")({
 			throw redirect({ ...feedLink(params.workspace, null), replace: true });
 	},
 	validateSearch: z.object({
-		status: nodeStatus.optional().catch(undefined),
 		kind: nodeKind.optional().catch(undefined),
 	}),
-	loaderDeps: ({ search }) => ({ status: search.status, kind: search.kind }),
+	loaderDeps: ({ search }) => ({ kind: search.kind }),
 	loader: ({ context: { queryClient, workspace }, params, deps }) => {
 		const focus = nodeIdSchema.safeParse(params.nodeId).data;
 		return Promise.all([

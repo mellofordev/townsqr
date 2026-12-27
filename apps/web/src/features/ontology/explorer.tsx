@@ -3,9 +3,7 @@ import { ontologySearchOptions } from "@townsqr/client/ontology";
 import {
 	type NodeId,
 	type NodeKind,
-	type NodeStatus,
 	nodeKind,
-	nodeStatus,
 	type OntologyFilters,
 } from "@townsqr/contract/ontology";
 import type { Workspace } from "@townsqr/contract/workspace";
@@ -13,16 +11,14 @@ import { useMemo, useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { NativeSelect } from "#/components/ui/native-select.tsx";
 import { api } from "#/lib/api.ts";
-import { statusOptions } from "./node-item.tsx";
 import { Related } from "./related.tsx";
 import { NodeList } from "./results.tsx";
 
-export type View = { status?: NodeStatus; kind?: NodeKind };
+export type View = { kind?: NodeKind };
 
 export function filtersFor(view: View, query: string): OntologyFilters {
 	return {
 		query: query || undefined,
-		status: view.status,
 		kinds: view.kind ? [view.kind] : undefined,
 	};
 }
@@ -82,42 +78,21 @@ export function Explorer({
 					</Button>
 				))}
 				{!showRelated && (
-					<div className="ml-auto flex gap-1.5">
-						<NativeSelect
-							aria-label="Filter by status"
-							className="max-w-32"
-							value={view.status ?? ""}
-							onChange={(event) =>
-								onViewChange({
-									...view,
-									status: nodeStatus.safeParse(event.target.value).data,
-								})
-							}
-						>
-							<option value="">Any status</option>
-							{statusOptions.map((option) => (
-								<option key={option.value} value={option.value}>
-									{option.label}
-								</option>
-							))}
-						</NativeSelect>
-						<NativeSelect
-							aria-label="Filter by kind"
-							className="max-w-28"
-							value={view.kind ?? ""}
-							onChange={(event) =>
-								onViewChange({
-									...view,
-									kind: nodeKind.safeParse(event.target.value).data,
-								})
-							}
-						>
-							<option value="">Everything</option>
-							<option value="post">Posts</option>
-							<option value="reply">Replies</option>
-							<option value="artifact">Files</option>
-						</NativeSelect>
-					</div>
+					<NativeSelect
+						aria-label="Filter by kind"
+						className="ml-auto max-w-28"
+						value={view.kind ?? ""}
+						onChange={(event) =>
+							onViewChange({
+								kind: nodeKind.safeParse(event.target.value).data,
+							})
+						}
+					>
+						<option value="">Everything</option>
+						<option value="post">Posts</option>
+						<option value="reply">Replies</option>
+						<option value="artifact">Files</option>
+					</NativeSelect>
 				)}
 			</div>
 			<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">

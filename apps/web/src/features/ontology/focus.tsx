@@ -1,12 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-	neighborhoodEdges,
-	ontologyNodeOptions,
-} from "@townsqr/client/ontology";
+import { ontologyNodeOptions } from "@townsqr/client/ontology";
 import type { NodeId } from "@townsqr/contract/ontology";
 import type { Workspace } from "@townsqr/contract/workspace";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowSquareOutIcon, XIcon } from "#/components/icons.tsx";
 import { buttonVariants } from "#/components/ui/button.tsx";
 import { api } from "#/lib/api.ts";
@@ -36,10 +33,6 @@ export function Focus({
 		observer.observe(element);
 		return () => observer.disconnect();
 	}, []);
-	const edges = useMemo(
-		() => (result.data ? neighborhoodEdges(result.data) : []),
-		[result.data],
-	);
 	function body() {
 		if (result.isPending)
 			return <p className="m-auto text-muted-foreground">Loading…</p>;
@@ -58,7 +51,7 @@ export function Focus({
 		return (
 			<NeighborhoodGraph
 				center={result.data.node}
-				edges={edges}
+				edges={result.data.related}
 				limit={limit}
 			/>
 		);

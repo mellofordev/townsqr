@@ -30,12 +30,11 @@ export function Overview({ workspace }: { workspace: Workspace }) {
 				Couldn’t load your catch-up. Try again
 			</Button>
 		);
-	const { forYou, openQuestions, decisions } = catchUp.data;
-	if (!forYou.length && !openQuestions.length && !decisions.length)
+	if (!catchUp.data.forYou.length)
 		return (
 			<EmptyState illustration={<GraphArt />} title="You’re all caught up">
-				Every post, reply and file joins the ontology on its own. Questions,
-				answers and decisions surface here as your team talks.
+				Every post, reply and file joins the ontology on its own. Replies,
+				mentions and links to your messages show up here.
 			</EmptyState>
 		);
 	return (
