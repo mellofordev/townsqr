@@ -1,6 +1,6 @@
 import type { ChannelIconColor } from "@townsqr/contract/channel-icon";
 import { type ReactNode, useState } from "react";
-import { iconColors, iconGlyph } from "#/components/channel-icon.tsx";
+import { iconColors, iconGlyphs } from "#/components/channel-icon.tsx";
 import { SparkleIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -56,7 +56,7 @@ function firstItems<Item extends PickerItem>(
 
 function Glyph({ item, color }: { item: PickerItem; color: ChannelIconColor }) {
 	if ("icon" in item) {
-		const Icon = iconGlyph(item.icon);
+		const Icon = iconGlyphs[item.icon];
 		return (
 			<Icon
 				aria-hidden="true"
