@@ -3,34 +3,22 @@ import { reactorOptions } from "@townsqr/client/feed";
 import { shortcode } from "@townsqr/contract/emoji";
 import type { Emoji, Post } from "@townsqr/contract/posts";
 import type { Workspace } from "@townsqr/contract/workspace";
-import { useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
-import { Emoji as EmojiGlyph, emojiText } from "#/components/emoji.tsx";
-import { SmileyIcon } from "#/components/icons.tsx";
+import { Emoji as EmojiGlyph } from "#/components/emoji.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
+	createHoverCardHandle,
 	HoverCard,
 	HoverCardContent,
 	HoverCardTrigger,
 } from "#/components/ui/hover-card.tsx";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "#/components/ui/popover.tsx";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "#/components/ui/tooltip.tsx";
-import { EmojiPicker } from "#/features/emoji/emoji-picker.tsx";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";
 
 type ReactionProps = { entry: Post; workspace: Workspace };
 
-function useReaction({ entry, workspace }: ReactionProps) {
+export function useReaction({ entry, workspace }: ReactionProps) {
 	return useMutation({
 		mutationFn: (emoji: Emoji) =>
 			api.posts.react({
@@ -103,90 +91,54 @@ function Reactors({
 	);
 }
 
-export function Reactions(props: ReactionProps) {
-	const change = useReaction(props);
-	if (!props.entry.reactions.length) return null;
-	return (
-		<>
-			{props.entry.reactions.map((r) => (
-				<HoverCard key={r.emoji}>
-					<HoverCardTrigger
-						render={
-							<Button
-								type="button"
-								size="xs"
-								variant="secondary"
-								className={cn(
-									"h-6 gap-1 rounded-full bg-foreground/[0.045] px-2 text-xs font-medium tabular-nums text-muted-foreground hover:bg-foreground/[0.08] pointer-coarse:h-8",
-									r.mine &&
-										"bg-foreground/[0.1] text-foreground hover:bg-foreground/[0.14]",
-								)}
-								aria-pressed={r.mine}
-								focusableWhenDisabled
-								disabled={change.isPending}
-								onClick={() => change.mutate(r.emoji)}
-							/>
-						}
-					>
-						<EmojiGlyph
-							value={r.emoji}
-							className="pointer-events-none size-4"
-						/>{" "}
-						{r.count}
-					</HoverCardTrigger>
-					<HoverCardContent className="w-52">
-						<Reactors {...props} reaction={r} />
-					</HoverCardContent>
-				</HoverCard>
-			))}
-		</>
-	);
+const reactorsCard = createHoverCardHandle<{
+	entry: Post;
+	reaction: Post["reactions"][number];
+}>();
+
+export function Reactions({ entry, workspace }: ReactionProps) {
+	const change = useReaction({ entry, workspace });
+	return entry.reactions.map((reaction) => (
+		<HoverCardTrigger
+			key={reaction.emoji}
+			handle={reactorsCard}
+			payload={{ entry, reaction }}
+			render={
+				<Button
+					type="button"
+					size="xs"
+					variant="secondary"
+					className={cn(
+						"h-6 gap-1 rounded-full bg-foreground/[0.045] px-2 text-xs font-medium tabular-nums text-muted-foreground hover:bg-foreground/[0.08] pointer-coarse:h-8",
+						reaction.mine &&
+							"bg-foreground/[0.1] text-foreground hover:bg-foreground/[0.14]",
+					)}
+					aria-pressed={reaction.mine}
+					focusableWhenDisabled
+					disabled={change.isPending}
+					onClick={() => change.mutate(reaction.emoji)}
+				/>
+			}
+		>
+			<EmojiGlyph
+				value={reaction.emoji}
+				className="pointer-events-none size-4"
+			/>{" "}
+			{reaction.count}
+		</HoverCardTrigger>
+	));
 }
 
-export function ReactionPicker({
-	compact = false,
-	className,
-	...props
-}: ReactionProps & { compact?: boolean; className?: string }) {
-	const [open, setOpen] = useState(false);
-	const change = useReaction(props);
-	const button = (
-		<Button
-			variant="ghost"
-			size={compact ? "icon-xs" : "sm"}
-			aria-label={compact ? "Add reaction" : undefined}
-			className={cn("text-muted-foreground", className)}
-		/>
-	);
-	const content = (
-		<>
-			<SmileyIcon className={compact ? "size-4.5" : undefined} />
-			{!compact && "React"}
-		</>
-	);
+export function ReactorsCard({ workspace }: { workspace: Workspace }) {
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
-			{compact ? (
-				<Tooltip>
-					<TooltipTrigger render={<PopoverTrigger render={button} />}>
-						{content}
-					</TooltipTrigger>
-					<TooltipContent>Add reaction</TooltipContent>
-				</Tooltip>
-			) : (
-				<PopoverTrigger render={button}>{content}</PopoverTrigger>
-			)}
-			<PopoverContent side="top" aria-label="Reactions" className="ui-popup">
-				<EmojiPicker
-					onPick={(pick) => {
-						if (pick.kind === "icon") return;
-						setOpen(false);
-						change.mutate(
-							pick.kind === "emoji" ? emojiText(pick.id) : `:${pick.name}:`,
-						);
-					}}
-				/>
-			</PopoverContent>
-		</Popover>
+		<HoverCard handle={reactorsCard}>
+			{({ payload }) =>
+				payload && (
+					<HoverCardContent className="w-52">
+						<Reactors workspace={workspace} {...payload} />
+					</HoverCardContent>
+				)
+			}
+		</HoverCard>
 	);
 }

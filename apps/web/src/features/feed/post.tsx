@@ -3,19 +3,18 @@ import type { Conversation, Post } from "@townsqr/contract/posts";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
-import { DeleteAction } from "#/components/delete-menu.tsx";
 import { ChatCircleIcon, LockSimpleIcon } from "#/components/icons.tsx";
 import { Attachments } from "#/components/media/attachments.tsx";
 import { PostText } from "#/components/post-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "#/components/ui/tooltip.tsx";
 import { EditPostDialog } from "#/features/composer/edit-post-dialog.tsx";
+import {
+	PostActionsButton,
+	PostTooltip,
+	ReactionButton,
+} from "#/features/feed/post-menus.tsx";
 import { PostTime } from "#/features/feed/post-time.tsx";
-import { ReactionPicker, Reactions } from "#/features/feed/reactions.tsx";
+import { Reactions } from "#/features/feed/reactions.tsx";
 import { TownMessage } from "#/features/town/live-room.tsx";
 import { channelLink, postLink } from "#/lib/links.ts";
 import { useWorkspace } from "#/store/workspace.ts";
@@ -57,30 +56,25 @@ export function ActionBar({ workspace, entry, onReply }: EntryProps) {
 	const unit = reply ? ["reply", "replies"] : ["comment", "comments"];
 	return (
 		<div className="-ml-2 flex flex-wrap items-center gap-1">
-			<Tooltip>
-				<TooltipTrigger
-					render={
-						<Button
-							variant="ghost"
-							size="sm"
-							aria-label={`${label}${count ? `, ${count} ${count === 1 ? unit[0] : unit[1]}` : ""}`}
-							className="h-8 gap-1.5 px-2 font-normal text-muted-foreground tabular-nums"
-							onClick={() => onReply(entry)}
-						/>
-					}
-				>
-					<ChatCircleIcon className="size-4.5" />
-					{count > 0 && count}
-				</TooltipTrigger>
-				<TooltipContent>{label}</TooltipContent>
-			</Tooltip>
-			<ReactionPicker
-				compact
-				entry={entry}
-				workspace={workspace}
-				className="size-8"
-			/>
-			<Reactions entry={entry} workspace={workspace} />
+			<PostTooltip
+				label={label}
+				render={
+					<Button
+						variant="ghost"
+						size="sm"
+						aria-label={`${label}${count ? `, ${count} ${count === 1 ? unit[0] : unit[1]}` : ""}`}
+						className="h-8 gap-1.5 px-2 font-normal text-muted-foreground tabular-nums"
+						onClick={() => onReply(entry)}
+					/>
+				}
+			>
+				<ChatCircleIcon className="size-4.5" />
+				{count > 0 && count}
+			</PostTooltip>
+			<ReactionButton entry={entry} className="size-8" />
+			{entry.reactions.length > 0 && (
+				<Reactions entry={entry} workspace={workspace} />
+			)}
 		</div>
 	);
 }
@@ -244,18 +238,15 @@ function PostFooter({
 					</span>
 				)}
 			</Button>
-			<ReactionPicker
-				compact
-				entry={entry}
-				workspace={workspace}
-				className="size-8 [&_svg]:size-[18px]"
-			/>
-			<Reactions entry={entry} workspace={workspace} />
+			<ReactionButton entry={entry} className="size-8 [&_svg]:size-[18px]" />
+			{entry.reactions.length > 0 && (
+				<Reactions entry={entry} workspace={workspace} />
+			)}
 			{entry.canDelete && (
 				<span className="ui-reveal ml-auto">
-					<DeleteAction
-						workspace={workspace}
-						target={{ kind: "post", post: entry }}
+					<PostActionsButton
+						kind="post"
+						post={entry}
 						onEdit={entry.isAuthor && !entry.town ? onEdit : undefined}
 					/>
 				</span>

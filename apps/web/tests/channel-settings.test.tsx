@@ -24,7 +24,7 @@ import { channelId, workspaceId } from "@townsqr/contract/model";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
-import { DeleteAction } from "#/components/delete-menu.tsx";
+import { DeleteChannelButton } from "#/components/delete-dialog.tsx";
 import { ChannelIconMenu } from "#/features/channels/channel-icon-menu.tsx";
 import { ChannelMenu } from "#/features/feed/channel-menu.tsx";
 import { Feed } from "#/features/feed/feed.tsx";
@@ -157,10 +157,7 @@ test("the settings icon picker saves a coloured icon and can remove it", async (
 test("the danger zone asks for confirmation and cancel preserves the channel", async () => {
 	render(
 		<QueryClientProvider client={new QueryClient()}>
-			<DeleteAction
-				workspace={workspace}
-				target={{ kind: "channel", channel }}
-			/>
+			<DeleteChannelButton workspace={workspace} channel={channel} />
 		</QueryClientProvider>,
 	);
 	const trigger = screen.getByRole("button", { name: "Delete channel" });

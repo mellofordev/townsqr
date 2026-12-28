@@ -11,6 +11,7 @@ import { workspaceId } from "@townsqr/contract/model";
 import type { Workspace } from "@townsqr/contract/workspace";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { CustomEmojiProvider } from "#/components/emoji.tsx";
 import { PostText } from "#/components/post-text.tsx";
 import { EmojiPicker } from "#/features/emoji/emoji-picker.tsx";
 import "#/features/emoji/picker-tabs.tsx";
@@ -45,7 +46,9 @@ const workspace: Workspace = {
 function wrap(children: ReactNode) {
 	return (
 		<QueryClientProvider client={new QueryClient()}>
-			<WorkspaceContext value={workspace}>{children}</WorkspaceContext>
+			<WorkspaceContext value={workspace}>
+				<CustomEmojiProvider>{children}</CustomEmojiProvider>
+			</WorkspaceContext>
 		</QueryClientProvider>
 	);
 }

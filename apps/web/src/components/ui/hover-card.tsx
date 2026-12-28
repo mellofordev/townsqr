@@ -1,13 +1,14 @@
 import { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview-card";
 import { cn } from "#/lib/utils.ts";
 
+export const createHoverCardHandle = PreviewCardPrimitive.createHandle;
 export const HoverCard = PreviewCardPrimitive.Root;
 
-export function HoverCardTrigger({
+export function HoverCardTrigger<Payload>({
 	delay = 300,
 	closeDelay = 100,
 	...props
-}: PreviewCardPrimitive.Trigger.Props) {
+}: PreviewCardPrimitive.Trigger.Props<Payload>) {
 	return (
 		<PreviewCardPrimitive.Trigger
 			data-slot="hover-card-trigger"

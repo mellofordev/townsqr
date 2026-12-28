@@ -8,7 +8,9 @@ import {
 } from "@tanstack/react-router";
 import { isWorkspaceGone, workspaceOptions } from "@townsqr/client/workspace";
 import type { Workspace } from "@townsqr/contract/workspace";
+import { CustomEmojiProvider } from "#/components/emoji.tsx";
 import { alertNotification } from "#/features/activity/sound.ts";
+import { PostMenus } from "#/features/feed/post-menus.tsx";
 import { SettingsNavigation } from "#/features/settings/layout.tsx";
 import { useIncomingRing } from "#/features/town/ring.tsx";
 import { CallContext, useCall } from "#/features/town/use-call.ts";
@@ -87,19 +89,22 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 	);
 	return (
 		<WorkspaceContext value={workspace}>
-			<CallContext value={call}>
-				<LiveTownContext value={town}>
-					<PresenceContext value={presence}>
-						<WorkspaceShell
-							workspace={workspace}
-							channel={channel}
-							sidebar={sidebars[section]}
-						>
-							<Outlet />
-						</WorkspaceShell>
-					</PresenceContext>
-				</LiveTownContext>
-			</CallContext>
+			<CustomEmojiProvider>
+				<CallContext value={call}>
+					<LiveTownContext value={town}>
+						<PresenceContext value={presence}>
+							<WorkspaceShell
+								workspace={workspace}
+								channel={channel}
+								sidebar={sidebars[section]}
+							>
+								<Outlet />
+							</WorkspaceShell>
+							<PostMenus />
+						</PresenceContext>
+					</LiveTownContext>
+				</CallContext>
+			</CustomEmojiProvider>
 		</WorkspaceContext>
 	);
 }

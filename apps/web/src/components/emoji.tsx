@@ -1,10 +1,10 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { customEmojiOptions } from "@townsqr/client/emoji";
 import { type CustomEmoji, shortcode } from "@townsqr/contract/emoji";
-import { type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";
-import { WorkspaceContext } from "#/store/workspace.ts";
+import { useWorkspace } from "#/store/workspace.ts";
 
 export function emojiSource(id: string) {
 	return `/emoji/${id}.png`;
@@ -32,21 +32,36 @@ export type CustomEmojiSet = {
 	loaded: boolean;
 };
 
-export function useCustomEmoji(): CustomEmojiSet {
-	const workspace = useContext(WorkspaceContext);
-	const query = useQuery(
-		workspace
-			? customEmojiOptions(api, workspace)
-			: { queryKey: ["custom-emoji", "none"], queryFn: skipToken },
+const CustomEmojiContext = createContext<CustomEmojiSet>({
+	workspaceId: null,
+	items: [],
+	byName: new Map(),
+	byId: new Map(),
+	loaded: false,
+});
+
+export function CustomEmojiProvider({ children }: { children: ReactNode }) {
+	const workspace = useWorkspace();
+	const { data: items = [], isSuccess } = useQuery(
+		customEmojiOptions(api, workspace),
 	);
-	const items = (query.data as CustomEmoji[] | undefined) ?? [];
-	return {
-		workspaceId: workspace?.id ?? null,
-		items,
-		byName: new Map(items.map((item) => [item.name, item])),
-		byId: new Map(items.map((item) => [item.id, item])),
-		loaded: query.isSuccess,
-	};
+	return (
+		<CustomEmojiContext
+			value={{
+				workspaceId: workspace.id,
+				items,
+				byName: new Map(items.map((item) => [item.name, item])),
+				byId: new Map(items.map((item) => [item.id, item])),
+				loaded: isSuccess,
+			}}
+		>
+			{children}
+		</CustomEmojiContext>
+	);
+}
+
+export function useCustomEmoji() {
+	return useContext(CustomEmojiContext);
 }
 
 const inline = "inline-block size-[1.25em] align-[-0.25em] select-none";

@@ -13,6 +13,7 @@ import type { Conversation } from "@townsqr/contract/posts";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
+import { PostMenus } from "#/features/feed/post-menus.tsx";
 import { PostDetail } from "#/features/feed/thread.tsx";
 import { api } from "#/lib/api.ts";
 import { WorkspaceContext } from "#/store/workspace.ts";
@@ -77,6 +78,7 @@ function show(entry: Conversation, viewer = workspace) {
 						onDeleted,
 					}}
 				/>
+				<PostMenus />
 				<Toaster theme="light" />
 			</WorkspaceContext>
 		</QueryClientProvider>,
@@ -205,4 +207,35 @@ test("hovering a reaction lists who reacted", async () => {
 		postId: testPostId(1),
 		emoji: "🎉",
 	});
+});
+
+test("the shared popups act on the comment that opened them", async () => {
+	remove.mockResolvedValue(undefined);
+	const replies = [2, 3].map((id) =>
+		message(id, { parentId: testPostId(1), body: `Comment ${id}` }),
+	);
+	show(message(1, { replies, commentCount: 2 }));
+	const [first, second] = screen.getAllByRole("button", {
+		name: "Comment actions",
+	});
+	expect.assert(first && second);
+	fireEvent.click(first);
+	fireEvent.keyDown(await screen.findByRole("menu"), { key: "Escape" });
+	await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+	fireEvent.click(second);
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Delete comment" }),
+	);
+	const dialog = await screen.findByRole("dialog");
+	expect(dialog.textContent).toContain("Comment 3");
+	fireEvent.click(
+		within(dialog).getByRole("button", { name: "Delete comment" }),
+	);
+	await waitFor(() =>
+		expect(remove).toHaveBeenCalledWith({
+			organizationId: workspace.id,
+			postId: testPostId(3),
+		}),
+	);
+	await waitFor(() => expect(document.activeElement).toBe(second));
 });
