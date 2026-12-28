@@ -63,6 +63,7 @@ import {
 type Inputs = ContractInputs["posts"];
 
 const pageSize = 20;
+const maxReactors = 50;
 
 async function feed(scope: WorkspaceScope, data: Inputs["feed"]) {
 	const { db, user, workspace } = scope;
@@ -496,6 +497,25 @@ function react(scope: WorkspaceScope, data: Inputs["react"]) {
 	});
 }
 
+async function reactors(scope: WorkspaceScope, data: Inputs["reactors"]) {
+	const { db, user, workspace } = scope;
+	const rows = await db
+		.select({ authorId: reaction.userId })
+		.from(reaction)
+		.innerJoin(post, eq(post.id, reaction.postId))
+		.where(
+			and(
+				eq(reaction.postId, data.postId),
+				eq(reaction.emoji, data.emoji),
+				visiblePost(workspace),
+			),
+		)
+		.orderBy(desc(eq(reaction.userId, user.id)), sql`${reaction}.rowid`)
+		.limit(maxReactors);
+	const profiles = await authorProfiles(scope, rows);
+	return rows.flatMap((row) => profiles.get(row.authorId) ?? []);
+}
+
 async function files(scope: WorkspaceScope, data: Inputs["files"]) {
 	const { db, workspace } = scope;
 	const rows = await db
@@ -564,6 +584,7 @@ export const postOperations = {
 	edit,
 	remove,
 	react,
+	reactors,
 	files,
 	attachment,
 };

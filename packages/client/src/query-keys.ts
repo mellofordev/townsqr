@@ -19,6 +19,7 @@ export function userKeys(userId: string) {
 		ontology: ["ontology", userId],
 		files: ["files", userId],
 		mentions: ["mentions", userId],
+		reactors: ["reactors", userId],
 		notifications: ["notifications", userId],
 		access: ["channel-access", userId],
 	} as const;
@@ -32,6 +33,7 @@ export function workspaceKeys(userId: string, workspaceId: WorkspaceId) {
 		ontology: [...keys.ontology, workspaceId],
 		files: [...keys.files, workspaceId],
 		mentions: [...keys.mentions, workspaceId],
+		reactors: [...keys.reactors, workspaceId],
 		notifications: [...keys.notifications, workspaceId],
 		access: [...keys.access, workspaceId],
 		workspaceAccess: [...keys.workspace, workspaceId, "access"],

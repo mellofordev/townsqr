@@ -1,11 +1,17 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { cn } from "#/lib/utils.ts";
 
-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
+const createDropdownMenuHandle = MenuPrimitive.createHandle;
+
+function DropdownMenu<Payload>({
+	...props
+}: MenuPrimitive.Root.Props<Payload>) {
 	return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
 
-function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
+function DropdownMenuTrigger<Payload>({
+	...props
+}: MenuPrimitive.Trigger.Props<Payload>) {
 	return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
 
@@ -24,7 +30,7 @@ function DropdownMenuContent({
 	return (
 		<MenuPrimitive.Portal>
 			<MenuPrimitive.Positioner
-				className="isolate z-50 outline-none"
+				className="isolate z-[60] outline-none"
 				align={align}
 				alignOffset={alignOffset}
 				side={side}
@@ -95,6 +101,7 @@ function DropdownMenuRadioItem({
 }
 
 export {
+	createDropdownMenuHandle,
 	DropdownMenuSubTrigger,
 	DropdownMenu,
 	DropdownMenuContent,

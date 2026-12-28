@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { workspacePeopleOptions } from "@townsqr/client/workspace";
 import type { Notification } from "@townsqr/contract/notifications";
 import type { Workspace } from "@townsqr/contract/workspace";
-import { useCallback, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
 import { BellRingingIcon, MicrophoneIcon } from "#/components/icons.tsx";
@@ -153,8 +153,10 @@ function IncomingRing({
 // in one tab; the prompt appears in each.
 export function useIncomingRing(workspace: Workspace, call: Call) {
 	const latest = useRef({ workspace, call });
-	latest.current = { workspace, call };
-	return useCallback((notification: Notification) => {
+	useEffect(() => {
+		latest.current = { workspace, call };
+	}, [workspace, call]);
+	return (notification: Notification) => {
 		const { workspace, call } = latest.current;
 		const channel = workspace.channels.find(
 			(item) => item.id === notification.channelId,
@@ -194,5 +196,5 @@ export function useIncomingRing(workspace: Workspace, call: Call) {
 				onAutoClose: stop,
 			},
 		);
-	}, []);
+	};
 }

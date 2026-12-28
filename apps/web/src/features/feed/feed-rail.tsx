@@ -15,8 +15,10 @@ import {
 import { PostTime } from "#/features/feed/post-time.tsx";
 import { api } from "#/lib/api.ts";
 import { channelLink, postLink } from "#/lib/links.ts";
+import { useNow } from "#/store/clock.ts";
 
-const week = 7 * 24 * 60 * 60 * 1000;
+const hour = 60 * 60 * 1000;
+const week = 7 * 24 * hour;
 
 function Section({
 	title,
@@ -62,7 +64,7 @@ function Summary({
 	channel: Channel | null;
 	entries: Conversation[];
 }) {
-	const since = Date.now() - week;
+	const since = useNow((now) => now - (now % hour)) - week;
 	const recent = entries.filter((entry) => entry.createdAt.getTime() >= since);
 	const comments = recent.reduce(
 		(total, entry) => total + entry.commentCount,

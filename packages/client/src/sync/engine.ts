@@ -53,6 +53,7 @@ export function openWorkspaceSync({
 		void client.invalidateQueries({ queryKey: userKeys(userId).workspace });
 		void client.invalidateQueries({ queryKey: keys.access });
 		void client.invalidateQueries({ queryKey: keys.mentions });
+		void client.invalidateQueries({ queryKey: keys.reactors });
 		void client.invalidateQueries({ queryKey: keys.notifications });
 		void invalidatePosts(client, userId, workspaceId);
 		void refreshDirectMessages(client, userId, workspaceId);

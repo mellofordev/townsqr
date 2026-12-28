@@ -4,6 +4,7 @@ import {
 	queryOptions,
 } from "@tanstack/react-query";
 import type { ChannelId, PostId } from "@townsqr/contract/model";
+import type { Emoji } from "@townsqr/contract/posts";
 import type { Workspace, WorkspaceView } from "@townsqr/contract/workspace";
 import type { Api } from "./api.ts";
 import { routeQueryTiming, workspaceKeys } from "./query-keys.ts";
@@ -28,6 +29,8 @@ export function feedOptions(
 		],
 		initialPageParam: firstPage,
 		staleTime: routeQueryTiming.staleTime,
+		// Workspace sync replays missed changes, so focus need not reload every page.
+		refetchOnWindowFocus: false,
 		queryFn: ({ pageParam }) =>
 			api.posts.feed({ organizationId, channelId, postId, before: pageParam }),
 		getNextPageParam: (last) => last.before,
@@ -68,5 +71,23 @@ export function mentionOptions(
 						term,
 					})
 				: [],
+	});
+}
+
+export function reactorOptions(
+	api: Api,
+	workspace: Workspace,
+	postId: PostId,
+	emoji: Emoji,
+) {
+	return queryOptions({
+		queryKey: [
+			...workspaceKeys(workspace.user.id, workspace.id).reactors,
+			postId,
+			emoji,
+		],
+		staleTime: 60_000,
+		queryFn: () =>
+			api.posts.reactors({ organizationId: workspace.id, postId, emoji }),
 	});
 }

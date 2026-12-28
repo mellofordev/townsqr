@@ -33,6 +33,9 @@ test("posts, nested replies and reactions are scoped to a workspace and shared b
 	await expect(feed()).rejects.toMatchObject({ status: 404 });
 	await expect(reply(root)).rejects.toMatchObject({ status: 404 });
 	await expect(react(true)).rejects.toMatchObject({ status: 404 });
+	await expect(
+		api.posts.reactors({ organizationId, postId: root, emoji: "👍" }),
+	).rejects.toMatchObject({ status: 404 });
 	await api.workspaces.join({ inviteCode: studio.inviteCode });
 	expect((await feed()).posts[0]).toMatchObject({
 		body: "First post",
@@ -63,10 +66,14 @@ test("posts, nested replies and reactions are scoped to a workspace and shared b
 		},
 		{ id: deeper, parentId: nested, channelId },
 	]);
+	const reactors = () =>
+		api.posts.reactors({ organizationId, postId: root, emoji: "👍" });
+	expect(await reactors()).toMatchObject([{ name: "sam" }, { name: "alex" }]);
 	const conversation = itemAt(conversations((await feed()).posts));
 	expect(conversation.replies[0]?.replies[0]?.replies[0]?.id).toBe(deeper);
 	expect(conversation.commentCount).toBe(3);
 	await react(false);
+	expect(await reactors()).toMatchObject([{ name: "alex" }]);
 	expect(itemAt((await feed()).posts).reactions).toEqual([
 		{ emoji: "👍", mine: false, count: 1 },
 	]);

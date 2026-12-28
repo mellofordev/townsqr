@@ -178,6 +178,13 @@ export function applyChange(
 			return ["ontology"];
 		}
 		case "reaction.changed":
+			void client.invalidateQueries({
+				queryKey: [
+					...workspaceKeys(scope.userId, scope.workspaceId).reactors,
+					change.postId,
+					change.emoji,
+				],
+			});
 			mapPosts(client, scope, (post) => {
 				if (post.id !== change.postId) return post;
 				const current = post.reactions.find((r) => r.emoji === change.emoji);

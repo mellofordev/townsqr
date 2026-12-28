@@ -1,6 +1,11 @@
 import type { CustomStatus } from "@townsqr/contract/presence";
 import { useState } from "react";
-import { SmileyIcon, XIcon } from "#/components/icons.tsx";
+import {
+	CaretDownIcon,
+	CheckIcon,
+	SmileyIcon,
+	XIcon,
+} from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Dialog,
@@ -8,9 +13,15 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "#/components/ui/dialog.tsx";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Label } from "#/components/ui/label.tsx";
-import { NativeSelect } from "#/components/ui/native-select.tsx";
 import {
 	Popover,
 	PopoverContent,
@@ -226,21 +237,40 @@ export function StatusDialog({
 					)}
 					{trimmed && (
 						<div className="flex items-center justify-between gap-3">
-							<Label htmlFor="status-duration">Clear after</Label>
-							<NativeSelect
-								id="status-duration"
-								className="h-8 text-sm"
-								value={duration}
-								onChange={(event) =>
-									setDuration(event.target.value as Duration)
-								}
-							>
-								{Object.entries(durations).map(([value, label]) => (
-									<option key={value} value={value}>
-										{label}
-									</option>
-								))}
-							</NativeSelect>
+							<span className="text-sm font-medium">Clear after</span>
+							<DropdownMenu>
+								<DropdownMenuTrigger
+									render={
+										<Button
+											type="button"
+											variant="ghost"
+											size="sm"
+											className="-mr-2 text-muted-foreground"
+											aria-label={`Clear after: ${durations[duration]}`}
+										/>
+									}
+								>
+									{durations[duration]}
+									<CaretDownIcon className="size-3" />
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="end" aria-label="Clear after">
+									<DropdownMenuRadioGroup
+										value={duration}
+										onValueChange={(next: Duration) => setDuration(next)}
+									>
+										{Object.entries(durations).map(([value, label]) => (
+											<DropdownMenuRadioItem
+												key={value}
+												value={value}
+												closeOnClick
+											>
+												<span className="flex-1">{label}</span>
+												{value === duration && <CheckIcon weight="bold" />}
+											</DropdownMenuRadioItem>
+										))}
+									</DropdownMenuRadioGroup>
+								</DropdownMenuContent>
+							</DropdownMenu>
 						</div>
 					)}
 					<div className="flex items-center justify-end gap-2">

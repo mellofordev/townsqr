@@ -24,12 +24,13 @@ import { channelId, workspaceId } from "@townsqr/contract/model";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
-import { DeleteAction } from "#/components/delete-menu.tsx";
+import { DeleteChannelButton } from "#/components/delete-dialog.tsx";
 import { ChannelIconMenu } from "#/features/channels/channel-icon-menu.tsx";
 import { ChannelMenu } from "#/features/feed/channel-menu.tsx";
 import { Feed } from "#/features/feed/feed.tsx";
 import { ChannelAccess } from "#/features/settings/channel-access.tsx";
 import { WorkspaceChannelAccess } from "#/features/settings/workspace-channel-access.tsx";
+import "#/features/emoji/picker-tabs.tsx";
 import { api } from "#/lib/api.ts";
 import { WorkspaceContext } from "#/store/workspace.ts";
 import { testPostId } from "./ids.ts";
@@ -132,8 +133,8 @@ test("the settings icon picker saves a coloured icon and can remove it", async (
 	const { rerender } = render(view(null));
 	fireEvent.click(screen.getByRole("button", { name: "Change channel icon" }));
 	fireEvent.click(await screen.findByRole("tab", { name: "Icons" }));
-	fireEvent.click(screen.getByRole("button", { name: "Blue" }));
-	fireEvent.click(screen.getByRole("button", { name: "megaphone" }));
+	fireEvent.click(screen.getByRole("radio", { name: "Blue" }));
+	fireEvent.click(screen.getByRole("gridcell", { name: "megaphone" }));
 	await waitFor(() =>
 		expect(setIcon).toHaveBeenCalledWith({
 			organizationId: workspace.id,
@@ -156,10 +157,7 @@ test("the settings icon picker saves a coloured icon and can remove it", async (
 test("the danger zone asks for confirmation and cancel preserves the channel", async () => {
 	render(
 		<QueryClientProvider client={new QueryClient()}>
-			<DeleteAction
-				workspace={workspace}
-				target={{ kind: "channel", channel }}
-			/>
+			<DeleteChannelButton workspace={workspace} channel={channel} />
 		</QueryClientProvider>,
 	);
 	const trigger = screen.getByRole("button", { name: "Delete channel" });

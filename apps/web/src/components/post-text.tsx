@@ -4,7 +4,7 @@ import {
 	textRuns,
 	toContent,
 } from "@townsqr/contract/rich-text";
-import { Fragment, type ReactNode, useMemo } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
 	type CustomEmojiSet,
 	emojify,
@@ -99,7 +99,7 @@ export function PostText({
 	className?: string;
 }) {
 	const custom = useCustomEmoji();
-	const doc = useMemo(() => toContent(body, mentions), [body, mentions]);
+	const doc = toContent(body, mentions);
 	if (inline)
 		return textRuns(doc).map((run, i) => (
 			// biome-ignore lint/suspicious/noArrayIndexKey: runs have no identity

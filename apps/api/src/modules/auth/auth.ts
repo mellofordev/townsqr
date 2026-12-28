@@ -66,6 +66,8 @@ export const auth = betterAuth({
 	socialProviders:
 		clientId && clientSecret ? { google: { clientId, clientSecret } } : {},
 	secret: getEnvValue("BETTER_AUTH_SECRET"),
+	// Unexpected errors reach the Worker's handler instead of an empty 500.
+	onAPIError: { throw: true },
 	// Web uses the session cookie. Desktop and mobile clients send the same
 	// session token as a bearer header.
 	plugins: [bearer()],

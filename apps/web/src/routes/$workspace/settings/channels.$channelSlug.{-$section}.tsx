@@ -8,7 +8,7 @@ import {
 import { channelAccessOptions } from "@townsqr/client/access";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
 import { useEffect } from "react";
-import { DeleteAction } from "#/components/delete-menu.tsx";
+import { DeleteChannelButton } from "#/components/delete-dialog.tsx";
 import { ChannelIconMenu } from "#/features/channels/channel-icon-menu.tsx";
 import { ChannelAccess } from "#/features/settings/channel-access.tsx";
 import {
@@ -130,10 +130,7 @@ function ChannelSettings() {
 								title="Delete this channel"
 								description="Permanently delete all posts, comments and reactions in this channel."
 							>
-								<DeleteAction
-									workspace={workspace}
-									target={{ kind: "channel", channel }}
-								/>
+								<DeleteChannelButton workspace={workspace} channel={channel} />
 							</SettingsRow>
 						</SettingsGroup>
 					</section>

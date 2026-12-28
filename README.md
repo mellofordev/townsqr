@@ -59,18 +59,17 @@ Use Bun and Node.js 22.13 or later. Wrangler keeps the core database and every w
 
 ```sh
 bun install
-# On a fresh checkout, generate a local secret once. Keep this file private.
-echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> apps/api/.env.local
-bun run db:migrate
 bun run dev
 ```
 
+Before Vite starts, `bun run dev` adds a `BETTER_AUTH_SECRET` to `apps/api/.env.local` if none is set and applies pending migrations to the local core database. A new clone or Git worktree therefore works right away, with its own empty database: sign up again there, since accounts from another checkout do not carry over.
+
 Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [apps/api/.env.example](apps/api/.env.example) for optional Google sign-in and sender configuration. The [local email simulator](https://developers.cloudflare.com/email-service/observability/local-development/sending/) saves messages to temporary files and prints the paths in the dev console. Open the text file for a reset or invite link. Local messages never reach an inbox.
 
-Workspace data moved from per-workspace D1 databases into workspace Durable Objects. Delete `apps/api/.wrangler/state` once if your local data predates the move, then run `bun run db:migrate`.
+Workspace data moved from per-workspace D1 databases into workspace Durable Objects. Delete `apps/api/.wrangler/state` once if your local data predates the move, then run `bun run dev`.
 
 - `bun run db:generate` generates separate core and workspace migrations after schema changes.
-- `bun run db:migrate` applies pending migrations to the **local** core database. Workspace objects apply their own migrations when they start. See [Storage](docs/storage.md).
+- `bun run db:migrate` applies pending migrations to the **local** core database. `bun run dev` does this on every start. Workspace objects apply their own migrations when they start. See [Storage](docs/storage.md).
 - `bun run check` checks formatting, imports and lint rules in application code, scripts, tests and TypeScript configuration files. Use `bun run check --write` to apply safe fixes.
 - `bun run test` runs every Vitest project: `web` (UI and router), `client` (shared client logic), `api` (Worker units) and `integration` (the real router against disposable storage, with workspace objects in workerd for socket tests). Pass `--project <name>` to run one.
 - `bun run typecheck` checks every package. `bun run build` builds the SPA and the Worker.

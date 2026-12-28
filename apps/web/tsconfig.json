@@ -1,8 +1,7 @@
 {
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
-		"types": ["vite/client"],
-		"allowJs": true
+		"types": ["vite/client"]
 	},
 	"include": ["src", "tests", "*.ts"]
 }

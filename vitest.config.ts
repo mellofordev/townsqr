@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { reactCompiler } from "./apps/web/react-compiler.config.ts";
 
 export default defineConfig({
 	envDir: false,
@@ -34,6 +35,7 @@ export default defineConfig({
 			},
 			{
 				extends: true,
+				plugins: [reactCompiler()],
 				test: {
 					name: "web",
 					root: "apps/web",

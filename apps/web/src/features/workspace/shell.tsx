@@ -1,9 +1,11 @@
-import type { Workspace } from "@townsqr/contract/workspace";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import type { WorkspaceView } from "@townsqr/contract/workspace";
 import {
 	type ComponentType,
 	createContext,
 	type ReactNode,
 	useContext,
+	useRef,
 	useState,
 } from "react";
 import { SidebarSimpleIcon } from "#/components/icons.tsx";
@@ -16,7 +18,10 @@ import {
 	SheetTrigger,
 } from "#/components/ui/sheet.tsx";
 import { ComposeContext } from "#/features/composer/compose-state.ts";
+import { NewPostDialog } from "#/features/composer/new-post-dialog.tsx";
 import { TownDock } from "#/features/town/town-dock.tsx";
+import { feedLink } from "#/lib/links.ts";
+import { useLiveTown } from "#/store/room.ts";
 
 export type Section = "home" | "dms" | "activity" | "files" | "settings";
 
@@ -26,16 +31,23 @@ const NavigationControls = createContext<ReactNode>(null);
 
 export function WorkspaceShell({
 	workspace,
+	channel,
 	sidebar: Sidebar,
 	children,
-}: {
-	workspace: Workspace;
+}: WorkspaceView & {
 	sidebar: Sidebar;
 	children: ReactNode;
 }) {
 	const [composing, setComposing] = useState(false);
+	const feedViewport = useRef<HTMLElement>(null);
+	const town = useLiveTown(channel?.id ?? null);
+	const navigate = useNavigate();
+	const postId = useParams({
+		strict: false,
+		select: (params) => params.postId,
+	});
 	return (
-		<ComposeContext value={{ composing, setComposing }}>
+		<ComposeContext value={{ newPost: () => setComposing(true), feedViewport }}>
 			<div className="workspace-shell flex h-dvh overflow-hidden bg-(--workspace) text-foreground">
 				<aside className="hidden w-60 shrink-0 md:block lg:w-64">
 					<Sidebar />
@@ -49,6 +61,24 @@ export function WorkspaceShell({
 					</main>
 				</div>
 			</div>
+			{workspace.channels.length > 0 && (
+				<NewPostDialog
+					key={channel?.id ?? workspace.id}
+					workspace={workspace}
+					channel={channel}
+					town={town}
+					open={composing}
+					onOpenChange={setComposing}
+					onPosted={() => {
+						if (postId)
+							void navigate({
+								...feedLink(workspace.slug, channel?.slug ?? null),
+								replace: true,
+							});
+						feedViewport.current?.scrollTo({ top: 0 });
+					}}
+				/>
+			)}
 		</ComposeContext>
 	);
 }

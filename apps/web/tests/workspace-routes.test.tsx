@@ -581,9 +581,11 @@ test("the account menu sets away and a status that clears itself", async () => {
 		await screen.findByRole("menuitem", { name: "Set a status" }),
 	);
 	fireEvent.click(await screen.findByRole("button", { name: /In a meeting/ }));
-	fireEvent.change(screen.getByLabelText("Clear after"), {
-		target: { value: "30m" },
-	});
+	fireEvent.click(screen.getByRole("button", { name: "Clear after: 1 hour" }));
+	fireEvent.click(
+		await screen.findByRole("menuitemradio", { name: "30 minutes" }),
+	);
+	await screen.findByRole("button", { name: "Clear after: 30 minutes" });
 	const before = Date.now();
 	fireEvent.click(screen.getByRole("button", { name: "Save" }));
 	expect(
@@ -662,6 +664,27 @@ test("a slow save keeps its label, prevents repeats and updates one Sonner toast
 	expect(toast?.getAttribute("data-type")).toBe("success");
 	expect(success.closest("form")).toBeNull();
 	expect(save.hasAttribute("aria-busy")).toBe(false);
+});
+
+test("a new post is written and published without leaving the current page", async () => {
+	const create = vi.mocked(api.posts.create);
+	create.mockResolvedValueOnce(testPostId(20));
+	const { router } = renderWorkspace("member", { url: "/studio/activity" });
+	await screen.findByRole("heading", { name: "Activity" });
+	fireEvent.click(screen.getByRole("button", { name: "New post" }));
+	typeInto(await screen.findByLabelText("Write a post"), "Hello town");
+	expect(router.state.location.href).toBe("/studio/activity");
+	fireEvent.click(screen.getByRole("button", { name: "Post" }));
+	await waitFor(() =>
+		expect(screen.queryByLabelText("Write a post")).toBeNull(),
+	);
+	expect(create).toHaveBeenCalledWith(
+		expect.objectContaining({
+			body: "Hello town",
+			target: { kind: "channel", channelId: general.id },
+		}),
+	);
+	expect(router.state.location.href).toBe("/studio/activity");
 });
 
 test("a live rename preserves the in-progress post for the same channel", async () => {

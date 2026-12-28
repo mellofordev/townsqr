@@ -3,13 +3,10 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { feedOptions } from "@townsqr/client/feed";
 import { conversations } from "@townsqr/client/posts";
 import type { PostId } from "@townsqr/contract/model";
-import type { WorkspaceView } from "@townsqr/contract/workspace";
+import type { Post } from "@townsqr/contract/posts";
+import type { Workspace, WorkspaceView } from "@townsqr/contract/workspace";
 import { Fragment, type RefObject } from "react";
-import {
-	ChannelsArt,
-	EmptyState,
-	PostsArt,
-} from "#/components/empty-state.tsx";
+import { EmptyState } from "#/components/empty-state.tsx";
 import { PlusIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
@@ -20,6 +17,7 @@ import { FeedPost } from "#/features/feed/post.tsx";
 import { dayLabel } from "#/features/feed/post-time.tsx";
 import { api } from "#/lib/api.ts";
 import { feedLink, postLink } from "#/lib/links.ts";
+import { useToday } from "#/store/clock.ts";
 import { PostView } from "./post-view.tsx";
 
 type FeedProps = WorkspaceView & {
@@ -50,6 +48,62 @@ function emptyFeedHint(
 	return "Posts from every channel you’re in land here, newest first. Share an update to get the conversation going.";
 }
 
+// The updated channel list can arrive before a cached feed has refreshed.
+function visibleEntries(workspace: Workspace, posts: Post[]) {
+	const visible = new Set(workspace.channels.map((item) => item.id));
+	return conversations(posts).filter((entry) => visible.has(entry.channelId));
+}
+
+// Query keeps an unchanged page's posts identical, so an update renders only
+// the page it touched.
+function FeedPage({
+	workspace,
+	channel,
+	posts,
+	previousDay,
+	display,
+}: WorkspaceView & {
+	posts: Post[];
+	previousDay?: string;
+	display: FeedDisplay;
+}) {
+	const today = useToday();
+	const navigate = useNavigate();
+	const entries = visibleEntries(workspace, posts);
+	return entries.map((entry, index) => {
+		const day = entry.createdAt.toDateString();
+		const before = index
+			? entries[index - 1]?.createdAt.toDateString()
+			: previousDay;
+		return (
+			<Fragment key={entry.id}>
+				{display.groupByDay && day !== before && (
+					<h2 className="px-3 pt-6 pb-1 text-xs font-medium text-muted-foreground sm:px-4">
+						{dayLabel(entry.createdAt, today)}
+					</h2>
+				)}
+				<FeedPost
+					workspace={workspace}
+					entry={entry}
+					source={
+						channel
+							? undefined
+							: workspace.channels.find((item) => item.id === entry.channelId)
+					}
+					display={display}
+					onReply={(parent) =>
+						void navigate({
+							...postLink(workspace.slug, channel?.slug ?? null, entry.id),
+							state: { fromFeed: true, commentOn: parent.id },
+							resetScroll: false,
+						})
+					}
+				/>
+			</Fragment>
+		);
+	});
+}
+
 export function Feed({
 	workspace,
 	channel,
@@ -63,14 +117,9 @@ export function Feed({
 		...feedOptions(api, { workspace, channel }),
 		enabled: !postId,
 	});
-	// The updated channel list can arrive before a cached feed has refreshed.
-	const channels = new Map(workspace.channels.map((item) => [item.id, item]));
-	const entries =
-		feed.data?.pages.flatMap((page) =>
-			conversations(page.posts).filter((entry) =>
-				channels.has(entry.channelId),
-			),
-		) ?? [];
+	const pages =
+		feed.data?.pages.map((page) => visibleEntries(workspace, page.posts)) ?? [];
+	const entries = pages.flat();
 	const navigate = useNavigate();
 	const router = useRouter();
 	return (
@@ -110,9 +159,7 @@ export function Feed({
 							)}
 							{feed.isSuccess && !entries.length && (
 								<EmptyState
-									illustration={
-										workspace.channels.length ? <PostsArt /> : <ChannelsArt />
-									}
+									painting={workspace.channels.length ? "posts" : "channels"}
 									title={emptyFeedTitle(workspace, channel)}
 									actions={
 										workspace.channels.length > 0 && (
@@ -126,33 +173,19 @@ export function Feed({
 									{emptyFeedHint(workspace, channel)}
 								</EmptyState>
 							)}
-							{entries.map((entry, index) => (
-								<Fragment key={entry.id}>
-									{display.groupByDay &&
-										entry.createdAt.toDateString() !==
-											entries[index - 1]?.createdAt.toDateString() && (
-											<h2 className="px-3 pt-6 pb-1 text-xs font-medium text-muted-foreground sm:px-4">
-												{dayLabel(entry.createdAt)}
-											</h2>
-										)}
-									<FeedPost
-										workspace={workspace}
-										entry={entry}
-										source={channel ? undefined : channels.get(entry.channelId)}
-										display={display}
-										onReply={(parent) =>
-											void navigate({
-												...postLink(
-													workspace.slug,
-													channel?.slug ?? null,
-													entry.id,
-												),
-												state: { fromFeed: true, commentOn: parent.id },
-												resetScroll: false,
-											})
-										}
-									/>
-								</Fragment>
+							{feed.data?.pages.map((page, index) => (
+								<FeedPage
+									key={String(feed.data.pageParams[index])}
+									workspace={workspace}
+									channel={channel}
+									posts={page.posts}
+									previousDay={pages
+										.slice(0, index)
+										.flat()
+										.at(-1)
+										?.createdAt.toDateString()}
+									display={display}
+								/>
 							))}
 							{feed.hasNextPage && (
 								<Button

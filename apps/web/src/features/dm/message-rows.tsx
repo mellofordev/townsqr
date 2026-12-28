@@ -1,11 +1,10 @@
 import type { Contact, DirectHistory } from "@townsqr/contract/direct-messages";
-import { memo } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { EmojiText } from "#/components/emoji.tsx";
 import { cn } from "#/lib/utils.ts";
+import { useToday } from "#/store/clock.ts";
 
-// Typing a draft should not re-render every message in a long conversation.
-export const MessageRows = memo(function MessageRows({
+export function MessageRows({
 	messages,
 	person,
 }: {
@@ -14,7 +13,7 @@ export const MessageRows = memo(function MessageRows({
 }) {
 	const self = person.memberId === null;
 	const dayOf = (date: Date) => date.toDateString();
-	const today = new Date().toDateString();
+	const today = useToday();
 	return messages.map((message, index) => {
 		const previous = messages[index - 1];
 		const next = messages[index + 1];
@@ -85,4 +84,4 @@ export const MessageRows = memo(function MessageRows({
 			</div>
 		);
 	});
-});
+}

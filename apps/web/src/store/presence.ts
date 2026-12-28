@@ -1,12 +1,7 @@
-import {
-	type CustomStatus,
-	currentStatus,
-	type PresenceSnapshot,
-} from "@townsqr/contract/presence";
-import { createContext, useContext } from "react";
+import { type CustomStatus, currentStatus } from "@townsqr/contract/presence";
+import { useNow } from "./clock.ts";
+import { useLivePresence } from "./room.ts";
 import { useWorkspace } from "./workspace.ts";
-
-export const PresenceContext = createContext<PresenceSnapshot | null>(null);
 
 export type Availability = "online" | "away" | "offline";
 
@@ -15,19 +10,12 @@ export function usePresence(
 	saved: CustomStatus | null = null,
 ): { availability: Availability; status: CustomStatus | null } {
 	const workspace = useWorkspace();
-	const members = useContext(PresenceContext);
 	const self = memberId === null || memberId === workspace.user.memberId;
-	const live = members?.[memberId ?? workspace.user.memberId];
-	if (self) {
-		const presence = live ?? workspace.user.presence;
-		return {
-			availability: presence.away ? "away" : "online",
-			status: currentStatus(presence.status),
-		};
-	}
-	if (!live) return { availability: "offline", status: currentStatus(saved) };
-	return {
-		availability: live.away ? "away" : "online",
-		status: currentStatus(live.status),
-	};
+	const live = useLivePresence(memberId ?? workspace.user.memberId);
+	const presence = live ?? (self ? workspace.user.presence : null);
+	const status = useNow((now) =>
+		currentStatus(presence ? presence.status : saved, now),
+	);
+	if (!presence) return { availability: "offline", status };
+	return { availability: presence.away ? "away" : "online", status };
 }

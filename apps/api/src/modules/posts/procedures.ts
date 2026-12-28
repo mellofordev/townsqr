@@ -41,6 +41,9 @@ export const posts = {
 	react: os.posts.react.handler(({ input, context: { ctx } }) =>
 		runInWorkspace(ctx, "posts.react", input),
 	),
+	reactors: os.posts.reactors.handler(({ input, context: { ctx } }) =>
+		runInWorkspace(ctx, "posts.reactors", input),
+	),
 	mentionCandidates: os.posts.mentionCandidates.handler(
 		({ input, context: { ctx } }) =>
 			runInWorkspace(ctx, "posts.mentionCandidates", input),

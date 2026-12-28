@@ -232,3 +232,24 @@ test("a direct message joins its open conversation and moves the inbox preview",
 		"everything",
 	]);
 });
+
+test("a reaction refreshes only the list of people behind that emoji", () => {
+	const client = new QueryClient();
+	const prefix = workspaceKeys(scope.userId, scope.workspaceId).reactors;
+	const changed = [...prefix, id(1), "🎉"];
+	const others = [
+		[...prefix, id(1), "👍"],
+		[...prefix, id(2), "🎉"],
+	];
+	for (const key of [changed, ...others]) client.setQueryData(key, []);
+	applyChange(client, scope, {
+		kind: "reaction.changed",
+		postId: id(1),
+		channelId: general,
+		emoji: "🎉",
+		count: 1,
+	});
+	expect(client.getQueryState(changed)?.isInvalidated).toBe(true);
+	for (const key of others)
+		expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+});

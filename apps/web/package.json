@@ -6,7 +6,7 @@
 		"#/*": "./src/*"
 	},
 	"scripts": {
-		"dev": "vite dev --port 3000",
+		"dev": "bun run --cwd ../api dev:prepare && vite dev --port 3000",
 		"build": "vite build",
 		"preview": "vite preview",
 		"generate-routes": "tsr generate",
@@ -41,7 +41,9 @@
 		"zod": "^4.4.3"
 	},
 	"devDependencies": {
+		"@babel/core": "^7.29.0",
 		"@cloudflare/vite-plugin": "^1.42.3",
+		"@rolldown/plugin-babel": "0.3.2",
 		"@tailwindcss/vite": "^4.1.18",
 		"@tanstack/router-cli": "1.167.17",
 		"@tanstack/router-plugin": "1.168.18",
@@ -51,6 +53,7 @@
 		"@types/react": "^19.2.0",
 		"@types/react-dom": "^19.2.0",
 		"@vitejs/plugin-react": "^6.0.1",
+		"babel-plugin-react-compiler": "1.0.0",
 		"emoji-datasource-apple": "16.0.0",
 		"jsdom": "^28.1.0",
 		"shadcn": "^4.12.0",

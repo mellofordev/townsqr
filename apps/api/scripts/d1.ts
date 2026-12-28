@@ -29,7 +29,16 @@ const databaseId = z
 function migrate(config: string) {
 	execFileSync(
 		"wrangler",
-		["d1", "migrations", "apply", "CORE_DB", mode, "--config", config],
+		[
+			"d1",
+			"migrations",
+			"apply",
+			"CORE_DB",
+			mode,
+			"--config",
+			config,
+			...(mode === "--local" ? ["--force"] : []),
+		],
 		{ stdio: "inherit" },
 	);
 }

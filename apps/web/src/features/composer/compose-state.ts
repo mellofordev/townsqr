@@ -1,8 +1,8 @@
-import { createContext, useContext } from "react";
+import { createContext, type RefObject, useContext } from "react";
 
 export type ComposeState = {
-	composing: boolean;
-	setComposing: (composing: boolean) => void;
+	newPost: () => void;
+	feedViewport: RefObject<HTMLElement | null>;
 };
 
 export const ComposeContext = createContext<ComposeState | null>(null);

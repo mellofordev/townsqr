@@ -18,7 +18,7 @@ import {
 } from "#/features/settings/security.tsx";
 import { api } from "#/lib/api.ts";
 import { authClient } from "#/lib/auth-client.ts";
-import { useDarkMode } from "#/store/ui.tsx";
+import { setDark, useDarkMode } from "#/store/theme.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 
 export const Route = createFileRoute(
@@ -47,7 +47,7 @@ function AccountPage() {
 	const { user } = workspace;
 	const { data: account } = useSuspenseQuery(accountOptions(api, user.id));
 	const client = useQueryClient();
-	const { dark, setDark } = useDarkMode();
+	const dark = useDarkMode();
 	const refreshProfile = () => invalidateProfile(client, user.id);
 	return (
 		<SettingsLayout title="Account">

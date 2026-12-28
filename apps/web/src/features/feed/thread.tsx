@@ -3,14 +3,14 @@ import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { type ReactElement, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
-import { DeleteAction } from "#/components/delete-menu.tsx";
 import { ChatCircleIcon } from "#/components/icons.tsx";
 import { Attachments } from "#/components/media/attachments.tsx";
 import { PostText } from "#/components/post-text.tsx";
 import { EditCommentForm } from "#/features/composer/edit-comment-form.tsx";
 import { EditPostDialog } from "#/features/composer/edit-post-dialog.tsx";
 import { ActionBar, ChannelLink, MessageBody } from "#/features/feed/post.tsx";
-import { formatTimestamp, PostTime } from "#/features/feed/post-time.tsx";
+import { PostActionsButton } from "#/features/feed/post-menus.tsx";
+import { PostTime, timestamp } from "#/features/feed/post-time.tsx";
 import { cn } from "#/lib/utils.ts";
 
 export type Thread = {
@@ -81,9 +81,9 @@ export function PostDetail({
 						/>
 						{entry.canDelete && (
 							<span className="ui-reveal ml-auto -mr-2">
-								<DeleteAction
-									workspace={thread.workspace}
-									target={{ kind: "post", post: entry }}
+								<PostActionsButton
+									kind="post"
+									post={entry}
 									onEdit={
 										entry.isAuthor && !entry.town
 											? () => setEditing(true)
@@ -97,10 +97,9 @@ export function PostDetail({
 					<p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
 						<time
 							dateTime={entry.createdAt.toISOString()}
-							suppressHydrationWarning
 							className="tabular-nums"
 						>
-							{formatTimestamp(entry.createdAt)}
+							{timestamp(entry.createdAt)}
 						</time>
 						<span aria-hidden="true">·</span>
 						<CopyLink />
@@ -271,9 +270,9 @@ function Comment({
 								</span>
 								{entry.canDelete && !editing && (
 									<span className="ui-reveal ml-auto">
-										<DeleteAction
-											workspace={thread.workspace}
-											target={{ kind: "comment", post: entry }}
+										<PostActionsButton
+											kind="comment"
+											post={entry}
 											onEdit={
 												entry.isAuthor ? () => setEditing(true) : undefined
 											}

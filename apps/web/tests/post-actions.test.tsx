@@ -13,6 +13,7 @@ import type { Conversation } from "@townsqr/contract/posts";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { Toaster } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
+import { PostMenus } from "#/features/feed/post-menus.tsx";
 import { PostDetail } from "#/features/feed/thread.tsx";
 import { api } from "#/lib/api.ts";
 import { WorkspaceContext } from "#/store/workspace.ts";
@@ -77,6 +78,7 @@ function show(entry: Conversation, viewer = workspace) {
 						onDeleted,
 					}}
 				/>
+				<PostMenus />
 				<Toaster theme="light" />
 			</WorkspaceContext>
 		</QueryClientProvider>,
@@ -185,4 +187,55 @@ test("a comment is edited in place with the same editor and formatting", async (
 	fireEvent.click(screen.getByRole("button", { name: "Save" }));
 	await waitFor(() => expect(edit).toHaveBeenCalledOnce());
 	expect(edit.mock.calls[0]?.[0].body).toBe("- **One**\n- _Two_");
+});
+
+test("hovering a reaction lists who reacted", async () => {
+	vi.mocked(api.posts.reactors).mockResolvedValue([
+		{ memberId: "member-user", name: "Jo" },
+		{ memberId: "member-bea", name: "Bea" },
+	]);
+	show(message(1, { reactions: [{ emoji: "🎉", count: 3, mine: true }] }));
+	expect(api.posts.reactors).not.toHaveBeenCalled();
+	const reaction = screen.getByRole("button", { name: /3$/ });
+	fireEvent.mouseEnter(reaction);
+	fireEvent.mouseMove(reaction);
+	expect(await screen.findByText("Bea")).toBeTruthy();
+	expect(screen.getByText("You")).toBeTruthy();
+	expect(screen.getByText("and 1 more")).toBeTruthy();
+	expect(api.posts.reactors).toHaveBeenCalledWith({
+		organizationId: workspace.id,
+		postId: testPostId(1),
+		emoji: "🎉",
+	});
+});
+
+test("the shared popups act on the comment that opened them", async () => {
+	remove.mockResolvedValue(undefined);
+	const replies = [2, 3].map((id) =>
+		message(id, { parentId: testPostId(1), body: `Comment ${id}` }),
+	);
+	show(message(1, { replies, commentCount: 2 }));
+	const [first, second] = screen.getAllByRole("button", {
+		name: "Comment actions",
+	});
+	expect.assert(first && second);
+	fireEvent.click(first);
+	fireEvent.keyDown(await screen.findByRole("menu"), { key: "Escape" });
+	await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+	fireEvent.click(second);
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Delete comment" }),
+	);
+	const dialog = await screen.findByRole("dialog");
+	expect(dialog.textContent).toContain("Comment 3");
+	fireEvent.click(
+		within(dialog).getByRole("button", { name: "Delete comment" }),
+	);
+	await waitFor(() =>
+		expect(remove).toHaveBeenCalledWith({
+			organizationId: workspace.id,
+			postId: testPostId(3),
+		}),
+	);
+	await waitFor(() => expect(document.activeElement).toBe(second));
 });

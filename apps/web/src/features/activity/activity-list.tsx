@@ -13,6 +13,7 @@ import {
 import { dayLabel, PostTime } from "#/features/feed/post-time.tsx";
 import { postLink } from "#/lib/links.ts";
 import { cn } from "#/lib/utils.ts";
+import { useToday } from "#/store/clock.ts";
 import { useMarkRead } from "./use-activity.ts";
 
 export function summary(item: Notification, channel: string) {
@@ -182,9 +183,10 @@ export function ActivityList({
 	workspace: Workspace;
 	items: Notification[];
 }) {
+	const today = useToday();
 	const groups: { label: string; items: Notification[] }[] = [];
 	for (const item of items) {
-		const label = dayLabel(new Date(item.createdAt));
+		const label = dayLabel(new Date(item.createdAt), today);
 		const last = groups.at(-1);
 		if (last?.label === label) last.items.push(item);
 		else groups.push({ label, items: [item] });

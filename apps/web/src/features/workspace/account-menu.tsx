@@ -27,7 +27,7 @@ import {
 import { useSignOut } from "#/hooks/use-account.ts";
 import { onboardingReplayEnabled } from "#/lib/feature-flags.ts";
 import { usePresence } from "#/store/presence.ts";
-import { useDarkMode } from "#/store/ui.tsx";
+import { setDark, useDarkMode } from "#/store/theme.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 import { StatusDialog } from "./status-dialog.tsx";
 import { useSetPresence } from "./use-set-presence.ts";
@@ -194,7 +194,7 @@ export function AccountMenu({ close }: { close?: () => void }) {
 }
 
 function ThemeSwitch() {
-	const { dark, setDark } = useDarkMode();
+	const dark = useDarkMode();
 	return (
 		<DropdownMenuCheckboxItem checked={dark} onCheckedChange={setDark}>
 			<MoonIcon className="text-muted-foreground" />
