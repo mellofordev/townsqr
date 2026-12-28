@@ -1,8 +1,8 @@
 import type { Contact, DirectHistory } from "@townsqr/contract/direct-messages";
 import { Avatar } from "#/components/avatar.tsx";
 import { EmojiText } from "#/components/emoji.tsx";
-import { useToday } from "#/hooks/use-now.ts";
 import { cn } from "#/lib/utils.ts";
+import { useToday } from "#/store/clock.ts";
 
 export function MessageRows({
 	messages,

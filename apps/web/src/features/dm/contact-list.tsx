@@ -7,9 +7,9 @@ import { Avatar } from "#/components/avatar.tsx";
 import { MagnifyingGlassIcon } from "#/components/icons.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useDirectUnread } from "#/features/activity/use-activity.ts";
-import { useToday } from "#/hooks/use-now.ts";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";
+import { useToday } from "#/store/clock.ts";
 import { usePresence } from "#/store/presence.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 

@@ -1,7 +1,7 @@
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import type { PostId } from "@townsqr/contract/model";
 import type { Channel, WorkspaceView } from "@townsqr/contract/workspace";
-import { useContext, useState } from "react";
+import { useState } from "react";
 import {
 	ArrowLeftIcon,
 	CaretRightIcon,
@@ -26,18 +26,16 @@ import { useCompose } from "#/features/composer/compose-state.ts";
 import type { FeedDisplay } from "#/features/feed/post.tsx";
 import { TownButton } from "#/features/town/live-room.tsx";
 import { feedLink } from "#/lib/links.ts";
-import { LiveTownContext } from "#/store/room.ts";
+import { useLiveTown } from "#/store/room.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 
 export function useFeedControls() {
-	const town = useContext(LiveTownContext);
 	const { newPost, feedViewport } = useCompose();
 	const [display, setDisplay] = useState<FeedDisplay>({
 		groupByDay: false,
 	});
 
 	return {
-		town,
 		viewport: feedViewport,
 		display,
 		setDisplay,
@@ -91,7 +89,8 @@ export function FeedActions({
 	postId?: PostId;
 	controls: ReturnType<typeof useFeedControls>;
 }) {
-	const { town, display, setDisplay, newPost } = controls;
+	const town = useLiveTown(channel?.id ?? null);
+	const { display, setDisplay, newPost } = controls;
 	const canPost = workspace.channels.length > 0;
 	return (
 		<>

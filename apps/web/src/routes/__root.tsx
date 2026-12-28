@@ -8,7 +8,7 @@ import { Toaster } from "sonner";
 import { RouteProgress } from "#/components/ui/route-pending.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import { useKeyboardInput } from "#/hooks/use-keyboard-input.ts";
-import { UiProvider, useDarkMode } from "#/store/ui.tsx";
+import { useDarkMode } from "#/store/theme.ts";
 
 interface RouterContext {
 	queryClient: QueryClient;
@@ -20,19 +20,11 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootLayout() {
-	return (
-		<UiProvider>
-			<HeadContent />
-			<App />
-		</UiProvider>
-	);
-}
-
-function App() {
 	useKeyboardInput();
-	const { dark } = useDarkMode();
+	const dark = useDarkMode();
 	return (
 		<TooltipProvider>
+			<HeadContent />
 			<Outlet />
 			<RouteProgress />
 			<Toaster theme={dark ? "dark" : "light"} className="ui-toaster" />

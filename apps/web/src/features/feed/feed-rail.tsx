@@ -13,9 +13,9 @@ import {
 	summary,
 } from "#/features/activity/activity-list.tsx";
 import { PostTime } from "#/features/feed/post-time.tsx";
-import { useNow } from "#/hooks/use-now.ts";
 import { api } from "#/lib/api.ts";
 import { channelLink, postLink } from "#/lib/links.ts";
+import { useNow } from "#/store/clock.ts";
 
 const hour = 60 * 60 * 1000;
 const week = 7 * 24 * hour;

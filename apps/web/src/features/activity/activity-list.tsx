@@ -11,9 +11,9 @@ import {
 	WaveformIcon,
 } from "#/components/icons.tsx";
 import { dayLabel, PostTime } from "#/features/feed/post-time.tsx";
-import { useToday } from "#/hooks/use-now.ts";
 import { postLink } from "#/lib/links.ts";
 import { cn } from "#/lib/utils.ts";
+import { useToday } from "#/store/clock.ts";
 import { useMarkRead } from "./use-activity.ts";
 
 export function summary(item: Notification, channel: string) {

@@ -1,4 +1,4 @@
-import { useNow } from "#/hooks/use-now.ts";
+import { useNow } from "#/store/clock.ts";
 
 function formatter(options: Intl.DateTimeFormatOptions) {
 	return new Intl.DateTimeFormat("en", options).format;

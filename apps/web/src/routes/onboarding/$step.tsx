@@ -25,7 +25,7 @@ import { isOnboardingStep, stepsFor } from "#/features/onboarding/steps.ts";
 import { api } from "#/lib/api.ts";
 import { requireSessionRoute } from "#/lib/route-guards.ts";
 import { cn } from "#/lib/utils.ts";
-import { useDarkMode } from "#/store/ui.tsx";
+import { applyDark, useDarkMode } from "#/store/theme.ts";
 
 export const Route = createFileRoute("/onboarding/$step")({
 	beforeLoad: async ({ context, params }) => {
@@ -60,7 +60,7 @@ function Onboarding() {
 	const [name, setName] = useState(workspace.user.name);
 	const [photo, setPhoto] = useState<Photo>();
 	const [finishing, setFinishing] = useState(false);
-	const { dark, applyDark } = useDarkMode();
+	const dark = useDarkMode();
 	useEffect(() => {
 		if (!photo) return;
 		return () => URL.revokeObjectURL(photo.url);

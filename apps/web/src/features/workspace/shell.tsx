@@ -21,7 +21,7 @@ import { ComposeContext } from "#/features/composer/compose-state.ts";
 import { NewPostDialog } from "#/features/composer/new-post-dialog.tsx";
 import { TownDock } from "#/features/town/town-dock.tsx";
 import { feedLink } from "#/lib/links.ts";
-import { LiveTownContext } from "#/store/room.ts";
+import { useLiveTown } from "#/store/room.ts";
 
 export type Section = "home" | "dms" | "activity" | "files" | "settings";
 
@@ -40,7 +40,7 @@ export function WorkspaceShell({
 }) {
 	const [composing, setComposing] = useState(false);
 	const feedViewport = useRef<HTMLElement>(null);
-	const town = useContext(LiveTownContext);
+	const town = useLiveTown(channel?.id ?? null);
 	const navigate = useNavigate();
 	const postId = useParams({
 		strict: false,

@@ -15,9 +15,9 @@ import { FeedRail } from "#/features/feed/feed-rail.tsx";
 import type { FeedDisplay } from "#/features/feed/post.tsx";
 import { FeedPost } from "#/features/feed/post.tsx";
 import { dayLabel } from "#/features/feed/post-time.tsx";
-import { useToday } from "#/hooks/use-now.ts";
 import { api } from "#/lib/api.ts";
 import { feedLink, postLink } from "#/lib/links.ts";
+import { useToday } from "#/store/clock.ts";
 import { PostView } from "./post-view.tsx";
 
 type FeedProps = WorkspaceView & {

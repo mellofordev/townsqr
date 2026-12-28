@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { createStore, useStore } from "@tanstack/react-store";
 import { userKeys } from "@townsqr/client/query-keys";
 import {
 	openWorkspaceSync,
@@ -10,16 +11,28 @@ import type { Notification } from "@townsqr/contract/notifications";
 import type { PresenceSnapshot } from "@townsqr/contract/presence";
 import type { LiveTown } from "@townsqr/contract/realtime";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
-import {
-	createContext,
-	useEffect,
-	useEffectEvent,
-	useRef,
-	useState,
-} from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { connectRealtime } from "#/lib/api.ts";
 
-export function useRoom(
+type Room = {
+	town: (LiveTown & { channelId: ChannelId }) | null;
+	presence: PresenceSnapshot | null;
+};
+
+// Live state that no query holds. Workspace sync writes it.
+const room = createStore<Room>({ town: null, presence: null });
+
+export function useLiveTown(channelId: ChannelId | null) {
+	return useStore(room, ({ town }) =>
+		town?.channelId === channelId ? town : null,
+	);
+}
+
+export function useLivePresence(memberId: string) {
+	return useStore(room, ({ presence }) => presence?.[memberId]);
+}
+
+export function useWorkspaceSync(
 	workspace: Workspace,
 	channel: Channel | null,
 	onNotification: (notification: Notification) => void,
@@ -32,10 +45,6 @@ export function useRoom(
 	const sync = useRef<WorkspaceSync | null>(null);
 	const notify = useEffectEvent(onNotification);
 	const watchChannel = useEffectEvent(() => sync.current?.subscribe(channelId));
-	const [town, setTown] = useState<
-		(LiveTown & { channelId: ChannelId }) | null
-	>(null);
-	const [presence, setPresence] = useState<PresenceSnapshot | null>(null);
 
 	useEffect(() => {
 		const current = openWorkspaceSync({
@@ -43,8 +52,9 @@ export function useRoom(
 			userId,
 			workspaceId,
 			connect: connectRealtime,
-			onTown: setTown,
-			onPresence: setPresence,
+			onTown: (town) => room.setState((state) => ({ ...state, town })),
+			onPresence: (presence) =>
+				room.setState((state) => ({ ...state, presence })),
 			onNotification: (notification) => notify(notification),
 			onRemoved() {
 				client.removeQueries({ queryKey: userKeys(userId).workspace });
@@ -63,8 +73,7 @@ export function useRoom(
 			window.removeEventListener("online", resume);
 			current.close();
 			sync.current = null;
-			setTown(null);
-			setPresence(null);
+			room.setState(() => ({ town: null, presence: null }));
 		};
 	}, [client, router, userId, workspaceId]);
 
@@ -72,11 +81,4 @@ export function useRoom(
 	useEffect(() => {
 		sync.current?.subscribe(channelId);
 	}, [channelId]);
-
-	return {
-		town: town?.channelId === channelId ? town : null,
-		presence,
-	};
 }
-
-export const LiveTownContext = createContext<LiveTown | null>(null);

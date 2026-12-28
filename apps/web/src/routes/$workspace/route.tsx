@@ -18,8 +18,7 @@ import { Navigation } from "#/features/workspace/navigation.tsx";
 import { type Section, WorkspaceShell } from "#/features/workspace/shell.tsx";
 import { api } from "#/lib/api.ts";
 import { requireSessionRoute } from "#/lib/route-guards.ts";
-import { PresenceContext } from "#/store/presence.ts";
-import { LiveTownContext, useRoom } from "#/store/room.ts";
+import { useWorkspaceSync } from "#/store/room.ts";
 import { WorkspaceContext } from "#/store/workspace.ts";
 
 export const Route = createFileRoute("/$workspace")({
@@ -82,7 +81,7 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 		workspace.channels.find((item) => item.id === channelId) ?? null;
 	const call = useCall(workspace.id, workspace.user.id);
 	const ring = useIncomingRing(workspace, call);
-	const { town, presence } = useRoom(workspace, channel, (notification) =>
+	useWorkspaceSync(workspace, channel, (notification) =>
 		notification.kind === "ring"
 			? ring(notification)
 			: alertNotification(notification),
@@ -91,18 +90,14 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 		<WorkspaceContext value={workspace}>
 			<CustomEmojiProvider>
 				<CallContext value={call}>
-					<LiveTownContext value={town}>
-						<PresenceContext value={presence}>
-							<WorkspaceShell
-								workspace={workspace}
-								channel={channel}
-								sidebar={sidebars[section]}
-							>
-								<Outlet />
-							</WorkspaceShell>
-							<PostMenus />
-						</PresenceContext>
-					</LiveTownContext>
+					<WorkspaceShell
+						workspace={workspace}
+						channel={channel}
+						sidebar={sidebars[section]}
+					>
+						<Outlet />
+					</WorkspaceShell>
+					<PostMenus />
 				</CallContext>
 			</CustomEmojiProvider>
 		</WorkspaceContext>
