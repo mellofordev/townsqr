@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 const clock = new Intl.DateTimeFormat("en", {
 	hour: "numeric",
 	minute: "2-digit",
@@ -38,6 +40,22 @@ function relativeTime(date: Date) {
 		: fullDate.format(date);
 }
 
+const minuteListeners = new Set<() => void>();
+let minuteTimer: ReturnType<typeof setInterval> | undefined;
+
+function everyMinute(listener: () => void) {
+	minuteListeners.add(listener);
+	minuteTimer ??= setInterval(() => {
+		for (const notify of minuteListeners) notify();
+	}, 60_000);
+	return () => {
+		minuteListeners.delete(listener);
+		if (minuteListeners.size) return;
+		clearInterval(minuteTimer);
+		minuteTimer = undefined;
+	};
+}
+
 export function PostTime({
 	date,
 	editedAt,
@@ -47,6 +65,9 @@ export function PostTime({
 	editedAt?: Date;
 	timeOnly?: boolean;
 }) {
+	const label = useSyncExternalStore(everyMinute, () =>
+		timeOnly ? clock.format(date) : relativeTime(date),
+	);
 	return (
 		<>
 			<time
@@ -54,7 +75,7 @@ export function PostTime({
 				title={timestamp.format(date)}
 				suppressHydrationWarning
 			>
-				{timeOnly ? clock.format(date) : relativeTime(date)}
+				{label}
 			</time>
 			{editedAt && (
 				<span title={`Edited ${timestamp.format(editedAt)}`}> · Edited</span>

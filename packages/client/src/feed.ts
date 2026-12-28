@@ -28,6 +28,9 @@ export function feedOptions(
 		],
 		initialPageParam: firstPage,
 		staleTime: routeQueryTiming.staleTime,
+		// Live sync patches these pages and catches up after a reconnect.
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
 		queryFn: ({ pageParam }) =>
 			api.posts.feed({ organizationId, channelId, postId, before: pageParam }),
 		getNextPageParam: (last) => last.before,

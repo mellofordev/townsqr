@@ -3,6 +3,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { feedOptions } from "@townsqr/client/feed";
 import { conversations } from "@townsqr/client/posts";
 import type { PostId } from "@townsqr/contract/model";
+import type { Conversation } from "@townsqr/contract/posts";
 import type { WorkspaceView } from "@townsqr/contract/workspace";
 import { Fragment, type RefObject } from "react";
 import {
@@ -11,6 +12,7 @@ import {
 	PostsArt,
 } from "#/components/empty-state.tsx";
 import { PlusIcon } from "#/components/icons.tsx";
+import { NearViewport } from "#/components/near-viewport.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { useReadOnView } from "#/features/activity/use-activity.ts";
@@ -19,7 +21,7 @@ import type { FeedDisplay } from "#/features/feed/post.tsx";
 import { FeedPost } from "#/features/feed/post.tsx";
 import { dayLabel } from "#/features/feed/post-time.tsx";
 import { api } from "#/lib/api.ts";
-import { feedLink, postLink } from "#/lib/links.ts";
+import { feedLink } from "#/lib/links.ts";
 import { PostView } from "./post-view.tsx";
 
 type FeedProps = WorkspaceView & {
@@ -65,12 +67,20 @@ export function Feed({
 	});
 	// The updated channel list can arrive before a cached feed has refreshed.
 	const channels = new Map(workspace.channels.map((item) => [item.id, item]));
-	const entries =
-		feed.data?.pages.flatMap((page) =>
-			conversations(page.posts).filter((entry) =>
-				channels.has(entry.channelId),
-			),
-		) ?? [];
+	const entries: Conversation[] = [];
+	const pages = feed.data?.pages.map((page, index) => {
+		const previous = entries.at(-1);
+		const shown = conversations(page.posts).filter((entry) =>
+			channels.has(entry.channelId),
+		);
+		entries.push(...shown);
+		return {
+			key: String(feed.data.pageParams[index] ?? "newest"),
+			page,
+			previous,
+			entries: shown,
+		};
+	});
 	const navigate = useNavigate();
 	const router = useRouter();
 	return (
@@ -126,33 +136,37 @@ export function Feed({
 									{emptyFeedHint(workspace, channel)}
 								</EmptyState>
 							)}
-							{entries.map((entry, index) => (
-								<Fragment key={entry.id}>
-									{display.groupByDay &&
-										entry.createdAt.toDateString() !==
-											entries[index - 1]?.createdAt.toDateString() && (
-											<h2 className="px-3 pt-6 pb-1 text-xs font-medium text-muted-foreground sm:px-4">
-												{dayLabel(entry.createdAt)}
-											</h2>
-										)}
-									<FeedPost
-										workspace={workspace}
-										entry={entry}
-										source={channel ? undefined : channels.get(entry.channelId)}
-										display={display}
-										onReply={(parent) =>
-											void navigate({
-												...postLink(
-													workspace.slug,
-													channel?.slug ?? null,
-													entry.id,
-												),
-												state: { fromFeed: true, commentOn: parent.id },
-												resetScroll: false,
-											})
-										}
-									/>
-								</Fragment>
+							{pages?.map(({ key, page, previous, entries: shown }) => (
+								<NearViewport
+									key={key}
+									viewport={viewport}
+									source={page}
+									className="last-of-type:[&>article:last-child]:border-b-0"
+								>
+									{() =>
+										shown.map((entry, index) => (
+											<Fragment key={entry.id}>
+												{display.groupByDay &&
+													entry.createdAt.toDateString() !==
+														(
+															shown[index - 1] ?? previous
+														)?.createdAt.toDateString() && (
+														<h2 className="px-3 pt-6 pb-1 text-xs font-medium text-muted-foreground sm:px-4">
+															{dayLabel(entry.createdAt)}
+														</h2>
+													)}
+												<FeedPost
+													workspace={workspace}
+													entry={entry}
+													source={
+														channel ? undefined : channels.get(entry.channelId)
+													}
+													display={display}
+												/>
+											</Fragment>
+										))
+									}
+								</NearViewport>
 							))}
 							{feed.hasNextPage && (
 								<Button

@@ -1,7 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type { Conversation, Post } from "@townsqr/contract/posts";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { DeleteAction } from "#/components/delete-menu.tsx";
 import { ChatCircleIcon, LockSimpleIcon } from "#/components/icons.tsx";
@@ -114,13 +114,13 @@ export function MessageBody({
 	);
 }
 
-export function FeedPost({
+export const FeedPost = memo(function FeedPost({
 	workspace,
 	entry,
 	source,
 	display,
-	onReply,
-}: EntryProps & { source?: Channel; display: FeedDisplay }) {
+}: Omit<EntryProps, "onReply"> & { source?: Channel; display: FeedDisplay }) {
+	const navigate = useNavigate();
 	const [editing, setEditing] = useState(false);
 	const current = source
 		? null
@@ -132,7 +132,7 @@ export function FeedPost({
 		resetScroll: false,
 	};
 	return (
-		<article className="ui-reveal-host relative border-b border-foreground/[0.06] px-3 py-5 last-of-type:border-b-0 sm:px-4">
+		<article className="ui-reveal-host relative border-b border-foreground/[0.06] px-3 py-5 sm:px-4">
 			<Link
 				{...open}
 				aria-label={`Open post by ${entry.authorName}`}
@@ -174,7 +174,12 @@ export function FeedPost({
 			<PostFooter
 				workspace={workspace}
 				entry={entry}
-				onReply={onReply}
+				onReply={() =>
+					void navigate({
+						...open,
+						state: { fromFeed: true, commentOn: entry.id },
+					})
+				}
 				onEdit={() => setEditing(true)}
 			/>
 			{editing && (
@@ -186,7 +191,7 @@ export function FeedPost({
 			)}
 		</article>
 	);
-}
+});
 
 function commenters(entry: Conversation) {
 	const all: Conversation[] = [];
