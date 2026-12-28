@@ -10,7 +10,13 @@ import type { Notification } from "@townsqr/contract/notifications";
 import type { PresenceSnapshot } from "@townsqr/contract/presence";
 import type { LiveTown } from "@townsqr/contract/realtime";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
-import { createContext, useEffect, useRef, useState } from "react";
+import {
+	createContext,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
 import { connectRealtime } from "#/lib/api.ts";
 
 export function useRoom(
@@ -24,10 +30,8 @@ export function useRoom(
 	const workspaceId = workspace.id;
 	const channelId = channel?.id ?? null;
 	const sync = useRef<WorkspaceSync | null>(null);
-	const watched = useRef(channelId);
-	watched.current = channelId;
-	const notified = useRef(onNotification);
-	notified.current = onNotification;
+	const notify = useEffectEvent(onNotification);
+	const watchChannel = useEffectEvent(() => sync.current?.subscribe(channelId));
 	const [town, setTown] = useState<
 		(LiveTown & { channelId: ChannelId }) | null
 	>(null);
@@ -41,14 +45,14 @@ export function useRoom(
 			connect: connectRealtime,
 			onTown: setTown,
 			onPresence: setPresence,
-			onNotification: (notification) => notified.current(notification),
+			onNotification: (notification) => notify(notification),
 			onRemoved() {
 				client.removeQueries({ queryKey: userKeys(userId).workspace });
 				void router.navigate({ to: "/", replace: true });
 			},
 		});
 		sync.current = current;
-		current.subscribe(watched.current);
+		watchChannel();
 		function resume() {
 			if (!document.hidden) current.resume();
 		}

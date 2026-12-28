@@ -7,7 +7,7 @@ import {
 	type OntologyFilters,
 } from "@townsqr/contract/ontology";
 import type { Workspace } from "@townsqr/contract/workspace";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { NativeSelect } from "#/components/ui/native-select.tsx";
 import { api } from "#/lib/api.ts";
@@ -46,14 +46,11 @@ export function Explorer({
 	const result = useInfiniteQuery(
 		ontologySearchOptions(api, workspace, filtersFor(view, query)),
 	);
-	const nodes = useMemo(() => {
-		const visible = new Set(workspace.channels.map((channel) => channel.id));
-		return (
-			result.data?.pages
-				.flatMap((page) => page.nodes)
-				.filter((node) => visible.has(node.channel.id)) ?? []
-		);
-	}, [result.data, workspace.channels]);
+	const visible = new Set(workspace.channels.map((channel) => channel.id));
+	const nodes =
+		result.data?.pages
+			.flatMap((page) => page.nodes)
+			.filter((node) => visible.has(node.channel.id)) ?? [];
 	const semantic = result.data?.pages[0]?.semantic;
 	const tabs = [
 		...(focus && !query ? (["related"] as const) : []),

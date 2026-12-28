@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { PostText } from "#/components/post-text.tsx";
 import { EmojiPicker } from "#/features/emoji/emoji-picker.tsx";
+import "#/features/emoji/picker-tabs.tsx";
 import { api } from "#/lib/api.ts";
 import { WorkspaceContext } from "#/store/workspace.ts";
 

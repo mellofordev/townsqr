@@ -30,6 +30,7 @@ import { ChannelMenu } from "#/features/feed/channel-menu.tsx";
 import { Feed } from "#/features/feed/feed.tsx";
 import { ChannelAccess } from "#/features/settings/channel-access.tsx";
 import { WorkspaceChannelAccess } from "#/features/settings/workspace-channel-access.tsx";
+import "#/features/emoji/picker-tabs.tsx";
 import { api } from "#/lib/api.ts";
 import { WorkspaceContext } from "#/store/workspace.ts";
 import { testPostId } from "./ids.ts";

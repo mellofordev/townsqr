@@ -45,8 +45,9 @@ export function useDarkMode() {
 	function applyDark(checked: boolean) {
 		document.documentElement.classList.toggle("dark", checked);
 		store.setState((state) => ({ ...state, dark: checked }));
+		const theme = checked ? "dark" : "light";
 		try {
-			localStorage.setItem(themeKey, checked ? "dark" : "light");
+			localStorage.setItem(themeKey, theme);
 			return true;
 		} catch {
 			toast.info("Theme changed for this tab only.", { id: "theme" });

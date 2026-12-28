@@ -10,7 +10,7 @@ import { PostText } from "#/components/post-text.tsx";
 import { EditCommentForm } from "#/features/composer/edit-comment-form.tsx";
 import { EditPostDialog } from "#/features/composer/edit-post-dialog.tsx";
 import { ActionBar, ChannelLink, MessageBody } from "#/features/feed/post.tsx";
-import { formatTimestamp, PostTime } from "#/features/feed/post-time.tsx";
+import { PostTime, timestamp } from "#/features/feed/post-time.tsx";
 import { cn } from "#/lib/utils.ts";
 
 export type Thread = {
@@ -97,10 +97,9 @@ export function PostDetail({
 					<p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
 						<time
 							dateTime={entry.createdAt.toISOString()}
-							suppressHydrationWarning
 							className="tabular-nums"
 						>
-							{formatTimestamp(entry.createdAt)}
+							{timestamp(entry.createdAt)}
 						</time>
 						<span aria-hidden="true">·</span>
 						<CopyLink />

@@ -1,5 +1,5 @@
 import { mediaType, videoHint } from "@townsqr/contract/attachments";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { FileIcon, PlayIcon, XIcon } from "#/components/icons.tsx";
 import { FileLabel, MediaViewer } from "#/components/media/preview.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -60,7 +60,7 @@ export function PendingFiles({
 		}
 		setPreviews(new Map(cache));
 	}, [files]);
-	const items = useMemo(() => Array.from(previews.values()), [previews]);
+	const items = Array.from(previews.values());
 	const index = selected ? Array.from(previews.keys()).indexOf(selected) : -1;
 	return (
 		<>

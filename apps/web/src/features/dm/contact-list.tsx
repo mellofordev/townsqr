@@ -7,6 +7,7 @@ import { Avatar } from "#/components/avatar.tsx";
 import { MagnifyingGlassIcon } from "#/components/icons.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useDirectUnread } from "#/features/activity/use-activity.ts";
+import { useToday } from "#/hooks/use-now.ts";
 import { api } from "#/lib/api.ts";
 import { cn } from "#/lib/utils.ts";
 import { usePresence } from "#/store/presence.ts";
@@ -62,6 +63,7 @@ export function ContactList({
 	close?: () => void;
 }) {
 	const workspace = useWorkspace();
+	const today = useToday();
 	const unread = useDirectUnread(workspace);
 	const unreadFrom = (person: Contact) =>
 		person.memberId ? (unread.get(person.memberId) ?? 0) : 0;
@@ -126,8 +128,7 @@ export function ContactList({
 										className="shrink-0 text-[11px] text-muted-foreground"
 										dateTime={person.latest.createdAt.toISOString()}
 									>
-										{person.latest.createdAt.toDateString() ===
-										new Date().toDateString()
+										{person.latest.createdAt.toDateString() === today
 											? person.latest.createdAt.toLocaleTimeString(undefined, {
 													hour: "numeric",
 													minute: "2-digit",

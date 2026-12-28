@@ -14,6 +14,7 @@ import { FeedRail } from "#/features/feed/feed-rail.tsx";
 import type { FeedDisplay } from "#/features/feed/post.tsx";
 import { FeedPost } from "#/features/feed/post.tsx";
 import { dayLabel } from "#/features/feed/post-time.tsx";
+import { useToday } from "#/hooks/use-now.ts";
 import { api } from "#/lib/api.ts";
 import { feedLink, postLink } from "#/lib/links.ts";
 import { PostView } from "./post-view.tsx";
@@ -67,6 +68,7 @@ export function Feed({
 				channels.has(entry.channelId),
 			),
 		) ?? [];
+	const today = useToday();
 	const navigate = useNavigate();
 	const router = useRouter();
 	return (
@@ -126,7 +128,7 @@ export function Feed({
 										entry.createdAt.toDateString() !==
 											entries[index - 1]?.createdAt.toDateString() && (
 											<h2 className="px-3 pt-6 pb-1 text-xs font-medium text-muted-foreground sm:px-4">
-												{dayLabel(entry.createdAt)}
+												{dayLabel(entry.createdAt, today)}
 											</h2>
 										)}
 									<FeedPost

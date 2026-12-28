@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { reactCompiler } from "./react-compiler.config.ts";
 
 // Migrations live outside the web root, so Vite would not see a new file. Once
 // it does, the worker reloads and each workspace object migrates on its next
@@ -120,6 +121,7 @@ export default defineConfig({
 	plugins: [
 		tanstackRouter({ target: "react", autoCodeSplitting: true }),
 		viteReact(),
+		reactCompiler(),
 		tailwindcss(),
 		cloudflare({
 			configPath:

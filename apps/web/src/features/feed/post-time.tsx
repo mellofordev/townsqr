@@ -1,41 +1,33 @@
-const clock = new Intl.DateTimeFormat("en", {
-	hour: "numeric",
-	minute: "2-digit",
-});
-const timestamp = new Intl.DateTimeFormat("en", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-const monthDay = new Intl.DateTimeFormat("en", {
-	month: "short",
-	day: "numeric",
-});
-const fullDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
-const calendar = new Intl.DateTimeFormat("en", {
-	weekday: "long",
-	month: "short",
-	day: "numeric",
-});
+import { useNow } from "#/hooks/use-now.ts";
 
-export function dayLabel(date: Date) {
-	const today = new Date();
-	if (date.toDateString() === today.toDateString()) return "Today";
-	const yesterday = new Date(today);
-	yesterday.setDate(today.getDate() - 1);
-	if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-	return date.getFullYear() === today.getFullYear()
-		? calendar.format(date)
-		: date.toLocaleDateString("en", { dateStyle: "long" });
+function formatter(options: Intl.DateTimeFormatOptions) {
+	return new Intl.DateTimeFormat("en", options).format;
 }
 
-function relativeTime(date: Date) {
-	const seconds = (Date.now() - date.getTime()) / 1000;
-	if (seconds < 60) return "now";
-	if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-	if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
-	return date.getFullYear() === new Date().getFullYear()
-		? monthDay.format(date)
-		: fullDate.format(date);
+const clock = formatter({ hour: "numeric", minute: "2-digit" });
+const monthDay = formatter({ month: "short", day: "numeric" });
+const weekday = formatter({ weekday: "long", month: "short", day: "numeric" });
+const fullDate = formatter({ dateStyle: "medium" });
+export const timestamp = formatter({ dateStyle: "medium", timeStyle: "short" });
+
+export function dayLabel(date: Date, today: string) {
+	if (date.toDateString() === today) return "Today";
+	const yesterday = new Date(today);
+	yesterday.setDate(yesterday.getDate() - 1);
+	if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+	return date.getFullYear() === new Date(today).getFullYear()
+		? weekday(date)
+		: fullDate(date);
+}
+
+function relativeTime(date: Date, now: number) {
+	const minutes = Math.floor((now - date.getTime()) / 60_000);
+	if (minutes < 1) return "now";
+	if (minutes < 60) return `${minutes}m`;
+	if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
+	return date.getFullYear() === new Date(now).getFullYear()
+		? monthDay(date)
+		: fullDate(date);
 }
 
 export function PostTime({
@@ -47,22 +39,17 @@ export function PostTime({
 	editedAt?: Date;
 	timeOnly?: boolean;
 }) {
+	const label = useNow((now) =>
+		timeOnly ? clock(date) : relativeTime(date, now),
+	);
 	return (
 		<>
-			<time
-				dateTime={date.toISOString()}
-				title={timestamp.format(date)}
-				suppressHydrationWarning
-			>
-				{timeOnly ? clock.format(date) : relativeTime(date)}
+			<time dateTime={date.toISOString()} title={timestamp(date)}>
+				{label}
 			</time>
 			{editedAt && (
-				<span title={`Edited ${timestamp.format(editedAt)}`}> · Edited</span>
+				<span title={`Edited ${timestamp(editedAt)}`}> · Edited</span>
 			)}
 		</>
 	);
-}
-
-export function formatTimestamp(date: Date) {
-	return [clock.format(date), fullDate.format(date)].join(" · ");
 }
