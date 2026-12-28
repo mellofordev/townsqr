@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { workspaceId } from "@townsqr/contract/model";
 import type { Workspace } from "@townsqr/contract/workspace";
 import type { ReactNode } from "react";
@@ -84,27 +90,73 @@ test("post text shows standard and workspace emoji as images and leaves unknown 
 test("the picker finds workspace emoji next to standard ones and offers uploads", async () => {
 	const onPick = vi.fn();
 	render(wrap(<EmojiPicker onPick={onPick} />));
-	fireEvent.change(screen.getByRole("textbox", { name: "Search emoji" }), {
+	await screen.findByRole("gridcell", { name: "rocket" });
+	fireEvent.change(screen.getByRole("combobox", { name: "Search emoji" }), {
 		target: { value: "part" },
 	});
-	fireEvent.click(
-		await screen.findByRole("button", { name: ":party_parrot:" }),
-	);
+	expect(screen.queryByRole("gridcell", { name: "rocket" })).toBeNull();
+	fireEvent.click(screen.getByRole("gridcell", { name: ":party_parrot:" }));
 	expect(onPick).toHaveBeenCalledWith({
 		kind: "custom",
 		id: party.id,
 		name: "party_parrot",
 	});
 	fireEvent.click(screen.getByRole("tab", { name: "Custom" }));
-	fireEvent.click(screen.getByRole("button", { name: "Manage" }));
-	expect(
-		screen.getByRole("button", { name: "Remove :party_parrot:" }),
-	).toBeTruthy();
-	fireEvent.click(screen.getByRole("button", { name: "Done" }));
+	fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: ":party_parrot:" }),
+	);
+	await waitFor(() =>
+		expect(api.emoji.remove).toHaveBeenCalledWith({
+			organizationId: "w1",
+			emojiId: party.id,
+		}),
+	);
 	fireEvent.click(screen.getByRole("button", { name: "Add custom emoji" }));
 	expect(screen.getByRole("form", { name: "Add custom emoji" })).toBeTruthy();
 	expect(screen.getByRole("button", { name: "Add emoji" })).toHaveProperty(
 		"disabled",
 		true,
 	);
+});
+
+test("the arrow keys and Enter pick a search result", async () => {
+	const onPick = vi.fn();
+	render(wrap(<EmojiPicker onPick={onPick} />));
+	await screen.findByRole("gridcell", { name: "rocket" });
+	const search = screen.getByRole("combobox", { name: "Search emoji" });
+	search.focus();
+	fireEvent.change(search, { target: { value: "rocket" } });
+	fireEvent.keyDown(search, { key: "ArrowDown" });
+	fireEvent.keyDown(search, { key: "Enter" });
+	expect(onPick).toHaveBeenCalledExactlyOnceWith({
+		kind: "emoji",
+		id: "1f680",
+	});
+});
+
+test("an icon keeps its colour choice and can be picked again", async () => {
+	const onPick = vi.fn();
+	render(
+		wrap(
+			<EmojiPicker
+				icons
+				value={{ kind: "icon", name: "academic-cap", color: "red" }}
+				onPick={onPick}
+			/>,
+		),
+	);
+	fireEvent.click(await screen.findByRole("radio", { name: "Blue" }));
+	expect(onPick).toHaveBeenLastCalledWith(
+		{ kind: "icon", name: "academic-cap", color: "blue" },
+		true,
+	);
+	const cap = screen.getByRole("gridcell", { name: "academic cap" });
+	expect(cap.getAttribute("aria-selected")).toBe("true");
+	fireEvent.click(cap);
+	expect(onPick).toHaveBeenLastCalledWith({
+		kind: "icon",
+		name: "academic-cap",
+		color: "blue",
+	});
 });

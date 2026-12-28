@@ -132,8 +132,8 @@ test("the settings icon picker saves a coloured icon and can remove it", async (
 	const { rerender } = render(view(null));
 	fireEvent.click(screen.getByRole("button", { name: "Change channel icon" }));
 	fireEvent.click(await screen.findByRole("tab", { name: "Icons" }));
-	fireEvent.click(screen.getByRole("button", { name: "Blue" }));
-	fireEvent.click(screen.getByRole("button", { name: "megaphone" }));
+	fireEvent.click(screen.getByRole("radio", { name: "Blue" }));
+	fireEvent.click(screen.getByRole("gridcell", { name: "megaphone" }));
 	await waitFor(() =>
 		expect(setIcon).toHaveBeenCalledWith({
 			organizationId: workspace.id,

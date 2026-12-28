@@ -7,6 +7,9 @@ export const Combobox = ComboboxPrimitive.Root;
 export const ComboboxTrigger = ComboboxPrimitive.Trigger;
 export const ComboboxList = ComboboxPrimitive.List;
 export const ComboboxEmpty = ComboboxPrimitive.Empty;
+export const ComboboxGroup = ComboboxPrimitive.Group;
+export const ComboboxGroupLabel = ComboboxPrimitive.GroupLabel;
+export const ComboboxRow = ComboboxPrimitive.Row;
 
 export function ComboboxContent({
 	className,
@@ -64,5 +67,21 @@ export function ComboboxItem({
 				<CheckIcon className="size-4" weight="bold" />
 			</ComboboxPrimitive.ItemIndicator>
 		</ComboboxPrimitive.Item>
+	);
+}
+
+export function ComboboxCell({
+	className,
+	...props
+}: ComboboxPrimitive.Item.Props) {
+	return (
+		<ComboboxPrimitive.Item
+			data-slot="combobox-cell"
+			className={cn(
+				"flex size-8 items-center justify-center rounded-lg outline-none select-none data-highlighted:bg-accent data-selected:bg-foreground/[0.08]",
+				className,
+			)}
+			{...props}
+		/>
 	);
 }
