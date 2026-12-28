@@ -6,69 +6,47 @@
 	}
 }
 
-@keyframes ob-scene-in {
+@keyframes ob-arrive {
+	from {
+		translate: 0 14vh;
+		scale: 2.6;
+	}
+}
+
+@keyframes ob-focus {
+	from,
+	30% {
+		opacity: 0;
+		filter: blur(28px);
+	}
+	70% {
+		opacity: 1;
+		filter: blur(7px);
+	}
+}
+
+@keyframes ob-glow {
 	from {
 		opacity: 0;
+		translate: 0 14vh;
+		scale: 2.6;
 	}
-}
-
-@keyframes ob-scene-morph {
-	to {
-		clip-path: inset(calc(50% - var(--ob-mark) / 2));
+	24% {
+		opacity: 0.4;
 	}
-}
-
-@keyframes ob-scene-dim {
-	to {
-		filter: brightness(0.8);
-	}
-}
-
-@keyframes ob-walk {
-	to {
-		translate: var(--to) var(--y);
-	}
-}
-
-@keyframes ob-bob {
-	to {
-		transform: translateY(-0.45px);
-	}
-}
-
-@keyframes ob-step {
-	from {
-		rotate: -24deg;
-	}
-	to {
-		rotate: 24deg;
-	}
-}
-
-@keyframes ob-glide {
-	to {
-		translate: 600px 236px;
-	}
-}
-
-@keyframes ob-flap {
-	to {
-		scale: 1 -0.45;
-	}
-}
-
-@keyframes ob-letter {
-	from {
-		opacity: 0;
-		transform: translateY(2px);
+	58% {
+		opacity: 1;
 	}
 }
 
 @keyframes ob-leave {
+	55% {
+		opacity: 0.8;
+	}
 	to {
 		opacity: 0;
-		transform: scale(0.92);
-		filter: blur(12px);
+		scale: 0.86;
+		filter: blur(36px);
 	}
 }
 
@@ -86,85 +64,47 @@
 		animation-delay: calc(var(--i, 0) * 55ms);
 	}
 
-	.ob-intro {
-		--ob-mark: 7rem;
+	.ob-intro-tile {
+		--ob-glow: color-mix(in oklab, var(--foreground) 16%, transparent);
+		position: relative;
+		visibility: hidden;
 	}
 
-	.ob-intro-scene {
-		opacity: 0;
-		clip-path: inset(0);
-	}
-
-	.ob-intro-painting {
+	.ob-intro-tile::before {
+		content: "";
 		position: absolute;
-		top: 50%;
-		left: 50%;
-		width: max(108.8vw, 149.7vh, 113rem);
-		max-width: none;
-		aspect-ratio: 1485 / 1059;
-		translate: -54.01% -46.84%;
+		inset: -22%;
+		opacity: 0.16;
+		background: radial-gradient(
+			closest-side,
+			var(--ob-glow),
+			color-mix(in oklab, var(--ob-glow) 82%, transparent) 35%,
+			color-mix(in oklab, var(--ob-glow) 26%, transparent) 72%,
+			transparent
+		);
 	}
 
-	.ob-walker {
-		translate: var(--from) var(--y);
+	.dark .ob-intro-tile {
+		--ob-glow: color-mix(in oklab, var(--foreground) 46%, transparent);
 	}
 
-	.ob-leg {
-		stroke-width: 1.3px;
-		stroke-linecap: round;
-		transform-origin: 0 -6.8px;
+	.ob-intro-tile > canvas {
+		position: relative;
 	}
 
-	.ob-flock {
-		translate: 150px 252px;
+	.ob-intro[data-started] .ob-intro-tile {
+		visibility: visible;
+		animation: ob-leave 850ms ease-in 6100ms forwards;
 	}
 
-	.ob-intro-word path {
-		opacity: 0;
+	.ob-intro[data-started] .ob-intro-tile::before {
+		animation: ob-glow 1800ms cubic-bezier(0.22, 0.6, 0.2, 1) backwards;
 	}
 
-	.ob-intro[data-started] {
-		animation: ob-leave 460ms var(--ui-ease-in-out) 5000ms forwards;
-	}
-
-	.ob-intro[data-started] .ob-intro-scene {
-		opacity: 1;
+	.ob-intro[data-started] .ob-intro-tile > canvas {
 		animation:
-			ob-scene-in 900ms var(--ui-ease-out) both,
-			ob-scene-morph 950ms var(--ui-ease-in-out) 2300ms forwards,
-			ob-scene-dim 500ms var(--ui-ease-out) 3800ms forwards;
-	}
-
-	.ob-intro[data-started] .ob-walker {
-		animation: ob-walk 5400ms linear both;
-	}
-
-	.ob-intro[data-started] .ob-stride {
-		animation: ob-bob 225ms ease-in-out var(--phase) infinite alternate;
-	}
-
-	.ob-intro[data-started] .ob-leg {
-		animation: ob-step 450ms ease-in-out var(--phase) infinite alternate;
-	}
-
-	.ob-intro[data-started] .ob-leg + .ob-leg {
-		animation-direction: alternate-reverse;
-	}
-
-	.ob-intro[data-started] .ob-flock {
-		animation: ob-glide 5400ms linear both;
-	}
-
-	.ob-intro[data-started] .ob-wing {
-		transform-origin: 0 0;
-		animation: ob-flap 300ms ease-in-out infinite alternate;
-		animation-delay: calc(var(--i) * -110ms);
-	}
-
-	.ob-intro[data-started] .ob-intro-word path {
-		opacity: 1;
-		animation: ob-letter 320ms var(--ui-ease-out) both;
-		animation-delay: calc(var(--i, 0) * 90ms + 3800ms);
+			ob-arrive 1800ms cubic-bezier(0.22, 0.6, 0.2, 1) backwards,
+			ob-focus 1600ms linear backwards;
 	}
 
 	.ob-leaving {

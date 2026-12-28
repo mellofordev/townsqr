@@ -4,6 +4,7 @@ import type { InvitePreview } from "@townsqr/contract/access";
 import { links } from "@townsqr/contract/links";
 import * as React from "react";
 import { toast } from "sonner";
+import { Logo } from "#/components/logo.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useAuthProviders } from "#/features/auth/use-auth-providers.ts";
@@ -103,6 +104,7 @@ export function AuthForm({
 	return (
 		<CenteredStep
 			key={stage}
+			brand={<Logo />}
 			title={title}
 			description={description}
 			footer={

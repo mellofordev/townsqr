@@ -7,11 +7,13 @@ export function stagger(index: number) {
 }
 
 export function CenteredStep({
+	brand,
 	title,
 	description,
 	footer,
 	children,
 }: {
+	brand?: ReactNode;
 	title: ReactNode;
 	description?: ReactNode;
 	footer?: ReactNode;
@@ -20,6 +22,11 @@ export function CenteredStep({
 	return (
 		<main className="relative flex min-h-svh flex-col items-center px-5">
 			<section className="flex w-full max-w-[22rem] flex-1 flex-col items-center justify-center py-16 text-center">
+				{brand && (
+					<div className="ob-enter mb-6" style={stagger(0)}>
+						{brand}
+					</div>
+				)}
 				<h1
 					className="ob-enter text-[1.375rem] leading-tight font-medium tracking-[-0.02em]"
 					style={stagger(1)}
