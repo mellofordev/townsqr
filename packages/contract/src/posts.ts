@@ -72,11 +72,14 @@ export const postEdit = workspaceTarget.extend({
 	mentions: z.array(mention).max(maxMentions).optional(),
 });
 
-export const reactionChange = workspaceTarget.extend({
-	postId,
-	emoji,
-	active: z.boolean(),
+export const reactionTarget = workspaceTarget.extend({ postId, emoji });
+export const reactionChange = reactionTarget.extend({ active: z.boolean() });
+export const reactor = z.object({
+	memberId,
+	name: z.string(),
+	image: z.string().optional(),
 });
+export type Reactor = z.infer<typeof reactor>;
 export const mentionSearch = channelTarget.extend({
 	term: z.string().max(128),
 });

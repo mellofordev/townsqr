@@ -5,11 +5,7 @@ import { conversations } from "@townsqr/client/posts";
 import type { PostId } from "@townsqr/contract/model";
 import type { WorkspaceView } from "@townsqr/contract/workspace";
 import { Fragment, type RefObject } from "react";
-import {
-	ChannelsArt,
-	EmptyState,
-	PostsArt,
-} from "#/components/empty-state.tsx";
+import { EmptyState } from "#/components/empty-state.tsx";
 import { PlusIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
@@ -110,9 +106,7 @@ export function Feed({
 							)}
 							{feed.isSuccess && !entries.length && (
 								<EmptyState
-									illustration={
-										workspace.channels.length ? <PostsArt /> : <ChannelsArt />
-									}
+									painting={workspace.channels.length ? "posts" : "channels"}
 									title={emptyFeedTitle(workspace, channel)}
 									actions={
 										workspace.channels.length > 0 && (

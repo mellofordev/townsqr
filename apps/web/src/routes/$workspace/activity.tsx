@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { notificationsOptions } from "@townsqr/client/notifications";
 import type { Notification } from "@townsqr/contract/notifications";
 import { useState } from "react";
-import { ActivityArt, EmptyState } from "#/components/empty-state.tsx";
+import { EmptyState } from "#/components/empty-state.tsx";
 import { ChecksIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
@@ -69,7 +69,7 @@ function ActivityPage() {
 				</Button>
 			);
 		return (
-			<EmptyState illustration={<ActivityArt />} title="You’re all caught up">
+			<EmptyState painting="activity" title="You’re all caught up">
 				Mentions, replies to your threads and direct messages show up here so
 				nothing slips past you.
 			</EmptyState>

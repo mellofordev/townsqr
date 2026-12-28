@@ -56,6 +56,8 @@ import {
 	postEdit,
 	postRef,
 	reactionChange,
+	reactionTarget,
+	reactor,
 } from "./posts.ts";
 import { presence, presenceChange } from "./presence.ts";
 import { ticket, ticketRequest } from "./realtime.ts";
@@ -134,6 +136,7 @@ export const contract = {
 		edit: oc.input(postEdit).output(z.void()),
 		remove: oc.input(postRef).output(z.void()),
 		react: oc.input(reactionChange).output(z.void()),
+		reactors: oc.input(reactionTarget).output(reactor.array()),
 		mentionCandidates: oc.input(mentionSearch).output(mentionCandidate.array()),
 		files: oc.input(filesPage).output(files),
 	},

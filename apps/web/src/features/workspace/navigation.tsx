@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useMatches, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { channelName } from "@townsqr/contract/workspace";
@@ -66,24 +66,14 @@ function Count({ value }: { value: number }) {
 
 function NewPostButton({ close }: { close?: () => void }) {
 	const workspace = useWorkspace();
-	const { setComposing } = useCompose();
-	const navigate = useNavigate();
-	const onFeed = useMatches({
-		select: (matches) =>
-			matches.some(
-				(match) =>
-					match.routeId === "/$workspace/_feed" ||
-					match.routeId === "/$workspace/channels/$channelSlug",
-			),
-	});
+	const { newPost } = useCompose();
 	if (!workspace.channels.length) return null;
 	return (
 		<Button
 			className="ui-primary-white h-9 w-full rounded-lg text-sm text-neutral-900"
 			onClick={() => {
-				setComposing(true);
+				newPost();
 				close?.();
-				if (!onFeed) void navigate(feedLink(workspace.slug, null));
 			}}
 		>
 			New post

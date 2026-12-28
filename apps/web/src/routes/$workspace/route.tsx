@@ -90,7 +90,11 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 			<CallContext value={call}>
 				<LiveTownContext value={town}>
 					<PresenceContext value={presence}>
-						<WorkspaceShell workspace={workspace} sidebar={sidebars[section]}>
+						<WorkspaceShell
+							workspace={workspace}
+							channel={channel}
+							sidebar={sidebars[section]}
+						>
 							<Outlet />
 						</WorkspaceShell>
 					</PresenceContext>

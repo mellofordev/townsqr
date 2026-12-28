@@ -19,8 +19,7 @@
 			"!**/dist",
 			"!**/.wrangler",
 			"!**/src/routeTree.gen.ts",
-			"!**/src/styles.css",
-			"!**/src/components/hairline/kernel.js"
+			"!**/src/styles.css"
 		]
 	},
 	"formatter": {
@@ -75,10 +74,6 @@
 		}
 	},
 	"overrides": [
-		{
-			"includes": ["apps/web/src/components/hairline/figures/**"],
-			"formatter": { "enabled": false }
-		},
 		{
 			"includes": ["apps/web/src/routes/**/*.tsx"],
 			"linter": {

@@ -486,11 +486,6 @@
     --composer-height: 58dvh;
   }
 
-  /* Hairline figures sit on the feed, so their plates take its colour. */
-  [data-hairline] {
-    --hairline-plate: var(--feed);
-  }
-
   .ui-editor:focus .is-empty::before,
   .ui-editor .is-editor-empty:first-child::before {
     content: attr(data-placeholder);

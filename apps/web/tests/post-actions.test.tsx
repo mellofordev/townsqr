@@ -186,3 +186,23 @@ test("a comment is edited in place with the same editor and formatting", async (
 	await waitFor(() => expect(edit).toHaveBeenCalledOnce());
 	expect(edit.mock.calls[0]?.[0].body).toBe("- **One**\n- _Two_");
 });
+
+test("hovering a reaction lists who reacted", async () => {
+	vi.mocked(api.posts.reactors).mockResolvedValue([
+		{ memberId: "member-user", name: "Jo" },
+		{ memberId: "member-bea", name: "Bea" },
+	]);
+	show(message(1, { reactions: [{ emoji: "🎉", count: 3, mine: true }] }));
+	expect(api.posts.reactors).not.toHaveBeenCalled();
+	const reaction = screen.getByRole("button", { name: /3$/ });
+	fireEvent.mouseEnter(reaction);
+	fireEvent.mouseMove(reaction);
+	expect(await screen.findByText("Bea")).toBeTruthy();
+	expect(screen.getByText("You")).toBeTruthy();
+	expect(screen.getByText("and 1 more")).toBeTruthy();
+	expect(api.posts.reactors).toHaveBeenCalledWith({
+		organizationId: workspace.id,
+		postId: testPostId(1),
+		emoji: "🎉",
+	});
+});

@@ -1,7 +1,7 @@
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import type { PostId } from "@townsqr/contract/model";
 import type { Channel, WorkspaceView } from "@townsqr/contract/workspace";
-import { useContext, useRef, useState } from "react";
+import { useContext, useState } from "react";
 import {
 	ArrowLeftIcon,
 	CaretRightIcon,
@@ -23,7 +23,6 @@ import {
 	TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { useCompose } from "#/features/composer/compose-state.ts";
-import { NewPostDialog } from "#/features/composer/new-post-dialog.tsx";
 import type { FeedDisplay } from "#/features/feed/post.tsx";
 import { TownButton } from "#/features/town/live-room.tsx";
 import { feedLink } from "#/lib/links.ts";
@@ -32,22 +31,16 @@ import { useWorkspace } from "#/store/workspace.ts";
 
 export function useFeedControls() {
 	const town = useContext(LiveTownContext);
-	const viewport = useRef<HTMLElement>(null);
-	const { composing, setComposing } = useCompose();
-	function newPost() {
-		setComposing(true);
-	}
+	const { newPost, feedViewport } = useCompose();
 	const [display, setDisplay] = useState<FeedDisplay>({
 		groupByDay: false,
 	});
 
 	return {
 		town,
-		viewport,
+		viewport: feedViewport,
 		display,
 		setDisplay,
-		composing,
-		setComposing,
 		newPost,
 	};
 }
@@ -98,16 +91,7 @@ export function FeedActions({
 	postId?: PostId;
 	controls: ReturnType<typeof useFeedControls>;
 }) {
-	const {
-		town,
-		viewport,
-		display,
-		setDisplay,
-		composing,
-		setComposing,
-		newPost,
-	} = controls;
-	const navigate = useNavigate();
+	const { town, display, setDisplay, newPost } = controls;
 	const canPost = workspace.channels.length > 0;
 	return (
 		<>
@@ -126,24 +110,6 @@ export function FeedActions({
 					<PlusIcon className="max-[28rem]:hidden" />
 					<span className="max-[28rem]:hidden">New post</span>
 				</Button>
-			)}
-			{canPost && (
-				<NewPostDialog
-					town={town}
-					key={channel?.id ?? workspace.id}
-					workspace={workspace}
-					channel={channel}
-					open={composing}
-					onOpenChange={setComposing}
-					onPosted={() => {
-						if (postId)
-							void navigate({
-								...feedLink(workspace.slug, channel?.slug ?? null),
-								replace: true,
-							});
-						viewport.current?.scrollTo({ top: 0 });
-					}}
-				/>
 			)}
 		</>
 	);
