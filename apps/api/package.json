@@ -8,6 +8,7 @@
 	"scripts": {
 		"typecheck": "tsc --noEmit",
 		"deploy": "tsx scripts/d1.ts deploy --remote",
+		"dev:prepare": "tsx scripts/local-secret.ts && bun run db:migrate",
 		"db:generate": "drizzle-kit generate --config=drizzle.config.ts && drizzle-kit generate --config=drizzle.workspace.config.ts",
 		"db:migrate": "tsx scripts/d1.ts migrate --local",
 		"db:migrate:remote": "tsx scripts/d1.ts migrate --remote"

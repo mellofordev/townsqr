@@ -22,7 +22,7 @@
 
 ### Migrations
 
-- **Core.** Wrangler applies [drizzle/core](../apps/api/drizzle/core) with `bun run db:migrate` locally and `bun run db:migrate:remote` remotely.
+- **Core.** Wrangler applies [drizzle/core](../apps/api/drizzle/core) with `bun run db:migrate` locally, which `bun run dev` runs on every start, and `bun run db:migrate:remote` remotely.
 - **Workspaces.** Each object applies [drizzle/workspace](../apps/api/drizzle/workspace) the first time it starts after a deploy and records each file in `_migrations`. A workspace that is never opened is never migrated. Keep each migration compatible with code one release behind. A running `bun run dev` only sees migration files that existed when it started, so restart it after adding one.
 - Run `bun run db:generate` after a schema change. It writes both sets. Review the SQL before committing.
 
