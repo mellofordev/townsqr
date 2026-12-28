@@ -29,6 +29,8 @@ export function feedOptions(
 		],
 		initialPageParam: firstPage,
 		staleTime: routeQueryTiming.staleTime,
+		// Workspace sync replays missed changes, so focus need not reload every page.
+		refetchOnWindowFocus: false,
 		queryFn: ({ pageParam }) =>
 			api.posts.feed({ organizationId, channelId, postId, before: pageParam }),
 		getNextPageParam: (last) => last.before,

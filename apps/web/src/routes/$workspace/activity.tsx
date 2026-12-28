@@ -7,6 +7,12 @@ import { EmptyState } from "#/components/empty-state.tsx";
 import { ChecksIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
+import {
+	Tabs,
+	TabsContent,
+	TabsList,
+	TabsTrigger,
+} from "#/components/ui/tabs.tsx";
 import { ActivityList } from "#/features/activity/activity-list.tsx";
 import { useMarkRead } from "#/features/activity/use-activity.ts";
 import { WorkspacePanel } from "#/features/workspace/shell.tsx";
@@ -77,58 +83,54 @@ function ActivityPage() {
 	}
 
 	return (
-		<WorkspacePanel
-			title={
-				<>
-					<h1 className="truncate px-1 text-md font-medium">Activity</h1>
-					<div
-						role="tablist"
-						aria-label="Filter activity"
-						className="ml-2 flex items-center gap-0.5"
-					>
-						{(Object.keys(filters) as Filter[]).map((key) => (
-							<Button
-								key={key}
-								variant="ghost"
-								size="sm"
-								role="tab"
-								aria-selected={filter === key}
-								onClick={() => setFilter(key)}
-								className="rounded-lg text-muted-foreground aria-selected:bg-foreground/[0.06] aria-selected:text-foreground"
-							>
-								{filters[key].label}
-							</Button>
-						))}
-					</div>
-				</>
-			}
-			actions={
-				<Button
-					variant="ghost"
-					size="sm"
-					disabled={!unread || markRead.isPending}
-					onClick={() => markRead.mutate({ kind: "all" })}
-				>
-					<ChecksIcon />
-					Mark all read
-				</Button>
-			}
+		<Tabs
+			value={filter}
+			onValueChange={(next: Filter) => setFilter(next)}
+			className="contents"
 		>
-			<ScrollArea viewport={<section aria-label="Activity" />}>
-				<div className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-4 px-2 pt-4 pb-10 sm:px-4">
-					{renderItems()}
-					{result.hasNextPage && (
-						<Button
-							variant="secondary"
-							className="mx-auto"
-							disabled={result.isFetchingNextPage}
-							onClick={() => void result.fetchNextPage()}
-						>
-							{result.isFetchNextPageError ? "Try loading more" : "Load more"}
-						</Button>
-					)}
-				</div>
-			</ScrollArea>
-		</WorkspacePanel>
+			<WorkspacePanel
+				title={
+					<>
+						<h1 className="truncate px-1 text-md font-medium">Activity</h1>
+						<TabsList aria-label="Filter activity" className="ml-2 gap-0.5">
+							{(Object.keys(filters) as Filter[]).map((key) => (
+								<TabsTrigger key={key} value={key} className="rounded-lg">
+									{filters[key].label}
+								</TabsTrigger>
+							))}
+						</TabsList>
+					</>
+				}
+				actions={
+					<Button
+						variant="ghost"
+						size="sm"
+						disabled={!unread || markRead.isPending}
+						onClick={() => markRead.mutate({ kind: "all" })}
+					>
+						<ChecksIcon />
+						Mark all read
+					</Button>
+				}
+			>
+				<ScrollArea viewport={<section aria-label="Activity" />}>
+					<div className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col gap-4 px-2 pt-4 pb-10 sm:px-4">
+						<TabsContent value={filter} className="flex flex-1 flex-col">
+							{renderItems()}
+						</TabsContent>
+						{result.hasNextPage && (
+							<Button
+								variant="secondary"
+								className="mx-auto"
+								disabled={result.isFetchingNextPage}
+								onClick={() => void result.fetchNextPage()}
+							>
+								{result.isFetchNextPageError ? "Try loading more" : "Load more"}
+							</Button>
+						)}
+					</div>
+				</ScrollArea>
+			</WorkspacePanel>
+		</Tabs>
 	);
 }
