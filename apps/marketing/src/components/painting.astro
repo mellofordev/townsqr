@@ -1,0 +1,11 @@
+---
+import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
+interface Props {
+	src: ImageMetadata;
+	sizes?: string;
+	priority?: boolean;
+}
+const { src, sizes = "100vw", priority = false } = Astro.props;
+---
+<Image src={src} alt="" priority={priority} widths={[640, 960, 1280, src.width]} sizes={sizes} class="painting" data-reveal={!priority} />

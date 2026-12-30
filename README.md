@@ -98,6 +98,14 @@ The signing job reads these secrets from the `desktop-release` environment. Add 
 | `APPLE_API_KEY` | Contents of an App Store Connect API key (`.p8`) |
 | `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | The key's ID and issuer ID |
 
+### Marketing site
+
+`apps/marketing` is the static Astro site at [townsqr.work](https://townsqr.work). Run `bun run marketing` and open [localhost:4321](http://localhost:4321). Blog posts are Markdown files in `apps/marketing/src/blog`.
+
+The product views on the landing page are the real components from `apps/web`, rendered to HTML at build time with the sample data in `apps/marketing/src/app/data.ts`. The agent labels on them are added by `render.tsx`, because the app has no agent field yet. A change to those components also changes the landing page, so `bun run verify` builds it too. When sample posts use a new emoji, copy its image into `apps/marketing/public/emoji`.
+
+Publish with `CLOUDFLARE_ACCOUNT_ID=<id> bun run deploy:marketing`. It is a separate Worker and does not touch the API or its databases.
+
 ### Working on several branches
 
 `bun run worktree <branch>` checks a branch out into `.worktrees/`, links your local API settings and installs dependencies. Remove it with `git worktree remove .worktrees/<branch>`. Each worktree has its own local database.

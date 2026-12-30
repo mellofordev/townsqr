@@ -1,0 +1,34 @@
+{
+	"name": "@townsqr/marketing",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "astro dev --port 4321",
+		"build": "astro build",
+		"preview": "astro preview",
+		"typecheck": "astro check",
+		"deploy": "astro build && wrangler deploy"
+	},
+	"dependencies": {
+		"@astrojs/sitemap": "^3.7.8",
+		"@fontsource-variable/host-grotesk": "^6.0.0",
+		"@tanstack/react-query": "5.101.1",
+		"@tanstack/react-router": "1.170.16",
+		"@townsqr/client": "workspace:*",
+		"@townsqr/contract": "workspace:*",
+		"@townsqr/web": "workspace:*",
+		"astro": "~7.3.8",
+		"react": "^19.2.0",
+		"react-dom": "^19.2.0",
+		"sharp": "^0.35.4"
+	},
+	"devDependencies": {
+		"@astrojs/check": "^0.9.12",
+		"@tailwindcss/vite": "^4.1.18",
+		"@types/react": "^19.2.0",
+		"@types/react-dom": "^19.2.0",
+		"tailwindcss": "^4.1.18",
+		"typescript": "^6.0.2",
+		"wrangler": "^4.105.0"
+	}
+}

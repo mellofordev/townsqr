@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://townsqr.work/sitemap-index.xml
