@@ -79,6 +79,29 @@ Workspace data moved from per-workspace D1 databases into workspace Durable Obje
 
 Keep `bun run dev` running, then start the Electron app with `bun run desktop` in another terminal. It opens `http://localhost:3000`, or the address in `TOWNSQR_URL`. Run `bun run --cwd apps/desktop package` to build a Mac app for local use in `apps/desktop/release`. That build opens the live site.
 
+#### Releasing an update
+
+Push a tag with the next version. [The workflow](.github/workflows/desktop-release.yml) builds, signs, notarizes and publishes a GitHub release, and installed apps pick it up within four hours.
+
+```sh
+git tag desktop-v0.1.1 && git push origin desktop-v0.1.1
+```
+
+Most changes don't need this. The app loads the hosted web app, so a web deploy reaches it on the next reload. Release only when `apps/desktop` changes. Desktop releases must stay the repository's latest release, so create any other kind with `--latest=false`.
+
+The workflow needs these repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `MAC_CERTIFICATE` | Developer ID Application certificate with its private key, exported as `.p12` and base64 encoded |
+| `MAC_CERTIFICATE_PASSWORD` | Password chosen for that `.p12` file |
+| `APPLE_API_KEY` | Contents of an App Store Connect API key (`.p8`) |
+| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | The key's ID and issuer ID |
+
+### Working on several branches
+
+`bun run worktree <branch>` checks a branch out into `.worktrees/`, links your local API settings and installs dependencies. Remove it with `git worktree remove .worktrees/<branch>`. Each worktree has its own local database.
+
 ## Where shared code lives
 
 Read the [structure guide](docs/structure.md) for the route, state, validation and UI conventions.

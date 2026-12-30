@@ -1,8 +1,10 @@
 import { join } from "node:path";
 import { app, BrowserWindow, nativeTheme, session, shell } from "electron";
 import { browserSignIn } from "./browser-sign-in.ts";
+import { showMenu } from "./menu.ts";
 import { destination, pageAfterSignIn } from "./navigation.ts";
 import { restrictPermissions } from "./permissions.ts";
+import { startUpdates } from "./updates.ts";
 
 const appUrl = app.isPackaged
 	? "https://townsqr.boywithacap.com"
@@ -107,8 +109,9 @@ if (app.requestSingleInstanceLock()) {
 		if (process.platform !== "darwin") app.quit();
 	});
 	void app.whenReady().then(() => {
-		if (!app.isPackaged)
-			app.dock?.setIcon(join(app.getAppPath(), "build/icon.png"));
+		showMenu({ updateReady: false });
+		if (app.isPackaged) startUpdates(() => showMenu({ updateReady: true }));
+		else app.dock?.setIcon(join(app.getAppPath(), "build/icon.png"));
 		restrictPermissions(session.defaultSession, appOrigin);
 		openWindow();
 	});

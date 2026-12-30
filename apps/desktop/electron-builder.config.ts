@@ -1,11 +1,17 @@
 import type { Configuration } from "electron-builder";
 
 export default {
-	appId: "com.boywithacap.townsqr",
+	appId: "work.townsqr.desktop",
 	productName: "Townsqr",
 	electronVersion: "45.8.3",
 	electronLanguages: ["en"],
 	files: ["dist", "static", "package.json"],
+	// biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder fills these in.
+	artifactName: "Townsqr-${arch}.${ext}",
+	publish: {
+		provider: "generic",
+		url: "https://github.com/mellofordev/townsqr/releases/latest/download",
+	},
 	directories: { output: "release", buildResources: "build" },
 	electronFuses: {
 		runAsNode: false,

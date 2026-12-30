@@ -11,11 +11,12 @@
 		"bundle": "bun build src/main.ts --target=node --format=cjs --external=electron --minify --outfile=dist/main.cjs",
 		"dev": "bun run bundle && electron .",
 		"package": "bun run bundle && electron-builder --config electron-builder.config.ts --mac dir -c.mac.identity=- -c.mac.hardenedRuntime=false",
-		"release": "bun run bundle && electron-builder --config electron-builder.config.ts --mac",
+		"release": "bun run bundle && electron-builder --config electron-builder.config.ts --mac --arm64 --x64 --publish never -c.forceCodeSigning=true",
 		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {
 		"electron": "45.8.3",
-		"electron-builder": "26.18.0"
+		"electron-builder": "26.18.0",
+		"electron-updater": "6.8.11"
 	}
 }
