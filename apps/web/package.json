@@ -14,8 +14,6 @@
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
-		"@fontsource-variable/dm-sans": "^5.3.1",
-		"@fontsource-variable/inter": "^5.2.8",
 		"@heroicons/react": "^2.2.0",
 		"@tanstack/react-query": "5.101.1",
 		"@tanstack/react-router": "1.170.16",
@@ -29,6 +27,7 @@
 		"@tiptap/suggestion": "^3.35.3",
 		"@townsqr/client": "workspace:*",
 		"@townsqr/contract": "workspace:*",
+		"@townsqr/theme": "workspace:*",
 		"better-auth": "1.6.22",
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
