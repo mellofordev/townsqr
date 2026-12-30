@@ -7,7 +7,7 @@ import { restrictPermissions } from "./permissions.ts";
 import { startUpdates } from "./updates.ts";
 
 const appUrl = app.isPackaged
-	? "https://townsqr.boywithacap.com"
+	? "https://app.townsqr.work"
 	: (process.env.TOWNSQR_URL ?? "http://localhost:3000");
 const appOrigin = new URL(appUrl).origin;
 const offlinePage = join(app.getAppPath(), "static/offline.html");
