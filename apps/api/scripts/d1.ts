@@ -50,7 +50,10 @@ function writeConfig() {
 	const output = {
 		...rawConfig,
 		account_id: accountId.parse(process.env.CLOUDFLARE_ACCOUNT_ID),
-		routes: [{ pattern: "townsqr.boywithacap.com", custom_domain: true }],
+		routes: ["app.townsqr.work", "townsqr.boywithacap.com"].map((pattern) => ({
+			pattern,
+			custom_domain: true,
+		})),
 		workers_dev: false,
 		d1_databases: [
 			{
