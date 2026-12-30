@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'" />
+		<title>Townsqr</title>
+		<style>
+			:root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
+			body { display: grid; place-content: center; justify-items: center; height: 100vh; margin: 0; -webkit-app-region: drag; background: light-dark(#ffffff, #111111); }
+			h1 { margin: 0; font-size: 17px; }
+			p { margin: 4px 0 16px; opacity: 0.65; }
+			a { -webkit-app-region: no-drag; padding: 7px 14px; border-radius: 8px; background: light-dark(#111111, #ffffff); color: light-dark(#ffffff, #111111); text-decoration: none; }
+		</style>
+	</head>
+	<body>
+		<h1>Can't reach Townsqr</h1>
+		<p>Check your connection, then try again.</p>
+		<a id="retry" href="#">Try again</a>
+		<script src="offline.js"></script>
+	</body>
+</html>

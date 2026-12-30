@@ -49,7 +49,7 @@ export function WorkspaceShell({
 	return (
 		<ComposeContext value={{ newPost: () => setComposing(true), feedViewport }}>
 			<div className="workspace-shell flex h-dvh overflow-hidden bg-(--workspace) text-foreground">
-				<aside className="hidden w-60 shrink-0 md:block lg:w-64">
+				<aside className="hidden w-60 shrink-0 pt-(--titlebar-height) md:block lg:w-64">
 					<Sidebar />
 				</aside>
 				<div className="flex min-w-0 flex-1 flex-col">
@@ -101,7 +101,7 @@ export function WorkspacePanel({
 	const controls = useContext(NavigationControls);
 	return (
 		<>
-			<header className="ui-header absolute inset-x-0 top-0 z-20 flex h-12 items-center gap-1 px-2 sm:px-3">
+			<header className="ui-header absolute inset-x-0 top-0 z-20 flex h-12 items-center gap-1 px-2 max-md:pl-[max(0.5rem,var(--titlebar-inset))] sm:px-3">
 				<ProgressiveBlur className="absolute inset-x-0 top-0 -z-10 h-20" />
 				{leading ?? (
 					<>
@@ -141,7 +141,7 @@ function MobileNavigation({ sidebar: Sidebar }: { sidebar: Sidebar }) {
 				showCloseButton={false}
 			>
 				<SheetTitle className="sr-only">Workspace navigation</SheetTitle>
-				<div className="w-64">
+				<div className="w-64 pt-(--titlebar-height)">
 					<Sidebar close={close} />
 				</div>
 			</SheetContent>

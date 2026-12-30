@@ -1,6 +1,6 @@
 # How Townsqr is organized
 
-Townsqr is a Bun workspace with two apps and two shared packages.
+Townsqr is a Bun workspace with three apps and two shared packages.
 
 | Package | Role | May import |
 | --- | --- | --- |
@@ -8,6 +8,7 @@ Townsqr is a Bun workspace with two apps and two shared packages.
 | [packages/client](../packages/client) | API client factory, TanStack Query options and keys, the realtime socket and pure view logic such as [thread assembly](../packages/client/src/posts.ts) | contract, `@orpc/client`, `@tanstack/react-query` |
 | [apps/api](../apps/api) | The Cloudflare Worker: oRPC procedures, Better Auth, core D1, R2, the workspace Durable Object and media routes | contract and server libraries |
 | [apps/web](../apps/web) | The Vite single-page app with TanStack Router | everything above except server code |
+| [apps/desktop](../apps/desktop) | The Electron shell. It loads the hosted web app and controls windows, links and device permissions | `electron` |
 
 Biome enforces these boundaries. Shared packages cannot import React UI, the router or server code, and cannot touch `window`, `document`, `localStorage`, `location` or `navigator`. A desktop or mobile client reuses them by passing its own base URL and headers.
 

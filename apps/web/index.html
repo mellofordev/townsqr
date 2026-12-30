@@ -8,11 +8,14 @@
 		/>
 		<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta name="theme-color" content="#f8f8f7" />
 		<title>Townsqr</title>
 		<script>
 			try {
-				if (localStorage.getItem("townsqr-theme") === "dark")
+				if (localStorage.getItem("townsqr-theme") === "dark") {
 					document.documentElement.classList.add("dark");
+					document.querySelector('meta[name="theme-color"]').content = "#0a0a0a";
+				}
 			} catch {}
 		</script>
 	</head>

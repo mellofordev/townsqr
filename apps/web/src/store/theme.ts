@@ -10,6 +10,9 @@ const darkMode = createStore(
 
 function show(dark: boolean) {
 	document.documentElement.classList.toggle("dark", dark);
+	document
+		.querySelector('meta[name="theme-color"]')
+		?.setAttribute("content", dark ? "#0a0a0a" : "#f8f8f7");
 	darkMode.setState(() => dark);
 }
 

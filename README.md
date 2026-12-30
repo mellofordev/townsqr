@@ -1,6 +1,6 @@
 # Townsqr
 
-Townsqr is a workspace feed. A React single-page app talks to one Cloudflare Worker through a typed [oRPC](https://orpc.dev) contract. The same contract will serve the desktop (Electrobun) and mobile (Expo) clients. Better Auth handles sign-in and Drizzle maps the data. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
+Townsqr is a workspace feed. A React single-page app talks to one Cloudflare Worker through a typed [oRPC](https://orpc.dev) contract. The same contract will serve the desktop (Electron) and mobile (Expo) clients. Better Auth handles sign-in and Drizzle maps the data. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
 
 Every workspace lives under its own slug: `/<workspace>`, `/<workspace>/channels/<channel>`, `/<workspace>/channels/<channel>/posts/<post>`, `/<workspace>/dm/<member>`. Post and message IDs are UUIDv7. [Platform architecture](docs/platform.md) explains the packages, the URL scheme, client authentication and where upcoming features plug in.
 
@@ -74,6 +74,10 @@ Workspace data moved from per-workspace D1 databases into workspace Durable Obje
 - `bun run test` runs every Vitest project: `web` (UI and router), `client` (shared client logic), `api` (Worker units) and `integration` (the real router against disposable storage, with workspace objects in workerd for socket tests). Pass `--project <name>` to run one.
 - `bun run typecheck` checks every package. `bun run build` builds the SPA and the Worker.
 - `bun run verify` runs the Biome checks, TypeScript, the full test suite and the production build in order.
+
+### Desktop app
+
+Keep `bun run dev` running, then start the Electron app with `bun run desktop` in another terminal. It opens `http://localhost:3000`, or the address in `TOWNSQR_URL`. Run `bun run --cwd apps/desktop package` to build a Mac app for local use in `apps/desktop/release`. That build opens the live site.
 
 ## Where shared code lives
 

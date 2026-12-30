@@ -1,0 +1,21 @@
+{
+	"name": "@townsqr/desktop",
+	"productName": "Townsqr",
+	"version": "0.1.0",
+	"description": "Townsqr for the desktop",
+	"author": "Townsqr",
+	"private": true,
+	"type": "module",
+	"main": "dist/main.cjs",
+	"scripts": {
+		"bundle": "bun build src/main.ts --target=node --format=cjs --external=electron --minify --outfile=dist/main.cjs",
+		"dev": "bun run bundle && electron .",
+		"package": "bun run bundle && electron-builder --config electron-builder.config.ts --mac dir -c.mac.identity=- -c.mac.hardenedRuntime=false",
+		"release": "bun run bundle && electron-builder --config electron-builder.config.ts --mac",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"electron": "45.8.3",
+		"electron-builder": "26.18.0"
+	}
+}

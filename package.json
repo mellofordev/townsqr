@@ -9,6 +9,7 @@
 	"private": true,
 	"scripts": {
 		"dev": "bun run --cwd apps/web dev",
+		"desktop": "bun run --cwd apps/desktop dev",
 		"build": "bun run --cwd apps/web build",
 		"generate-routes": "bun run --cwd apps/web generate-routes",
 		"test": "vitest run",

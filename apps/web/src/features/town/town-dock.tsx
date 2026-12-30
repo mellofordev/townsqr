@@ -105,7 +105,7 @@ export function TownDock({ workspace }: { workspace: Workspace }) {
 					showCloseButton={false}
 					className="top-0 left-0 flex h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-(--workspace) p-0 sm:max-w-none"
 				>
-					<header className="flex items-center gap-2 px-4 pt-3 pb-1 sm:px-5">
+					<header className="ui-header flex items-center gap-2 px-4 pt-3 pb-1 pl-[max(1rem,var(--titlebar-inset))] sm:pr-5">
 						<DialogTitle className="flex min-w-0 items-center gap-2 text-md">
 							<LiveDot />
 							<span className="truncate">Town in #{name}</span>
