@@ -15,7 +15,7 @@
 			"**/index.html",
 			"**/*.config.ts",
 			"**/.vscode/**/*",
-			"!!**/.worktrees",
+			"!!.worktrees",
 			"!**/node_modules",
 			"!**/dist",
 			"!**/.wrangler",
