@@ -81,7 +81,7 @@ Keep `bun run dev` running, then start the Electron app with `bun run desktop` i
 
 #### Releasing an update
 
-Push a tag with the next version. [The workflow](.github/workflows/desktop-release.yml) builds, signs, notarizes and publishes a GitHub release, and installed apps pick it up within four hours.
+Push a tag with the next version from a commit on `master`. [The workflow](.github/workflows/desktop-release.yml) runs the checks, then waits for a reviewer to approve the `desktop-release` environment. After that it builds, signs, notarizes and publishes a GitHub release, and installed apps pick it up within four hours.
 
 ```sh
 git tag desktop-v0.1.1 && git push origin desktop-v0.1.1
@@ -89,7 +89,7 @@ git tag desktop-v0.1.1 && git push origin desktop-v0.1.1
 
 Most changes don't need this. The app loads the hosted web app, so a web deploy reaches it on the next reload. Release only when `apps/desktop` changes. Desktop releases must stay the repository's latest release, so create any other kind with `--latest=false`.
 
-The workflow needs these repository secrets:
+The signing job reads these secrets from the `desktop-release` environment. Add them there with `gh secret set <name> --env desktop-release`, never as repository secrets, which every workflow on every branch can read.
 
 | Secret | Value |
 | --- | --- |

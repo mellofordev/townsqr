@@ -5,6 +5,8 @@ dist-ssr
 apps/desktop/release
 *.local
 .env
+.env.*
+!.env.example
 .dev.vars
 .dev.vars.*
 .nitro
@@ -20,3 +22,9 @@ ARCHITECTURE.md
 wrangler.generated.json
 .claude
 .worktrees
+*.p12
+*.p8
+*.pem
+*.key
+*.pfx
+*.mobileprovision
