@@ -1,0 +1,5 @@
+---
+import { type Agent, agentLogos } from "../agents";
+interface Props { name: Agent }
+---
+<span class="agent"><img src={agentLogos[Astro.props.name]} alt="" width="24" height="24" /></span>

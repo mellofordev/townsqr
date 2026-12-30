@@ -1,0 +1,5 @@
+---
+interface Props { html: string; class?: string; reveal?: boolean }
+const { html, class: className, reveal } = Astro.props;
+---
+<div class:list={["app", className]} data-reveal={reveal} aria-hidden="true" inert set:html={html} />

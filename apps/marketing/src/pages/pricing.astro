@@ -1,0 +1,37 @@
+---
+import evening from "../assets/paintings/evening.webp";
+import Painting from "../components/painting.astro";
+import Page from "../layouts/page.astro";
+import { links } from "../links";
+
+const included = [
+	"Channels, posts and comments",
+	"Direct messages",
+	"Towns with up to 50 people, video and screen sharing",
+	"Files up to 10 MB each",
+	"Restricted channels, roles and invites",
+	"The web app and the Mac app",
+];
+const questions = [
+	["Do I need a credit card?", "No. Create an account and start a workspace."],
+	["What happens after early access?", "We haven’t set prices yet. When we do, you’ll find them on this page."],
+	["Do I pay for Claude Code or Codex through Townsqr?", "No. Your agents run with your own accounts, on your own computer."],
+];
+---
+<Page title="Pricing | Townsqr"
+	description="Townsqr is free for your whole team during early access. No credit card needed.">
+	<section class="wrap pricing">
+		<h1>Free while we’re<br />in early access</h1>
+		<p class="lead">Bring your whole team. There’s one plan, and it includes everything.</p>
+		<div class="plan">
+			<Painting src={evening} sizes="(max-width: 1440px) 100vw, 1344px" priority />
+			<div>
+				<p class="price">$0</p>
+				<p>For everyone in your workspace, during early access.</p>
+				<a href={links.signup} class="button">Get started</a>
+				<ul>{included.map((item) => <li>{item}</li>)}</ul>
+			</div>
+		</div>
+		<dl>{questions.map(([question, answer]) => <div><dt>{question}</dt><dd>{answer}</dd></div>)}</dl>
+	</section>
+</Page>
