@@ -15,6 +15,7 @@ import {
 	stagger,
 } from "#/features/onboarding/centered-step.tsx";
 import { authClient } from "#/lib/auth-client.ts";
+import { inDesktopApp } from "#/lib/desktop.ts";
 
 const copy = {
 	login: {
@@ -51,7 +52,7 @@ export function AuthForm({
 	const signup = mode === "signup";
 	const text = copy[mode];
 	const { data: providers } = useAuthProviders();
-	const [stage, setStage] = React.useState<"choose" | "email">(
+	const [stage, setStage] = React.useState<"choose" | "email" | "browser">(
 		providers.google ? "choose" : "email",
 	);
 	const [pending, setPending] = React.useState<"email" | "google">();
@@ -94,6 +95,43 @@ export function AuthForm({
 			setPending(undefined);
 		}
 	}
+	function continueWithGoogle() {
+		if (!inDesktopApp) return void authenticate();
+		window.location.assign(
+			`/login/desktop?next=${encodeURIComponent(destination)}`,
+		);
+		setStage("browser");
+	}
+
+	if (stage === "browser")
+		return (
+			<CenteredStep
+				key={stage}
+				brand={<Logo />}
+				title="Continue in your browser"
+				description="Sign in with Google there. This window opens your workspace when you’re done."
+			>
+				<div className="grid gap-3">
+					<Button
+						variant="secondary"
+						className="ob-enter h-10 w-full text-md"
+						style={stagger(3)}
+						onClick={continueWithGoogle}
+					>
+						Open the browser again
+					</Button>
+					<Button
+						variant="ghost"
+						className="ob-enter h-10 w-full text-md text-muted-foreground"
+						style={stagger(4)}
+						onClick={() => setStage("choose")}
+					>
+						Back
+					</Button>
+				</div>
+			</CenteredStep>
+		);
+
 	const choosing = stage === "choose";
 	let title = choosing ? text.title : text.email;
 	if (invite && choosing) title = `Join ${invite.workspace} on Townsqr`;
@@ -127,7 +165,7 @@ export function AuthForm({
 						style={stagger(3)}
 						loading={pending === "google"}
 						disabled={!!pending}
-						onClick={() => void authenticate()}
+						onClick={continueWithGoogle}
 					>
 						Continue with Google
 					</Button>

@@ -20,6 +20,8 @@ vi.mock("@townsqr/client/room-socket", () => ({
 }));
 vi.mock("#/lib/auth-client.ts", () => ({
 	authClient: {
+		$fetch: vi.fn(async () => ({ data: null, error: { message: "Expired" } })),
+		signIn: { social: vi.fn(async () => ({ error: null })) },
 		requestPasswordReset: vi.fn(async () => ({ error: null })),
 		resetPassword: vi.fn(async () => ({ error: null })),
 		signOut: vi.fn(async () => ({ error: null })),
@@ -84,6 +86,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	sessionStorage.clear();
 	vi.clearAllMocks();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
@@ -226,4 +229,41 @@ test("an invite to a workspace you already belong to opens that workspace", asyn
 	await waitFor(() => expect(router.state.location.pathname).toBe("/studio"));
 	expect(screen.queryByRole("button", { name: "Join Studio" })).toBeNull();
 	expect(api.workspaces.join).not.toHaveBeenCalled();
+});
+
+const desktopChallenge = "c".repeat(43);
+const desktopPage = `/login/desktop?port=49152&challenge=${desktopChallenge}`;
+
+test("the desktop app's sign-in page sends a signed-out browser to Google", async () => {
+	vi.mocked(api.session.get).mockResolvedValue(null);
+	renderAt(desktopPage);
+	await waitFor(() =>
+		expect(authClient.signIn.social).toHaveBeenCalledWith({
+			provider: "google",
+			callbackURL: desktopPage,
+			errorCallbackURL: desktopPage,
+		}),
+	);
+	expect(authClient.$fetch).not.toHaveBeenCalled();
+});
+
+test("a signed-in browser asks before signing the desktop app in", async () => {
+	vi.mocked(api.session.get).mockResolvedValue(user);
+	renderAt(desktopPage);
+	const button = await screen.findByRole("button", { name: "Continue as Bob" });
+	expect(authClient.$fetch).not.toHaveBeenCalled();
+	expect(authClient.signIn.social).not.toHaveBeenCalled();
+	fireEvent.click(button);
+	await screen.findByText("Couldn’t sign you in");
+	expect(authClient.$fetch).toHaveBeenCalledWith("/desktop/code", {
+		method: "POST",
+		body: { challenge: desktopChallenge },
+	});
+});
+
+test("cancelling Google offers another try instead of looping", async () => {
+	vi.mocked(api.session.get).mockResolvedValue(null);
+	renderAt(`${desktopPage}&error=access_denied`);
+	await screen.findByRole("button", { name: "Try Google again" });
+	expect(authClient.signIn.social).not.toHaveBeenCalled();
 });
