@@ -9,6 +9,8 @@
 	"private": true,
 	"scripts": {
 		"dev": "bun run --cwd apps/web dev",
+		"desktop": "bun run --cwd apps/desktop dev",
+		"worktree": "sh scripts/worktree.sh",
 		"build": "bun run --cwd apps/web build",
 		"generate-routes": "bun run --cwd apps/web generate-routes",
 		"test": "vitest run",

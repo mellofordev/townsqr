@@ -11,6 +11,7 @@ import {
 	resetPasswordEmail,
 	welcomeEmail,
 } from "#/modules/email/templates.ts";
+import { desktopSignIn } from "./desktop.ts";
 
 const clientId = getEnvValue("GOOGLE_CLIENT_ID");
 const origin = appOrigin();
@@ -68,7 +69,7 @@ export const auth = betterAuth({
 	secret: getEnvValue("BETTER_AUTH_SECRET"),
 	// Unexpected errors reach the Worker's handler instead of an empty 500.
 	onAPIError: { throw: true },
-	// Web uses the session cookie. Desktop and mobile clients send the same
-	// session token as a bearer header.
-	plugins: [bearer()],
+	// Web and desktop use the session cookie. Mobile sends the same session token
+	// as a bearer header.
+	plugins: [bearer(), desktopSignIn()],
 });

@@ -1,6 +1,6 @@
 # Platform architecture
 
-Townsqr ships one API and several clients. The web dashboard comes first. A desktop app (Electrobun) and a native mobile app (Expo React Native) will reuse the same contract and client package. Nothing renders on the server.
+Townsqr ships one API and several clients. The web dashboard comes first. A desktop app (Electron) and a native mobile app (Expo React Native) will reuse the same contract and client package. Nothing renders on the server.
 
 ```
 packages/contract   schemas + oRPC contract      ← single source of truth
@@ -45,9 +45,10 @@ Workspace slugs are fixed when a workspace is created and never reuse reserved n
 | Client | Session | Requests |
 | --- | --- | --- |
 | Web | Better Auth cookie | Same-origin. The oRPC link adds a CSRF header and the Worker rejects requests without it. |
-| Desktop, mobile | Better Auth [bearer token](https://better-auth.com/docs/plugins/bearer), stored in the OS keychain or secure storage | `createApi({ baseUrl, headers: () => ({ Authorization: "Bearer …" }) })` |
+| Mobile | Better Auth [bearer token](https://better-auth.com/docs/plugins/bearer), stored in the OS keychain or secure storage | `createApi({ baseUrl, headers: () => ({ Authorization: "Bearer …" }) })` |
+| Desktop | Session cookie in the app's own profile. Google sign-in runs in the system browser at `/login/desktop`, which returns a single-use code to a temporary `127.0.0.1` address. The [app](../apps/desktop/src/browser-sign-in.ts) trades it for its own session through [`/api/auth/desktop/session`](../apps/api/src/modules/auth/desktop.ts). | Loads the web app |
 
-WebSockets cannot carry custom headers from every runtime. A client calls `realtime.ticket` for a signed ticket that is valid for one minute, then connects to `/api/realtime?ticket=…`. The Worker verifies the signature, the live session and the membership before upgrading. This replaces cookie and Origin checks, so it works the same way for browsers, Electrobun and React Native.
+WebSockets cannot carry custom headers from every runtime. A client calls `realtime.ticket` for a signed ticket that is valid for one minute, then connects to `/api/realtime?ticket=…`. The Worker verifies the signature, the live session and the membership before upgrading. This replaces cookie and Origin checks, so it works the same way for browsers, Electron and React Native.
 
 ## Building another client
 

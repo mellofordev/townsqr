@@ -17,6 +17,7 @@ import { Route as WorkspaceRouteRouteImport } from './routes/$workspace/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as OnboardingIndexRouteImport } from './routes/onboarding/index'
 import { Route as OnboardingStepRouteImport } from './routes/onboarding/$step'
+import { Route as LoginDesktopRouteImport } from './routes/login_.desktop'
 import { Route as JoinChar123InviteCodeChar125RouteImport } from './routes/join.{-$inviteCode}'
 import { Route as WorkspaceFilesRouteImport } from './routes/$workspace/files'
 import { Route as WorkspaceActivityRouteImport } from './routes/$workspace/activity'
@@ -70,6 +71,11 @@ const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
 const OnboardingStepRoute = OnboardingStepRouteImport.update({
   id: '/onboarding/$step',
   path: '/onboarding/$step',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginDesktopRoute = LoginDesktopRouteImport.update({
+  id: '/login_/desktop',
+  path: '/login/desktop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JoinChar123InviteCodeChar125Route =
@@ -162,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/activity': typeof WorkspaceActivityRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
+  '/login/desktop': typeof LoginDesktopRoute
   '/onboarding/$step': typeof OnboardingStepRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/$workspace/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/$workspace/activity': typeof WorkspaceActivityRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
+  '/login/desktop': typeof LoginDesktopRoute
   '/onboarding/$step': typeof OnboardingStepRoute
   '/onboarding': typeof OnboardingIndexRoute
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
@@ -208,6 +216,7 @@ export interface FileRoutesById {
   '/$workspace/activity': typeof WorkspaceActivityRoute
   '/$workspace/files': typeof WorkspaceFilesRoute
   '/join/{-$inviteCode}': typeof JoinChar123InviteCodeChar125Route
+  '/login_/desktop': typeof LoginDesktopRoute
   '/onboarding/$step': typeof OnboardingStepRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/$workspace/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
@@ -233,6 +242,7 @@ export interface FileRouteTypes {
     | '/$workspace/activity'
     | '/$workspace/files'
     | '/join/{-$inviteCode}'
+    | '/login/desktop'
     | '/onboarding/$step'
     | '/onboarding/'
     | '/$workspace/channels/$channelSlug'
@@ -256,6 +266,7 @@ export interface FileRouteTypes {
     | '/$workspace/activity'
     | '/$workspace/files'
     | '/join/{-$inviteCode}'
+    | '/login/desktop'
     | '/onboarding/$step'
     | '/onboarding'
     | '/$workspace/dm/{-$memberId}'
@@ -278,6 +289,7 @@ export interface FileRouteTypes {
     | '/$workspace/activity'
     | '/$workspace/files'
     | '/join/{-$inviteCode}'
+    | '/login_/desktop'
     | '/onboarding/$step'
     | '/onboarding/'
     | '/$workspace/channels/$channelSlug'
@@ -300,6 +312,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
   JoinChar123InviteCodeChar125Route: typeof JoinChar123InviteCodeChar125Route
+  LoginDesktopRoute: typeof LoginDesktopRoute
   OnboardingStepRoute: typeof OnboardingStepRoute
   OnboardingIndexRoute: typeof OnboardingIndexRoute
 }
@@ -360,6 +373,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding/$step'
       fullPath: '/onboarding/$step'
       preLoaderRoute: typeof OnboardingStepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login_/desktop': {
+      id: '/login_/desktop'
+      path: '/login/desktop'
+      fullPath: '/login/desktop'
+      preLoaderRoute: typeof LoginDesktopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/join/{-$inviteCode}': {
@@ -535,6 +555,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
   JoinChar123InviteCodeChar125Route: JoinChar123InviteCodeChar125Route,
+  LoginDesktopRoute: LoginDesktopRoute,
   OnboardingStepRoute: OnboardingStepRoute,
   OnboardingIndexRoute: OnboardingIndexRoute,
 }

@@ -20,6 +20,8 @@
   --ui-popup: 180ms;
   --ui-dialog: 220ms;
   --ui-sheet: 260ms;
+  --titlebar-height: env(titlebar-area-height, 0px);
+  --titlebar-inset: env(titlebar-area-x, 0px);
   --workspace: #f8f8f7;
   --workspace-hover: rgb(0 0 0 / 4%);
   --workspace-hover-text: #000;
@@ -172,6 +174,26 @@
 }
 
 @layer components {
+  /* A desktop window hides its title bar, so the page provides the drag area.
+     Popups opened over it must opt out or the window swallows their clicks. */
+  .ui-titlebar {
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--titlebar-height);
+  }
+
+  .ui-titlebar,
+  .ui-header {
+    -webkit-app-region: drag;
+  }
+
+  .ui-header :is(a, button, input),
+  [data-slot$="-content"],
+  [data-slot$="-overlay"],
+  .yarl__portal {
+    -webkit-app-region: no-drag;
+  }
+
   @media (width >= 48rem) {
     .ui-panel {
       box-shadow: var(--panel-shadow);

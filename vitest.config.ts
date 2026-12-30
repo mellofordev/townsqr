@@ -35,6 +35,14 @@ export default defineConfig({
 			},
 			{
 				extends: true,
+				test: {
+					name: "desktop",
+					root: "apps/desktop",
+					include: ["tests/**/*.test.ts"],
+				},
+			},
+			{
+				extends: true,
 				plugins: [reactCompiler()],
 				test: {
 					name: "web",

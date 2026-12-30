@@ -25,6 +25,7 @@ function RootLayout() {
 	return (
 		<TooltipProvider>
 			<HeadContent />
+			<div className="ui-titlebar" />
 			<Outlet />
 			<RouteProgress />
 			<Toaster theme={dark ? "dark" : "light"} className="ui-toaster" />

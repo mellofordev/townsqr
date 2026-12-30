@@ -1,6 +1,6 @@
 # Townsqr
 
-Townsqr is a workspace feed. A React single-page app talks to one Cloudflare Worker through a typed [oRPC](https://orpc.dev) contract. The same contract will serve the desktop (Electrobun) and mobile (Expo) clients. Better Auth handles sign-in and Drizzle maps the data. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
+Townsqr is a workspace feed. A React single-page app talks to one Cloudflare Worker through a typed [oRPC](https://orpc.dev) contract. The same contract will serve the desktop (Electron) and mobile (Expo) clients. Better Auth handles sign-in and Drizzle maps the data. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
 
 Every workspace lives under its own slug: `/<workspace>`, `/<workspace>/channels/<channel>`, `/<workspace>/channels/<channel>/posts/<post>`, `/<workspace>/dm/<member>`. Post and message IDs are UUIDv7. [Platform architecture](docs/platform.md) explains the packages, the URL scheme, client authentication and where upcoming features plug in.
 
@@ -74,6 +74,33 @@ Workspace data moved from per-workspace D1 databases into workspace Durable Obje
 - `bun run test` runs every Vitest project: `web` (UI and router), `client` (shared client logic), `api` (Worker units) and `integration` (the real router against disposable storage, with workspace objects in workerd for socket tests). Pass `--project <name>` to run one.
 - `bun run typecheck` checks every package. `bun run build` builds the SPA and the Worker.
 - `bun run verify` runs the Biome checks, TypeScript, the full test suite and the production build in order.
+
+### Desktop app
+
+Keep `bun run dev` running, then start the Electron app with `bun run desktop` in another terminal. It opens `http://localhost:3000`, or the address in `TOWNSQR_URL`. Run `bun run --cwd apps/desktop package` to build a Mac app for local use in `apps/desktop/release`. That build opens the live site.
+
+#### Releasing an update
+
+Push a tag with the next version from a commit on `master`. [The workflow](.github/workflows/desktop-release.yml) runs the checks, then waits for a reviewer to approve the `desktop-release` environment. After that it builds, signs, notarizes and publishes a GitHub release, and installed apps pick it up within four hours.
+
+```sh
+git tag desktop-v0.1.1 && git push origin desktop-v0.1.1
+```
+
+Most changes don't need this. The app loads the hosted web app, so a web deploy reaches it on the next reload. Release only when `apps/desktop` changes. Desktop releases must stay the repository's latest release, so create any other kind with `--latest=false`.
+
+The signing job reads these secrets from the `desktop-release` environment. Add them there with `gh secret set <name> --env desktop-release`, never as repository secrets, which every workflow on every branch can read.
+
+| Secret | Value |
+| --- | --- |
+| `MAC_CERTIFICATE` | Developer ID Application certificate with its private key, exported as `.p12` and base64 encoded |
+| `MAC_CERTIFICATE_PASSWORD` | Password chosen for that `.p12` file |
+| `APPLE_API_KEY` | Contents of an App Store Connect API key (`.p8`) |
+| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | The key's ID and issuer ID |
+
+### Working on several branches
+
+`bun run worktree <branch>` checks a branch out into `.worktrees/`, links your local API settings and installs dependencies. Remove it with `git worktree remove .worktrees/<branch>`. Each worktree has its own local database.
 
 ## Where shared code lives
 
