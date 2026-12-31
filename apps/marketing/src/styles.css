@@ -93,7 +93,8 @@ footer .brand { align-self: start; }
 footer h2 { font-size: 13px; line-height: 1.5; font-weight: 430; letter-spacing: 0; color: var(--soft); }
 footer li { margin-top: 9px; }
 footer li a:hover { color: var(--soft); }
-footer p { grid-column: 1 / -1; margin-top: 24px; font-size: 14px; color: var(--soft); }
+footer .small { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 24px; font-size: 14px; color: var(--soft); }
+footer .small a:hover { color: var(--ink); }
 
 .plan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; margin: 64px 0 56px; padding: clamp(28px, 4.4vw, 56px); border-radius: 16px; background: var(--surface); text-align: left; }
 .price { font-size: 68px; font-weight: 500; line-height: 1; letter-spacing: -.055em; }

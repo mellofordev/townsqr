@@ -1,0 +1,43 @@
+---
+import letter from "../assets/paintings/letter.webp";
+import Legal from "../layouts/legal.astro";
+import { links } from "../links";
+---
+<Legal title="Privacy Policy" description="How TownSqr collects, uses and protects your information." painting={letter}>
+	<p>This policy explains how TownSqr (“we”, “us”) handles your information when you use our website, web app and Mac app. TownSqr is run by an independent developer. If you use a self-hosted copy, contact whoever runs it.</p>
+
+	<h2>Information we collect</h2>
+	<ul>
+		<li><strong>Account information:</strong> your name, email address, profile photo and password, which we store in hashed form. If you sign in with Google, we receive your basic profile from Google.</li>
+		<li><strong>Content:</strong> the posts, comments, messages and files you add to a workspace.</li>
+		<li><strong>Usage information:</strong> your IP address, browser and sign-in times, your status and settings, and which calls you joined. We don’t record calls.</li>
+	</ul>
+
+	<h2>How we use it</h2>
+	<p>We use your information to provide TownSqr, keep it secure, send account emails and respond to you. We also use AI models hosted by Cloudflare to index channel content for search. We don’t sell your information, show ads or use your content to train AI models.</p>
+
+	<h2>How it’s shared</h2>
+	<p>Members of your workspace can see your profile and the content they have access to. Workspace owners and admins can see your email address and every channel, but not your direct messages. People in a call with you may be able to see your IP address.</p>
+	<p>We rely on Cloudflare for hosting, storage and email, Google for optional sign-in, and GitHub for Mac app downloads and updates. They may process information in other countries. We may also share information when the law requires it.</p>
+
+	<h2>Cookies</h2>
+	<p>We use cookies only to sign you in and keep you signed in. We don’t use advertising or analytics cookies.</p>
+
+	<h2>Retention and deletion</h2>
+	<p>We keep your information while your account is active. You can delete your posts or your account in the app. Posts and messages you leave behind stay in their workspace after your account is deleted. Copies of deleted content can remain in our change logs and backups for 30 days or longer.</p>
+
+	<h2>Your rights</h2>
+	<p>Depending on where you live, you may have the right to access, correct, export or delete your information, or to object to how we use it. Email us to make a request. You can also complain to your local data protection authority.</p>
+
+	<h2>Security</h2>
+	<p>We protect your information with encrypted connections and access controls. Messages aren’t end-to-end encrypted, and no service can guarantee complete security.</p>
+
+	<h2>Children</h2>
+	<p>TownSqr isn’t intended for anyone under 18.</p>
+
+	<h2>Changes</h2>
+	<p>We may update this policy. We’ll post the new version here and let you know about significant changes.</p>
+
+	<h2>Contact</h2>
+	<p>Questions or requests? Email <a href={links.contact}>{links.contact.replace("mailto:", "")}</a>.</p>
+</Legal>

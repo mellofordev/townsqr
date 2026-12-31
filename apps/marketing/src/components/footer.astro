@@ -27,6 +27,10 @@ const columns = {
 				<ul>{items.map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul>
 			</div>
 		))}
-		<p>© {new Date().getFullYear()} TownSqr</p>
+		<div class="small">
+			<p>© {new Date().getFullYear()} TownSqr</p>
+			<a href="/privacy/">Privacy</a>
+			<a href="/terms/">Terms</a>
+		</div>
 	</div>
 </footer>
