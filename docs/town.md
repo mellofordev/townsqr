@@ -98,4 +98,4 @@ Direct connections use Cloudflare STUN to discover possible addresses. Direct pe
 
 To enable it, configure the Worker secrets `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` from a [Cloudflare Realtime TURN key](https://developers.cloudflare.com/realtime/turn/generate-credentials/). For local development use the existing private environment file. The [server](../apps/api/src/modules/realtime/turn.ts) requests four-hour credentials and sends them only to the admitted participant. The long-lived key stays on the server. Missing keys or an unavailable credential service leave the browser using direct connections. Very long Towns may need a rejoin for fresh relay credentials.
 
-Townsqr stores the invitation and its thread in D1. It does not save media, transcripts, signaling descriptions or ICE candidates there.
+TownSqr stores the invitation and its thread in D1. It does not save media, transcripts, signaling descriptions or ICE candidates there.

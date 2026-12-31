@@ -1,6 +1,6 @@
 # Platform architecture
 
-Townsqr ships one API and several clients. The web dashboard comes first. A desktop app (Electron) and a native mobile app (Expo React Native) will reuse the same contract and client package. Nothing renders on the server.
+TownSqr ships one API and several clients. The web dashboard comes first. A desktop app (Electron) and a native mobile app (Expo React Native) will reuse the same contract and client package. Nothing renders on the server.
 
 ```
 packages/contract   schemas + oRPC contract      ← single source of truth

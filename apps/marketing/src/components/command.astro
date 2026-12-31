@@ -1,0 +1,62 @@
+---
+interface Props { lines: string[]; label: string }
+const { lines, label } = Astro.props;
+---
+<div class="command">
+	<pre><code>{lines.join("\n")}</code></pre>
+	<button type="button" hidden aria-label={`Copy ${label}`}>
+		<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+			<rect x="8" y="8" width="13" height="13" rx="3" />
+			<path d="M16 5V4a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v9a2 2 0 0 0 2 2h1" />
+		</svg>
+		<span role="status"></span>
+	</button>
+</div>
+<script>
+	for (const block of document.querySelectorAll(".command")) {
+		const code = block.querySelector("code");
+		const button = block.querySelector("button");
+		const status = block.querySelector("span");
+		if (!button || !code || !status || !navigator.clipboard?.writeText) continue;
+		button.hidden = false;
+		let timer: number;
+		button.addEventListener("click", async () => {
+			try {
+				await navigator.clipboard.writeText(code.textContent ?? "");
+				status.textContent = "Copied";
+			} catch {
+				window.getSelection()?.selectAllChildren(code);
+				status.textContent = "Copy manually";
+			}
+			window.clearTimeout(timer);
+			timer = window.setTimeout(() => { status.textContent = ""; }, 1800);
+		});
+	}
+</script>
+<style>
+	.command { position: relative; border-radius: 12px; background: var(--surface); }
+	pre { margin-inline: 18px 52px; padding-block: 17px; white-space: pre; overflow-x: auto; scrollbar-width: thin; }
+	code { display: block; font: 13.5px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #292927; }
+	button { position: absolute; right: 6px; top: 6px; border-radius: 8px; color: #62615e; cursor: pointer; }
+	button:not([hidden]) { display: grid; place-items: center; width: 42px; height: 42px; }
+	button:active { background: var(--surface-hover); }
+	span:not(:empty) {
+		position: absolute;
+		right: 0;
+		bottom: 100%;
+		padding: 5px 9px;
+		border-radius: 6px;
+		background: var(--ink);
+		color: white;
+		white-space: nowrap;
+		font: 500 13px/1.4 var(--font-sans);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		button:hover { background: var(--surface-hover); color: var(--ink); }
+	}
+	@media (max-width: 540px) {
+		pre { margin-inline: 14px 46px; }
+		code { font-size: 12.5px; }
+		button { right: 2px; }
+	}
+</style>

@@ -1,0 +1,133 @@
+---
+import Avatar from "../components/avatar.astro";
+import Icon, { type IconName } from "../components/icon.astro";
+import Illustration from "./illustration.astro";
+
+const sources: [IconName, string, string, string][] = [
+	["message", "Engineering", "Checkout times out.", "#3171ad"],
+	["call", "Launch call", "We need a day to test.", "#a04e87"],
+	["file", "Launch plan", "Thursday", "#966118"],
+];
+const wave = [3,8,13,8,17,10,4,9,16,20,9,5,12,17,8,4,12,6,9,18,12,5,7,10,6];
+---
+<Illustration name="Ontology" seconds={11} description="A teammate asks why launch moved. Ontology connects an engineering post, a call, and the launch plan. The team needed another day to test checkout.">
+	<div class="lookup">
+		<div class="papers">
+			{sources.map(([icon, title, text, color], i) => (
+				<div class="paper" style={{ "--accent": color }}>
+					<div class="heading"><Icon name={icon} />{title}</div>
+					{icon === "message" && <div class="post"><Avatar who="kai" size={22} />Kai Ellis</div>}
+					{icon === "call" && <div class="wave">{wave.map(height => <i style={{ height: height + "px" }}></i>)}</div>}
+					{icon === "file" && <div class="date">Launch date</div>}
+					<span class="excerpt">{text}<i data-enter={2.6 + i * 0.6}></i></span>
+				</div>
+			))}
+		</div>
+		<div class="answer">
+			<div class="search"><Icon name="search" /><span>Why did the launch move?</span></div>
+			<div class="layers">
+				<div class="looking" data-leave="4.4">
+					<Icon name="graph" />
+					<div class="layers"><span data-leave="2.4">Ask Ontology</span><span data-enter="2.4">Finding related work…</span></div>
+				</div>
+				<div data-enter="4.4" data-rise>
+					<p>The team moved the launch to Thursday to give engineering another day to test the checkout fix.</p>
+					<ul>
+						{sources.map(([icon, title, , color], i) => (
+							<li data-enter={5.1 + i * 0.08} style={{ "--accent": color }}><Icon name={icon} />{title}</li>
+						))}
+					</ul>
+				</div>
+			</div>
+		</div>
+	</div>
+</Illustration>
+<style>
+	.lookup { max-width: 680px; margin-inline: auto; padding-top: 10px; }
+	.papers { display: flex; justify-content: center; gap: 16px; height: 162px; }
+	.paper {
+		position: relative;
+		width: 29%;
+		height: 194px;
+		padding: 18px 16px;
+		border-radius: 14px;
+		background: white;
+		box-shadow: 0 0 0 1px #26211b14, 0 12px 26px -8px #231d1412, 0 3px 8px #231d1408;
+	}
+	.paper:first-child { rotate: -6deg; top: 22px; }
+	.paper:last-child { rotate: 6deg; top: 22px; }
+	.heading, .post, .wave, .date, .search, .looking, ul, li { display: flex; align-items: center; }
+	.heading { gap: 8px; font-weight: 580; }
+	.heading :global(.icon), li :global(.icon) { color: var(--accent); stroke-width: 2; }
+	.post, .wave, .date { height: 24px; margin: 17px 0 8px; gap: 7px; font-size: 13px; color: var(--soft); }
+	.wave { gap: 3px; }
+	.wave i { flex: 1; background: #ce94ba; border-radius: 3px; }
+	.excerpt {
+		display: inline-block;
+		position: relative;
+		isolation: isolate;
+		font-size: 13px;
+		color: #363531;
+	}
+	.excerpt i {
+		position: absolute;
+		z-index: -1;
+		inset: -1px -3px;
+		border-radius: 3px;
+		background: color-mix(in srgb, var(--accent) 13%, white);
+	}
+	.answer { position: relative; background: white; border-radius: 16px; padding: 0 26px 24px; font-size: 17px; line-height: 1.5; box-shadow: 0 0 0 1px #26211b14, 0 16px 48px -12px #231d141a, 0 3px 12px #231d140a; }
+	.search { overflow: hidden; height: 68px; gap: 12px; margin-bottom: 20px; border-bottom: 1px solid var(--line); font-size: 18px; font-weight: 540; letter-spacing: -.02em; }
+	.search :global(.icon), .looking :global(.icon) { width: 21px; color: #85837f; }
+	.search span { position: relative; }
+	:global([data-motion]) .search span {
+		animation: reset-query var(--loop) linear infinite;
+	}
+	:global([data-motion]) .search span::after {
+		content: "";
+		position: absolute;
+		inset: 0 -2px;
+		background: white;
+		border-left: 2px solid #343330;
+		animation: query var(--loop) steps(24, end) infinite;
+	}
+	@keyframes query {
+		0%, 4% { transform: translateX(0); }
+		21%, 100% { transform: translateX(100%); }
+		0%, 22% { opacity: 1; }
+		25%, 100% { opacity: 0; }
+	}
+	@keyframes reset-query {
+		0%, 100% { opacity: 0; }
+		2%, 96% { opacity: 1; }
+	}
+	.looking { gap: 10px; color: #777572; font-size: 15px; align-self: start; }
+	ul { flex-wrap: wrap; margin-top: 20px; gap: 8px; }
+	li { padding: 5px 9px; background: var(--surface); border-radius: 7px; gap: 6px; font-size: 13px; color: #62605c; }
+	li :global(.icon) { width: 14px; }
+	@media (max-width: 855px) {
+		.lookup { padding-bottom: 48px; }
+	}
+	@media (max-width: 720px) {
+		.papers { gap: 12px; height: 158px; }
+		.paper { height: 170px; padding: 14px 10px; }
+		.paper:first-child, .paper:last-child { top: 14px; }
+		.heading { font-size: 12px; gap: 5px; }
+		.post, .wave, .date { margin-top: 12px; font-size: 12px; }
+		.wave { gap: 2px; }
+		.excerpt { font-size: 12px; }
+		.answer { padding: 0 16px 16px; font-size: 15px; }
+		.search { height: 54px; font-size: 16px; margin-bottom: 14px; gap: 8px; }
+		ul { gap: 6px; margin-top: 16px; }
+		li { font-size: 12px; gap: 4px; padding: 4px; }
+	}
+	@media (max-width: 520px) {
+		.papers { height: 138px; gap: 9px; }
+		.paper { width: 30%; }
+		.heading { display: grid; font-size: clamp(10px, 2.95vw, 12px); }
+		.post, .wave, .date { display: none; }
+		.excerpt { margin-top: 10px; font-size: clamp(11px, 2.95vw, 12px); }
+		.search { font-size: 15px; }
+		ul { display: none; }
+	}
+</style>

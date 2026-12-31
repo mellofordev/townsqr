@@ -4,7 +4,7 @@ export function Logo({ className }: { className?: string }) {
 	return (
 		<img
 			src="/logo.webp"
-			alt="Townsqr"
+			alt="TownSqr"
 			width={512}
 			height={512}
 			draggable={false}

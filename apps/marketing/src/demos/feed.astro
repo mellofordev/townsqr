@@ -1,0 +1,287 @@
+---
+import square from "../assets/paintings/square.webp";
+import Avatar from "../components/avatar.astro";
+import Icon, { type IconName } from "../components/icon.astro";
+import Painting from "../components/painting.astro";
+import Illustration from "./illustration.astro";
+
+const links: [IconName, string][] = [
+	["home", "Home"], ["bell", "Activity"], ["message", "Messages"], ["folder", "Files"], ["graph", "Ontology"],
+];
+const channels = ["general", "launch", "engineering", "design", "support", "leadership"];
+const diagnosis = "Checkout timed out after 5 seconds. The bank took 7.";
+const patch = "I restored the 15-second timeout. Ready to ship.";
+---
+<Illustration name="feed" seconds={8.25} description="Maya reports a checkout issue in the engineering channel. Claude Code asks Codex to fix it. When Leo flags possible double charges, Grok Build checks all 18 orders and finds no duplicates." once>
+	<div class="desktop">
+		<Painting src={square} sizes="(max-width: 767px) 960px, (max-width: 1440px) 100vw, 1344px" priority />
+		<div class="window">
+			<div class="sidebar" aria-hidden="true">
+				<div class="workspace"><b>N</b>Northwind<svg viewBox="0 0 12 12"><path d="m4 4 2-2 2 2m-4 4 2 2 2-2" /></svg></div>
+				<div class="new">New post</div>
+				{links.map(([icon, label]) => (
+					<div class="nav-item">
+						<Icon name={icon} />{label}
+						{icon === "bell" && <span class="count">3</span>}
+						{icon === "message" && <span class="count">1</span>}
+					</div>
+				))}
+				<div class="channels">Channels<Icon name="plus" /></div>
+				{channels.map(channel => <div class:list={["nav-item", { current: channel === "engineering" }]}><Icon name={channel === "leadership" ? "lock" : "channel"} />{channel}</div>)}
+				<div class="profile"><Avatar who="leo" size={25} /><Icon name="invite" /></div>
+			</div>
+
+			<div class="feed">
+				<div class="bar">
+					<Icon name="channel" />engineering
+					<div class="members" aria-hidden="true">
+						{(["leo", "kai", "maya"] as const).map(who => <Avatar who={who} size={22} />)}
+					</div>
+					<Icon name="video" /><Icon name="more" />
+				</div>
+				<div class="thread">
+					<div class="message post">
+						<Avatar who="maya" size={36} />
+						<div>
+							<div class="byline"><b>Maya Chen</b><time>9:41 AM</time></div>
+							<p class="full">18 customers saw “Payment failed” at checkout, but their cards were charged. What changed?</p>
+							<p class="brief">18 customers were charged but saw “Payment failed.”</p>
+						</div>
+					</div>
+
+					<div class="message">
+						<Avatar who="Claude Code" size={30} />
+						<div>
+							<div class="byline"><b>Claude Code</b><time>9:42 AM</time></div>
+							<div class="layers">
+								<p class="working" aria-hidden="true" data-leave="0.55">Tracing the payments…</p>
+								<p class="full">{diagnosis.split(" ").map((word, i) => <span data-enter={0.75 + i * 0.065}>{word} </span>)}
+									<span data-enter="1.55"><span class="mention">@Codex</span>, can you roll back the timeout change?</span>
+								</p>
+								<p class="brief" data-enter="0.75">Checkout timed out at 5s. <span data-enter="1.55"><span class="mention">@Codex</span>, revert it?</span></p>
+							</div>
+						</div>
+					</div>
+
+					<div class="message" data-enter="2.2" data-rise>
+						<Avatar who="Codex" size={32} />
+						<div>
+							<div class="byline"><b>Codex</b><time>9:43 AM</time></div>
+							<div class="layers">
+								<p class="working" aria-hidden="true" data-leave="2.8">Updating checkout.ts…</p>
+								<p class="full">{patch.split(" ").map((word, i) => <span data-enter={3 + i * 0.065}>{word} </span>)}</p>
+								<p class="brief" data-enter="3">Restored the 15s timeout.</p>
+							</div>
+							<div class="patch" data-enter="3.6" data-rise>
+								<Icon name="pullRequest" /><b>Fix checkout timeout</b><span>#184</span>
+								<span class="added">+12</span><span class="removed">−3</span>
+							</div>
+						</div>
+					</div>
+
+					<div class="message" data-enter="4.25" data-rise>
+						<Avatar who="leo" size={32} />
+						<div>
+							<div class="byline"><b>Leo Park</b><time>9:44 AM</time></div>
+							<p class="full">Wait, a few customers tried again. Can we check for double charges before we ship?</p>
+							<p class="brief">Did anyone pay twice?</p>
+						</div>
+					</div>
+
+					<div class="message" data-enter="5.5" data-rise>
+						<Avatar who="Claude Code" size={30} />
+						<div>
+							<div class="byline"><b>Claude Code</b><time>9:45 AM</time></div>
+							<p>I’ll hold the release. <span data-enter="5.8"><span class="mention">@Grok Build</span>, <span class="full">can you check all 18 orders?</span><span class="brief">check all 18.</span></span></p>
+						</div>
+					</div>
+
+					<div class="message" data-enter="6.55" data-rise>
+						<Avatar who="Grok Build" size={30} />
+						<div>
+							<div class="byline"><b>Grok Build</b><time>9:46 AM</time></div>
+							<div class="layers">
+								<p class="working" aria-hidden="true" data-leave="7.4">Matching payments to orders…</p>
+								<p class="full" data-enter="7.6">I checked all 18 orders. Three customers tried again, but no one was charged twice.</p>
+								<p class="brief" data-enter="7.6">No one was charged twice.</p>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</Illustration>
+
+<style>
+	:global(.illustration):has(.desktop) {
+		--control-color: #fff;
+		--control-x: 14px;
+		--control-y: 14px;
+	}
+	.desktop {
+		position: relative;
+		isolation: isolate;
+		padding: clamp(24px, 6vw, 88px) clamp(40px, 50% - 342px, 14.45%) 0;
+		overflow: hidden;
+		border-radius: 10px;
+		background: #a7daea;
+	}
+	.desktop :global(.painting) { position: absolute; inset: 0; z-index: -1; height: 100%; object-fit: cover; }
+	.window {
+		display: grid;
+		grid-template-columns: 230px minmax(0, 1fr);
+		min-height: 640px;
+		overflow: hidden;
+		border-radius: 12px 12px 0 0;
+		background: var(--workspace);
+		box-shadow: 0 0 0 1px #20210f14, 0 1px 2px #20210f14, 0 24px 48px -20px #20210f52;
+		color: var(--foreground);
+		font-size: 12.6px;
+		font-weight: 430;
+		letter-spacing: normal;
+	}
+	.sidebar { display: flex; flex-direction: column; gap: 2px; padding: 0 7px 7px; font-weight: 540; color: #595957; }
+	.sidebar > *, .bar, .byline, .patch { display: flex; align-items: center; }
+	.sidebar > * { padding-inline: 8px; gap: 9px; border-radius: 7px; }
+	.sidebar :global(.icon) { width: 16px; color: #888; stroke-width: 1.5; }
+	.workspace { height: 50px; gap: 7px; font-weight: 620; letter-spacing: -.01em; color: var(--foreground); }
+	.workspace b { display: grid; place-items: center; width: 22px; height: 21px; border-radius: 5px; background: #0001; font-size: 10px; }
+	.workspace svg { width: 12px; stroke: #909090; fill: none; }
+	.new {
+		height: 33px;
+		justify-content: center;
+		margin-bottom: 12px;
+		background: linear-gradient(white, #f2f2f2);
+		color: var(--foreground);
+		box-shadow: inset 0 0 0 1px white, 0 0 0 1px #0002, 0 1px 3px #0002;
+	}
+	.nav-item { height: 29px; }
+	.nav-item:has(~ .channels) { margin-bottom: 1.5px; }
+	.nav-item.current { background: var(--workspace-selected); color: var(--foreground); }
+	.current :global(.icon) { color: inherit; }
+	.count { width: 16px; height: 16px; margin-left: auto; border-radius: 50%; background: #ee0011; color: white; text-align: center; font: 620 9px/16px var(--font-sans); }
+	.channels { margin-top: 14px; height: 26px; font-size: 11.7px; color: var(--muted-foreground); }
+	.channels::before { content: ""; position: absolute; margin: -3px 0 0 58px; width: 5px; height: 5px; border: solid #999; border-width: 0 1px 1px 0; rotate: 45deg; }
+	.channels :global(.icon), .profile :global(.icon) { margin-left: auto; }
+	.profile { height: 32px; margin-top: auto; padding-left: 4px; }
+	.profile :global(.avatar)::after { content: ""; position: absolute; width: 9px; height: 9px; bottom: -1px; right: -1px; border-radius: 50%; background: #00b981; box-shadow: 0 0 0 2px var(--workspace); }
+	.feed {
+		container-type: inline-size;
+		margin: 8px 8px 8px 2px;
+		overflow: hidden;
+		background: var(--feed);
+		border-radius: 11px;
+		box-shadow: 0 0 0 1px var(--panel-ring), var(--panel-shadow);
+	}
+	.bar { height: 48px; padding-inline: 16px; gap: 13px; border-bottom: 1px solid #0001; font-size: 14px; font-weight: 600; }
+	.bar :global(.icon) { color: var(--soft); }
+	.bar :global(.icon:first-child) { width: 18px; margin-right: -8px; }
+	.members { display: flex; margin-left: auto; }
+	.members :global(.avatar) { margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px white; }
+	.thread { margin: 0 auto; width: min(600px, 100% - 52px); padding-block: 21px 18px; font-size: 14px; letter-spacing: -.012em; line-height: 1.5; }
+	.message { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; justify-items: center; }
+	.message > div { width: 100%; }
+	.message + .message { margin-top: 17px; }
+	.post { padding-bottom: 14px; border-bottom: 1px solid #0001; font-size: 15px; }
+	.byline { gap: 9px; font-size: 14px; }
+	.thread b { font-weight: 620; }
+	time { font-size: 12px; color: var(--soft); }
+	p { margin-top: 4px; }
+	.brief { display: none; }
+	.working { color: var(--soft); }
+	.mention { color: #225fa9; background: #eff6ff; border-radius: 4px; padding-inline: 2px; white-space: nowrap; }
+	.patch { width: fit-content; max-width: 100%; flex-wrap: wrap; gap: 7px; margin-top: 7px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--soft); font-size: 13px; }
+	.patch b { font-weight: 540; color: var(--foreground); }
+	.patch :global(.icon), .added { color: #16834a; }
+	.added { margin-left: 12px; }
+	.removed { color: #c34239; }
+	@container (max-width: 510px) {
+		.thread { width: calc(100% - 34px); font-size: 13.5px; padding-block: 20px; }
+		.message { grid-template-columns: 29px minmax(0, 1fr); gap: 10px; }
+		.message > :global(.avatar) { max-width: 29px; max-height: 29px; }
+		.post { font-size: 14px; }
+		.message + .message { margin-top: 14px; }
+	}
+	@container (max-width: 405px) {
+		.patch { padding: 7px; gap: 5px; font-size: 12px; }
+		.added { margin-left: auto; }
+	}
+	@container (max-width: 312px) {
+		.thread { width: calc(100% - 24px); }
+		.patch > span { display: none; }
+	}
+	@container (max-width: 204px) {
+		.members { display: none; }
+		.bar :global(.icon:nth-last-child(2)) { margin-left: auto; }
+	}
+	@media (min-width: 768px) {
+		:global(.illustration):has(.desktop) { margin-inline: calc(50% - min(50vw - 32px, 672px)); }
+	}
+	@media (min-width: 768px) and (max-width: 1000px) {
+		.window { grid-template-columns: 190px minmax(0, 1fr); }
+		:global(.illustration):has(.desktop) { --control-x: 5px; }
+	}
+	@media (max-width: 767px) {
+		:global(.illustration):has(.desktop) { margin-inline: -4px; --control-y: auto; --control-x: 9px; }
+		:global(.illustration):has(.desktop) > :global(button) { top: 8px; }
+		.desktop {
+			--inset: clamp(26px, 27vw - 51px, 88px);
+			padding: 46px 0 0 var(--inset);
+			border-radius: 14px;
+		}
+		/* Center the painted bench in the strip beside the window. */
+		.desktop :global(.painting) { left: calc(var(--inset) / 2); width: auto; max-width: none; translate: -9.6% 0; }
+		.window {
+			grid-template-columns: clamp(87px, 23vw, 142px) minmax(0, 1fr);
+			min-height: 0;
+			border-radius: 10px 0 0;
+			font-size: clamp(9px, 2.45vw, 11.5px);
+			letter-spacing: -.02em;
+		}
+		.sidebar { padding: 0 4px 6px; gap: 1px; }
+		.sidebar::before {
+			content: "";
+			width: 8px;
+			height: 8px;
+			margin: 11px 0 6px 6px;
+			border-radius: 50%;
+			background: #ff5f57;
+			box-shadow: 13px 0 #febc2e, 26px 0 #28c840;
+		}
+		.sidebar > * { gap: 4px; padding-inline: 4px; border-radius: 4px; }
+		.sidebar :global(.icon) { width: 1.22em; }
+		.workspace { height: 2.8em; }
+		.workspace b { width: 1.8em; height: 1.8em; font-size: .82em; border-radius: 3px; }
+		.workspace svg, .channels::before { display: none; }
+		.new { height: 2.25em; margin-bottom: 6px; }
+		.nav-item { height: 2.2em; }
+		.nav-item:has(~ .channels) { margin-bottom: 0; }
+		.count { font-size: .7em; width: 1.65em; height: 1.65em; line-height: 1.65; }
+		.channels { margin-top: 7px; height: 2.3em; font-size: .92em; }
+		.profile { height: 22px; }
+		.profile :global(.avatar) { max-width: 18px; max-height: 18px; }
+		.profile :global(.avatar)::after { width: 6px; height: 6px; box-shadow: 0 0 0 1px var(--workspace); }
+		.feed { margin: 4px 0 0 1px; border-radius: 7px 0 0; }
+		.bar { height: 2.9em; padding-inline: 9px; gap: 8px; font-size: clamp(11.5px, 2.8vw, 14px); }
+		.bar :global(.icon) { width: 1.12em; }
+		.bar :global(.icon:first-child) { width: 1.2em; margin-right: -5px; }
+		.members :global(.avatar) { max-width: 16px; max-height: 16px; box-shadow: 0 0 0 1px white; }
+		.thread { width: calc(100% - 20px); padding-block: 12px; font-size: clamp(11px, 2.8vw, 13px); line-height: 1.35; }
+		.message { grid-template-columns: 1.75em minmax(0, 1fr); gap: 6px; }
+		.message > :global(.avatar) { max-width: 1.75em; max-height: 1.75em; }
+		.message + .message { margin-top: .85em; }
+		.post { padding-bottom: .75em; font-size: inherit; }
+		.byline { gap: 6px; font-size: inherit; }
+		time { font-size: .82em; }
+		p { margin-top: 2px; }
+		.patch { padding: 4px 6px; gap: 4px; margin-top: 5px; font-size: .9em; }
+		.patch :global(.icon) { width: 12px; }
+		.full { display: none; }
+		.brief { display: revert; }
+	}
+	@media (max-width: 359px) {
+		.desktop { --inset: 16px; }
+		.desktop :global(.painting) { left: 0; translate: none; }
+	}
+</style>

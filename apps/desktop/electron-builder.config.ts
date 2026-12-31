@@ -28,9 +28,9 @@ export default {
 		entitlementsInherit: "build/entitlements.plist",
 		extendInfo: {
 			NSCameraUsageDescription:
-				"Townsqr uses your camera when you turn it on in a Town.",
+				"TownSqr uses your camera when you turn it on in a Town.",
 			NSMicrophoneUsageDescription:
-				"Townsqr uses your microphone when you join a Town.",
+				"TownSqr uses your microphone when you join a Town.",
 		},
 	},
 } satisfies Configuration;

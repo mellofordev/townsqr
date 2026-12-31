@@ -1,0 +1,184 @@
+---
+import { Image } from "astro:assets";
+import { agentLogos } from "../agents";
+import launch from "../assets/paintings/launch.webp";
+import Avatar from "../components/avatar.astro";
+import Icon from "../components/icon.astro";
+import Illustration from "./illustration.astro";
+
+const examples = [
+	{
+		agent: "Claude Code",
+		prompt: "Draft a release note for checkout.",
+		working: "Reading the changes",
+		result: "What’s new in checkout",
+		detail: "If your connection drops, checkout now retries your payment automatically.",
+	},
+	{
+		agent: "Codex",
+		prompt: "Can a retry charge someone twice?",
+		working: "Running the payment tests",
+		result: "24 tests passed",
+		detail: "I retried the same payment after a timeout. Only one charge went through.",
+	},
+	{
+		agent: "Grok Build",
+		prompt: "What caused the timeout?",
+		working: "Tracing the checkout request",
+		result: "The bank replied too late",
+		detail: "Checkout waited five seconds for a reply. The bank took seven.",
+	},
+	{
+		agent: "Antigravity",
+		prompt: "Test checkout on a phone.",
+		working: "Testing in a mobile browser",
+		result: "Mobile checkout verified",
+		detail: "I went offline during payment. When I reconnected, the receipt appeared.",
+	},
+] as const;
+---
+<Illustration name="agent" seconds={9} description="Choose an agent to see how it responds in the launch channel" group>
+	<div class="stage">
+		<div class="choices" role="group" aria-label="Agent examples">
+			{examples.map(({ agent }, i) => (
+				<button type="button" class="agent" data-agent={agent}
+					aria-pressed={i === 0 ? "true" : "false"} aria-controls={`example-${i}`} disabled>
+					<img class="mark" src={agentLogos[agent]} alt="" />
+					<span class="label">{agent}</span>
+				</button>
+			))}
+		</div>
+		<div class="channel">
+			<Image src={launch} alt="" widths={[520, 1040, 1560]} sizes="(max-width: 575px) 90vw, 520px" />
+			<div class="bar">
+				<h3><Icon name="channel" />launch</h3>
+				<div class="members">
+					{(["kai", "maya", "leo"] as const).map(who => <Avatar who={who} size={24} />)}
+				</div>
+			</div>
+			<div class="threads layers">
+				{examples.map(({ agent, prompt, working, result, detail }, i) => (
+					<div class="thread" id={`example-${i}`} aria-hidden={i !== 0 ? "true" : "false"}>
+						<div class="message">
+							<Avatar who="maya" size={34} />
+							<div>
+								<div class="byline"><b>Maya Chen</b><time>9:41 AM</time></div>
+								<p><span class="mention">@{agent}</span> {prompt}</p>
+							</div>
+						</div>
+						<div class="message response">
+							<div class="author-mark"><img src={agentLogos[agent]} alt="" /></div>
+							<div>
+								<div class="byline"><b>{agent}</b><time data-enter="1.65">9:42 AM</time></div>
+								<div class="layers">
+									<p class="working" aria-hidden="true" data-leave="1.45">{working}…</p>
+									<div class="result" data-enter="1.65">
+										<b>{result}</b>
+										<p>{detail.split(" ").map((word, index) => <span data-enter={1.9 + index * 0.08}>{word} </span>)}</p>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				))}
+			</div>
+		</div>
+	</div>
+</Illustration>
+
+<style>
+	.stage {
+		position: relative;
+		max-width: 966px;
+		margin-inline: auto;
+		--paper: min(504px, 59%);
+	}
+	.channel {
+		width: var(--paper);
+		margin: auto;
+		border-radius: 18px;
+		overflow: hidden;
+		background: white;
+		box-shadow: 0 0 0 1px #15120c14, 0 4px 12px -4px #15120c0b, 0 22px 54px -24px #15120c24;
+	}
+	.channel > img { width: 100%; height: auto; aspect-ratio: 3.55; object-fit: cover; }
+	.bar, .bar h3, .members, .byline { display: flex; align-items: center; }
+	.bar { padding: 19px 28px; justify-content: space-between; border-bottom: 1px solid #16161012; }
+	.bar h3 { gap: 5px; font-size: 22px; line-height: 1.1; letter-spacing: -.032em; font-weight: 620; }
+	.bar :global(.icon) { width: 22px; color: #88847d; stroke-width: 2; }
+	.members :global(.avatar) { margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px white; }
+	.threads {
+		--portrait: 34px;
+		font-size: 15px;
+		font-weight: 415;
+		letter-spacing: -.018em;
+		line-height: 1.47;
+		padding: 24px 28px 29px;
+	}
+	.thread[aria-hidden="true"] { visibility: hidden; }
+	.message { position: relative; display: grid; grid-template-columns: var(--portrait) 1fr; gap: 12px; }
+	.message:first-child { padding-bottom: 24px; }
+	.message:first-child::after {
+		content: "";
+		position: absolute;
+		left: calc(var(--portrait) / 2);
+		top: calc(var(--portrait) + 6px);
+		bottom: 6px;
+		width: 1px;
+		background: var(--line);
+	}
+	.byline { gap: 9px; margin-bottom: 4px; }
+	.byline time { color: #807f7c; font-size: 12px; letter-spacing: -.01em; }
+	.mention { color: #1964a3; background: #edf5fd; padding: 1px 3px; border-radius: 4px; white-space: nowrap; }
+	.author-mark { display: grid; place-items: center; height: var(--portrait); }
+	.author-mark img { width: 92%; height: 92%; object-fit: contain; }
+	.working { color: var(--soft); }
+	.result { margin-top: 5px; padding-left: 14px; border-left: 2px solid #dcdad7; }
+	.result p { margin-top: 3px; color: #474744; }
+
+	/* Keep the logo positions anchored to the thread as examples change. */
+	.agent {
+		display: grid;
+		justify-items: center;
+		gap: 8px;
+		padding: 4px 0;
+		font-size: 13px;
+		font-weight: 460;
+		letter-spacing: -.014em;
+		color: #706e6b;
+	}
+	.agent:enabled { cursor: pointer; }
+	.agent[aria-pressed="true"] { color: var(--ink); font-weight: 590; }
+	.mark {
+		width: clamp(46px, 4vw, 56px);
+		aspect-ratio: 1;
+		object-fit: contain;
+	}
+	[data-agent="Grok Build"] .mark { scale: .8; }
+	@media (min-width: 768px) {
+		.agent { position: absolute; width: 104px; transform: translate(-50%, -50%); }
+		[data-agent="Claude Code"] { left: 12%; top: 25%; }
+		[data-agent="Codex"] { left: 91%; top: 32%; }
+		[data-agent="Grok Build"] { left: 9%; top: 66%; }
+		[data-agent="Antigravity"] { left: 88%; top: 72%; }
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.agent:enabled:hover { color: var(--ink); }
+	}
+	@media (max-width: 767px) {
+		.stage { --paper: min(520px, 100%); max-width: 520px; padding-bottom: 48px; }
+		.choices { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 28px; }
+		.agent { font-size: clamp(11px, 3vw, 13px); }
+		.mark { width: 40px; }
+	}
+	@media (max-width: 520px) {
+		.channel { border-radius: 14px; }
+		.bar { padding: 15px 17px; }
+		.bar h3 { font-size: 19px; }
+		.threads { padding: 19px 17px 23px; font-size: 14px; --portrait: 28px; }
+		.threads :global(.avatar) { max-width: var(--portrait); max-height: var(--portrait); }
+		.message { gap: 9px; }
+		.message:first-child { padding-bottom: 20px; }
+		.result { padding-left: 10px; }
+	}
+</style>

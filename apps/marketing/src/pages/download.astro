@@ -1,26 +1,25 @@
 ---
-import letter from "../assets/paintings/letter.webp";
-import Painting from "../components/painting.astro";
+import evening from "../assets/paintings/evening.webp";
+import Points from "../components/points.astro";
+import Workspace from "../demos/workspace.astro";
 import Page from "../layouts/page.astro";
 import { links } from "../links";
 ---
-<Page title="Download Townsqr for Mac"
-	description="Get the Townsqr app for Mac, for Apple silicon and Intel. It updates itself.">
-	<section class="wrap download">
-		<div>
-			<h1>Townsqr for Mac</h1>
-			<p class="lead">Your workspace in its own window. It keeps itself up to date.</p>
-			<div class="actions">
-				<a href={links.macAppleSilicon} class="button">Download for Apple silicon</a>
-				<a href={links.macIntel} class="button quiet">Download for Intel</a>
-			</div>
-			<ol>
-				<li>Open the file you downloaded and drag Townsqr to Applications.</li>
-				<li>Open Townsqr and sign in through your browser.</li>
-			</ol>
-			<p class="note">Not sure which Mac you have? Open the Apple menu and choose About This Mac. An M chip is Apple silicon.</p>
-			<p class="note">On another computer? <a href={links.login}>Use Townsqr in your browser</a></p>
+<Page title="Download TownSqr for Mac"
+	description="Get the TownSqr app for Mac, for Apple silicon and Intel. It updates itself.">
+	<section class="wrap opening last">
+		<h1>TownSqr for Mac</h1>
+		<p class="lead">Your workspace in its own window. It keeps itself up to date.</p>
+		<div class="actions">
+			<a href={links.macAppleSilicon} class="button">Download for Apple silicon</a>
+			<a href={links.macIntel} class="button quiet">Download for Intel</a>
+			<p class="note">On another computer? <a href={links.login}>Use TownSqr in your browser</a></p>
 		</div>
-		<Painting src={letter} sizes="(max-width: 767px) 100vw, 580px" priority />
+		<Workspace painting={evening} />
+		<Points items={[
+			["Install", "Open the file you downloaded and drag TownSqr to Applications."],
+			["Sign in", "Open TownSqr and sign in through your browser."],
+			["Not sure which Mac you have?", "Open the Apple menu and choose About This Mac. An M chip is Apple silicon."],
+		]} />
 	</section>
 </Page>

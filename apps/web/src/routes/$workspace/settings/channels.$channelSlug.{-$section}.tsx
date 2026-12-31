@@ -46,7 +46,7 @@ export const Route = createFileRoute(
 			);
 	},
 	component: ChannelSettings,
-	head: () => ({ meta: [{ title: "Channel settings | Townsqr" }] }),
+	head: () => ({ meta: [{ title: "Channel settings | TownSqr" }] }),
 });
 
 function ChannelSettings() {

@@ -43,7 +43,7 @@ export const Route = createFileRoute("/join/{-$inviteCode}")({
 		return { firstWorkspace: !items.length, invite };
 	},
 	component: JoinWorkspace,
-	head: () => ({ meta: [{ title: "Join a workspace | Townsqr" }] }),
+	head: () => ({ meta: [{ title: "Join a workspace | TownSqr" }] }),
 });
 
 function inviteDescription(invite: InvitePreview) {
@@ -128,7 +128,7 @@ function JoinWorkspace() {
 						className="ob-enter text-center text-sm text-muted-foreground hover:text-foreground"
 						style={stagger(4)}
 					>
-						Back to Townsqr
+						Back to TownSqr
 					</Link>
 				</div>
 			</CenteredStep>
@@ -175,7 +175,7 @@ function JoinWorkspace() {
 					className="ob-enter text-center text-sm text-muted-foreground hover:text-foreground"
 					style={stagger(5)}
 				>
-					Back to Townsqr
+					Back to TownSqr
 				</Link>
 			</form>
 		</CenteredStep>

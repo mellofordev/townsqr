@@ -1,0 +1,232 @@
+---
+import { Image } from "astro:assets";
+import { agents, agentLogos } from "../agents";
+import evening from "../assets/paintings/evening.webp";
+import gathering from "../assets/paintings/gathering.webp";
+import letter from "../assets/paintings/letter.webp";
+import slope from "../assets/paintings/slope.webp";
+import Icon from "../components/icon.astro";
+import Illustration from "./illustration.astro";
+
+const cards = [
+	{ id: "import", art: letter, title: "One-click Slack import", copy: "Bring your channels and message history into TownSqr." },
+	{ id: "agents", art: evening, title: "Use your own agents", copy: "Connect the agents you already run on your computer." },
+	{ id: "ontology", art: slope, title: "Ontology", copy: "Trace a decision back to the posts, calls and files behind it." },
+	{ id: "ui", art: gathering, title: "Intelligent UI", copy: "Explore interactive charts and reports right in an agent’s reply." },
+];
+const sources = [
+	{ icon: "message", title: "Checkout issue", color: "#3171ad" },
+	{ icon: "call", title: "Launch call", color: "#a04e87" },
+	{ icon: "file", title: "Launch plan.pdf", color: "#966118" },
+] as const;
+const signups = [
+	{ days: 7, total: "1,284", growth: 18, line: "M0 43 16 36 33 40 50 29 67 31 84 20 100 25 117 16 134 22 150 12 167 15 184 6 200 9" },
+	{ days: 30, total: "4,916", growth: 32, line: "M0 46 11 39 22 43 33 33 44 36 56 26 67 29 78 19 89 25 100 19 111 27 122 25 133 32 144 17 156 22 167 10 178 14 189 9 200 4" },
+	{ days: 90, total: "12,842", growth: 46, line: "M0 45 10 41 20 43 30 36 40 39 50 34 60 38 70 26 80 22 90 29 100 24 110 31 120 18 130 21 140 14 150 18 160 8 170 15 180 6 190 13 200 5" },
+];
+---
+<Illustration name="workspace features" seconds={10} description="Moving your team to TownSqr" group>
+	<div class="strip" tabindex="0" role="group" aria-label="Workspace features">
+		{cards.map(({ id, art, title, copy }) => (
+			<article>
+				<div class="pane" aria-hidden={id === "import" || id === "agents" ? "true" : undefined}>
+					<Image src={art} alt="" widths={[560, 1120]} sizes="528px" />
+					<div class="preview">
+						{id === "import" && (
+							<>
+								<div class="row"><b>Slack</b><Icon name="arrow" /><img src="/logo.webp" width="17" height="17" alt="" /><b>TownSqr</b></div>
+								{["general", "design", "engineering"].map((channel, i) => (
+									<div class="row">
+										<Icon name="channel" />{channel}
+										<span class="done" data-enter={0.7 + i * 0.85} data-rise><Icon name="check" /></span>
+									</div>
+								))}
+							</>
+						)}
+						{id === "agents" && agents.map((agent, i) => (
+							<div class="row">
+								<img src={agentLogos[agent]} width="21" height="21" alt="" />{agent}
+								<span class="connected" data-enter={1 + i * 0.85}>Connected</span>
+							</div>
+						))}
+						{id === "ontology" && (
+							<div class="connections" role="group" aria-label="Decision and linked sources">
+								<div class="row"><Icon name="graph" /><b>Launch moved to Thursday</b></div>
+								{sources.map(({ icon, title, color }, i) => (
+									<div class="row source" style={{ "--accent": color }} data-enter={0.6 + i * 0.55}>
+										<Icon name={icon} />{title}
+									</div>
+								))}
+							</div>
+						)}
+						{id === "ui" && (
+							<div class="report">
+								<div class="row"><img src={agentLogos.Codex} width="21" height="21" alt="" /><b>Codex</b><span>in #launch</span></div>
+								<div class="metric">
+									Signups
+									<label>
+										<select aria-label="Signup report date range">
+											{signups.map(({ days }) => <option value={days}>{days} days</option>)}
+										</select>
+										<Icon name="chevronLeft" />
+									</label>
+								</div>
+								<div class="trend" aria-live="polite" aria-atomic="true">
+									{signups.map(({ days, total, growth, line }) => (
+										<div data-days={days}>
+											<b>{total}</b> <span title="Compared with the previous period">+{growth}%</span>
+											<svg viewBox="0 0 200 52" preserveAspectRatio="none" aria-hidden="true">
+												<defs>
+													<linearGradient id={`fill-${days}`} x1="0" y1="0" x2="0" y2="1">
+														<stop stop-color="#427beb" stop-opacity=".21" />
+														<stop offset="1" stop-color="#427beb" stop-opacity="0" />
+													</linearGradient>
+												</defs>
+												<path d={`${line} V52 H0 Z`} fill={`url(#fill-${days})`} />
+												<path d={line} stroke="#427beb" stroke-width="2" stroke-linejoin="round" fill="none" />
+											</svg>
+										</div>
+									))}
+								</div>
+							</div>
+						)}
+					</div>
+				</div>
+				<h3>{title}</h3>
+				<p>{copy}</p>
+			</article>
+		))}
+	</div>
+</Illustration>
+<div class="paging">
+	<button type="button" aria-label="Previous feature" disabled><Icon name="arrow" /></button>
+	<button type="button" aria-label="Next feature"><Icon name="arrow" /></button>
+</div>
+<script>
+	const strip = document.querySelector<HTMLElement>("#switch .strip");
+	const previous = document.querySelector<HTMLButtonElement>("#switch .paging button:first-child");
+	const next = document.querySelector<HTMLButtonElement>("#switch .paging button:last-child");
+	if (strip && previous && next) {
+		const sync = () => {
+			previous.disabled = strip.scrollLeft <= 1;
+			next.disabled = strip.scrollWidth - strip.clientWidth - strip.scrollLeft <= 1;
+		};
+		const step = () => strip.children[1].getBoundingClientRect().left - strip.children[0].getBoundingClientRect().left;
+		previous.onclick = () => strip.scrollBy({ left: -step() });
+		next.onclick = () => strip.scrollBy({ left: step() });
+		strip.addEventListener("scroll", sync);
+		new ResizeObserver(sync).observe(strip);
+	}
+</script>
+<style>
+	.strip {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 16px;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
+		padding-bottom: 10px;
+	}
+	article { scroll-snap-align: start; }
+	.pane {
+		position: relative;
+		display: grid;
+		align-items: center;
+		aspect-ratio: 1.14;
+		overflow: hidden;
+		border-radius: 16px;
+		padding-inline: 7%;
+		background: var(--surface);
+	}
+	.pane > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+	article:last-child .pane > img { object-position: 56% center; }
+	.preview {
+		position: relative;
+		display: grid;
+		padding: 12px 15px;
+		height: 168px;
+		border-radius: 12px;
+		background: white;
+		box-shadow: 0 0 0 1px #1510080a, 0 6px 24px -5px #18110426;
+	}
+	h3 { margin-top: 20px; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -.03em; }
+	p { margin-top: 7px; color: #656461; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+	.row { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+	.row img { border-radius: 4px; object-fit: contain; aspect-ratio: 1; }
+	.row > :global(.icon) { color: #84817b; }
+	.row > span { margin-left: auto; color: var(--soft); font-size: 12px; }
+	.row .done, .row .connected { color: #24754a; }
+	.done :global(.icon) { stroke-width: 2.4; }
+	.connections { display: grid; grid-template-rows: repeat(4, 1fr); }
+	.source { position: relative; padding-left: 30px; }
+	.source::before {
+		content: "";
+		position: absolute;
+		left: 8px;
+		bottom: 50%;
+		width: 15px;
+		height: 100%;
+		border: solid #d5d4d1;
+		border-width: 0 0 1px 1px;
+		border-bottom-left-radius: 7px;
+	}
+	.source:nth-child(2)::before { height: calc(100% - 11px); }
+	.source :global(.icon) { color: var(--accent); }
+	.report .row { border-bottom: 1px solid #0001; padding-bottom: 8px; }
+	.report .row span { margin-left: 0; }
+	.metric { display: flex; align-items: center; justify-content: space-between; margin-top: 9px; font-size: 12px; color: var(--soft); }
+	.metric label { position: relative; color: #454542; }
+	.metric select {
+		appearance: none;
+		background: var(--surface);
+		border-radius: 6px;
+		padding: 4px 22px 4px 8px;
+		cursor: pointer;
+		font-size: 12px;
+	}
+	.metric select:focus-visible { outline: 2px solid #225fa9; outline-offset: 2px; }
+	.metric label :global(.icon) { position: absolute; right: 6px; top: 50%; transform: translateY(-50%) rotate(-90deg); width: 12px; pointer-events: none; }
+	.trend { position: relative; overflow: hidden; }
+	.trend > div { display: none; }
+	.report:has(option[value="7"]:checked) [data-days="7"],
+	.report:has(option[value="30"]:checked) [data-days="30"],
+	.report:has(option[value="90"]:checked) [data-days="90"] { display: block; }
+	.trend b { font-size: 22px; letter-spacing: -.03em; }
+	.trend span { margin-left: 4px; color: #24754a; font-size: 12px; font-weight: 540; }
+	.trend svg { display: block; width: 100%; height: 46px; margin-top: 2px; }
+	:global([data-motion]) .trend::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 0;
+		height: 46px;
+		background: rgb(255 255 255 / 80%);
+		animation: reveal-chart var(--loop) var(--ui-ease-out) infinite;
+	}
+	:global(.illustration:has(> button[data-paused])) .trend::after,
+	.report:focus-within .trend::after,
+	.report:has(option:not(:first-child):checked) .trend::after { opacity: 0; }
+	@keyframes reveal-chart {
+		0%, 6% { transform: translateX(0); }
+		30%, 100% { transform: translateX(100%); }
+	}
+	.paging { display: none; }
+	.paging button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+	.paging button:first-child { transform: rotate(180deg); }
+	.paging button:disabled { opacity: .32; cursor: default; }
+	.paging :global(.icon) { width: 20px; }
+	@media (hover: hover) and (pointer: fine) {
+		.paging button:enabled:hover { background: var(--surface); }
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.strip { scroll-behavior: smooth; }
+	}
+	@media (max-width: 360px) {
+		.pane { padding-inline: 14px; }
+		.preview { padding-inline: 12px; }
+	}
+	@media (max-width: 1199px) {
+		.strip { grid-template-columns: repeat(4, min(300px, 95%)); }
+		:global(.motion) .paging { position: relative; display: flex; gap: 8px; width: fit-content; margin: -36px 0 0 auto; }
+	}
+</style>

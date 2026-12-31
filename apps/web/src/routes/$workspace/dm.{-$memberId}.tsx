@@ -30,7 +30,7 @@ export const Route = createFileRoute("/$workspace/dm/{-$memberId}")({
 		]);
 	},
 	component: DirectMessages,
-	head: () => ({ meta: [{ title: "Messages | Townsqr" }] }),
+	head: () => ({ meta: [{ title: "Messages | TownSqr" }] }),
 });
 
 function DirectMessages() {

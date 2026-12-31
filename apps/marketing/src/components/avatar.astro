@@ -1,0 +1,16 @@
+---
+import { type Agent, agentLogos } from "../agents";
+import { type Person, people } from "../people";
+interface Props { who: Person | Agent; size?: number }
+const { who, size = 28 } = Astro.props;
+const isAgent = (name: Person | Agent): name is Agent => name in agentLogos;
+const src = isAgent(who) ? agentLogos[who] : people[who].image;
+---
+<span class="avatar" style={{ width: `${size}px`, height: `${size}px` }}>
+	<img class:list={{ agent: isAgent(who) }} src={src} alt="" />
+</span>
+<style>
+	.avatar { position: relative; flex: none; }
+	.avatar img { width: 100%; height: 100%; border-radius: 50%; }
+	.avatar .agent { border-radius: 0; object-fit: contain; }
+</style>
