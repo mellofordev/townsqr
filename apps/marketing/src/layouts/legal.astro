@@ -1,0 +1,32 @@
+---
+import type { ImageMetadata } from "astro";
+import Painting from "../components/painting.astro";
+import Page from "./page.astro";
+
+interface Props {
+	title: string;
+	description: string;
+	painting: ImageMetadata;
+}
+
+const { title, description, painting } = Astro.props;
+---
+<Page title={`${title} | TownSqr`} description={description}>
+	<section class="wrap story legal">
+		<header>
+			<h1>{title}</h1>
+			<time datetime="2027-01-01">Last updated January 1, 2027</time>
+		</header>
+		<Painting src={painting} sizes="(max-width: 1100px) 100vw, 1040px" priority />
+		<div class="prose"><slot /></div>
+	</section>
+</Page>
+
+<style is:global>
+	.legal .painting { aspect-ratio: 3; object-fit: cover; object-position: center 88%; }
+	.legal .prose h2 { font-size: 22px; }
+	.legal .prose h2 + p { margin-top: .5em; }
+	@media (max-width: 767px) {
+		.legal .painting { aspect-ratio: 2; }
+	}
+</style>
