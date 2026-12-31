@@ -50,6 +50,11 @@ function writeConfig() {
 	const output = {
 		...rawConfig,
 		account_id: accountId.parse(process.env.CLOUDFLARE_ACCOUNT_ID),
+		routes: ["app.townsqr.work", "townsqr.boywithacap.com"].map((pattern) => ({
+			pattern,
+			custom_domain: true,
+		})),
+		workers_dev: false,
 		d1_databases: [
 			{
 				binding: "CORE_DB",
@@ -65,6 +70,20 @@ function writeConfig() {
 	};
 	writeFileSync(remoteConfig, `${JSON.stringify(output, null, 2)}\n`);
 	return output;
+}
+
+function databaseTargets(
+	databases: {
+		binding: string;
+		database_id?: string;
+		database_name?: string;
+	}[],
+) {
+	return databases.map(({ binding, database_id, database_name }) => ({
+		binding,
+		database_id,
+		database_name,
+	}));
 }
 
 function deploy(expected: ReturnType<typeof writeConfig>) {
@@ -87,7 +106,10 @@ function deploy(expected: ReturnType<typeof writeConfig>) {
 	const built = unstable_readConfig({ config: build });
 	if (
 		built.account_id !== expected.account_id ||
-		!isDeepStrictEqual(built.d1_databases, expected.d1_databases)
+		!isDeepStrictEqual(
+			databaseTargets(built.d1_databases),
+			databaseTargets(expected.d1_databases),
+		)
 	)
 		throw new Error(
 			"Worker build has unexpected D1 bindings. Deployment stopped.",

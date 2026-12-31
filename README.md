@@ -62,7 +62,7 @@ bun install
 bun run dev
 ```
 
-Before Vite starts, `bun run dev` adds a `BETTER_AUTH_SECRET` to `apps/api/.env.local` if none is set and applies pending migrations to the local core database. A new clone or Git worktree therefore works right away, with its own empty database: sign up again there, since accounts from another checkout do not carry over.
+Before Vite starts, `bun run dev` adds a `BETTER_AUTH_SECRET` to `apps/api/.env.local` if none is set and applies pending migrations to the local core database. A new clone therefore works right away. A Git worktree without its own settings links to the main checkout's `apps/api/.env.local`, so every worktree uses the same values and an edit in one applies to all. Each checkout still has its own empty database: sign up again there, since accounts from another checkout do not carry over.
 
 Visit [localhost:3000](http://localhost:3000). Use email and password locally. See [apps/api/.env.example](apps/api/.env.example) for optional Google sign-in and sender configuration. The [local email simulator](https://developers.cloudflare.com/email-service/observability/local-development/sending/) saves messages to temporary files and prints the paths in the dev console. Open the text file for a reset or invite link. Local messages never reach an inbox.
 
