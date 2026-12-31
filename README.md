@@ -104,7 +104,7 @@ The signing job reads these secrets from the `desktop-release` environment. Add 
 
 The landing page and Mac download page share HTML demos in `apps/marketing/src/demos`. Set `data-enter` and `data-leave` in seconds and add `data-rise` for a small upward entrance. `illustration.ts` pauses each loop offscreen and when the tab is hidden. Keep the finished state readable with JavaScript disabled or reduced motion enabled.
 
-Merging to `master` publishes the site when the change affects it: `apps/marketing`, `apps/web/src`, `packages` or the lockfile. Pull requests build it without publishing. The [workflow](.github/workflows/marketing.yml) runs in the `marketing` GitHub environment, which holds the `CLOUDFLARE_API_TOKEN` secret and the `CLOUDFLARE_ACCOUNT_ID` variable. To publish by hand, run `CLOUDFLARE_ACCOUNT_ID=<id> bun run deploy:marketing`. The site is a separate Worker and does not touch the API or its databases.
+Merging to `master` publishes the site when the change affects it: `apps/marketing`, `packages` or the lockfile. Pull requests build it without publishing. The [workflow](.github/workflows/marketing.yml) runs in the `marketing` GitHub environment, which holds the `CLOUDFLARE_API_TOKEN` secret and the `CLOUDFLARE_ACCOUNT_ID` variable. To publish by hand, run `CLOUDFLARE_ACCOUNT_ID=<id> bun run deploy:marketing`. The site is a separate Worker and does not touch the API or its databases.
 
 ### Working on several branches
 

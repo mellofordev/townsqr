@@ -1,13 +1,10 @@
 name: Marketing site
 
-# The landing page renders components from apps/web, so changes there and in the
-# shared packages rebuild it too.
 on:
   push:
     branches: [master]
     paths: &paths
       - "apps/marketing/**"
-      - "apps/web/src/**"
       - "packages/**"
       - "bun.lock"
       - ".github/workflows/marketing.yml"
