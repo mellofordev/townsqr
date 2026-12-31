@@ -108,4 +108,4 @@ jobs:
             Townsqr-arm64.dmg Townsqr-x64.dmg \
             Townsqr-arm64.zip Townsqr-x64.zip latest-mac.yml \
             --verify-tag --latest --generate-notes \
-            --title "Townsqr ${GITHUB_REF_NAME#desktop-v} for Mac"
+            --title "TownSqr ${GITHUB_REF_NAME#desktop-v} for Mac"

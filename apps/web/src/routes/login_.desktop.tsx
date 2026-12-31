@@ -26,7 +26,7 @@ export const Route = createFileRoute("/login_/desktop")({
 	loader: ({ context }) =>
 		context.queryClient.fetchQuery({ ...sessionOptions(api), staleTime: 0 }),
 	component: DesktopSignIn,
-	head: () => ({ meta: [{ title: "Sign in to the desktop app | Townsqr" }] }),
+	head: () => ({ meta: [{ title: "Sign in to the desktop app | TownSqr" }] }),
 });
 
 const startedKey = "townsqr-desktop-sign-in";
@@ -38,7 +38,7 @@ function DesktopSignIn() {
 			<CenteredStep
 				brand={<Logo />}
 				title="You’re signed in"
-				description="You can close this tab and go back to the Townsqr app."
+				description="You can close this tab and go back to the TownSqr app."
 			>
 				{null}
 			</CenteredStep>
@@ -48,7 +48,7 @@ function DesktopSignIn() {
 			<CenteredStep
 				brand={<Logo />}
 				title="This sign-in has expired"
-				description="Go back to the Townsqr app and choose Continue with Google again."
+				description="Go back to the TownSqr app and choose Continue with Google again."
 			>
 				{null}
 			</CenteredStep>
@@ -101,7 +101,7 @@ function HandOff({
 	const opening = handOff.isPending || handOff.isSuccess;
 	let title = "Opening Google…";
 	if (stuck) title = "Couldn’t sign you in";
-	else if (user) title = "Sign in to the Townsqr app";
+	else if (user) title = "Sign in to the TownSqr app";
 	return (
 		<CenteredStep
 			brand={<Logo />}

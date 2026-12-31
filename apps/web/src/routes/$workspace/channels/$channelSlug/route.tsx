@@ -34,7 +34,7 @@ export const Route = createFileRoute("/$workspace/channels/$channelSlug")({
 	loader: ({ context }) => ({ channelId: context.channel.id }),
 	component: ChannelPage,
 	head: ({ params }) => ({
-		meta: [{ title: `#${params.channelSlug} | Townsqr` }],
+		meta: [{ title: `#${params.channelSlug} | TownSqr` }],
 	}),
 });
 

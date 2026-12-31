@@ -20,7 +20,7 @@ export const Route = createFileRoute("/login")({
 		return invite;
 	},
 	component: LoginPage,
-	head: () => ({ meta: [{ title: "Log in | Townsqr" }] }),
+	head: () => ({ meta: [{ title: "Log in | TownSqr" }] }),
 });
 
 function LoginPage() {

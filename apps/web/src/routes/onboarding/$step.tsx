@@ -44,7 +44,7 @@ export const Route = createFileRoute("/onboarding/$step")({
 	loader: ({ context }) =>
 		context.queryClient.ensureQueryData(context.workspaceQuery),
 	component: Onboarding,
-	head: () => ({ meta: [{ title: "Welcome to Townsqr | Townsqr" }] }),
+	head: () => ({ meta: [{ title: "Welcome to TownSqr | TownSqr" }] }),
 });
 
 const leaveLength = 420;

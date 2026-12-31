@@ -86,7 +86,7 @@ function Dashboard() {
 			</div>
 			<div className="mt-[1.4em] mb-[0.85em] flex items-center gap-[0.7em]">
 				<span className="ob-wordmark font-brand text-[1.15em] font-semibold">
-					Townsqr
+					TownSqr
 				</span>
 				<CaretDownIcon className="ob-reveal opacity-60" style={cue(1750)} />
 				<MagnifyingGlassIcon

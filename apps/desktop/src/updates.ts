@@ -10,8 +10,8 @@ export function startUpdates(onReady: () => void) {
 	autoUpdater.on("update-downloaded", ({ version }) => {
 		onReady();
 		const notification = new Notification({
-			title: `Townsqr ${version} is ready`,
-			body: "Restart Townsqr to finish updating.",
+			title: `TownSqr ${version} is ready`,
+			body: "Restart TownSqr to finish updating.",
 		});
 		notification.on("click", restartToUpdate);
 		notification.show();
@@ -27,11 +27,11 @@ export async function checkForUpdates() {
 		await dialog.showMessageBox(
 			result?.isUpdateAvailable
 				? {
-						message: `Downloading Townsqr ${result.updateInfo.version}`,
+						message: `Downloading TownSqr ${result.updateInfo.version}`,
 						detail: "You can keep working. We’ll tell you when it’s ready.",
 					}
 				: {
-						message: "Townsqr is up to date",
+						message: "TownSqr is up to date",
 						detail: `You have version ${app.getVersion()}.`,
 					},
 		);

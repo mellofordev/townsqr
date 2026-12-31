@@ -37,7 +37,7 @@ export const Route = createFileRoute(
 			accountOptions(api, context.workspace.user.id),
 		),
 	component: AccountPage,
-	head: () => ({ meta: [{ title: "Account settings | Townsqr" }] }),
+	head: () => ({ meta: [{ title: "Account settings | TownSqr" }] }),
 });
 
 function AccountPage() {

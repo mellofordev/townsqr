@@ -15,7 +15,7 @@ interface RouterContext {
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({
-	head: () => ({ meta: [{ title: "Townsqr" }] }),
+	head: () => ({ meta: [{ title: "TownSqr" }] }),
 	component: RootLayout,
 });
 

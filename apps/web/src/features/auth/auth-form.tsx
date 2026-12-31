@@ -19,7 +19,7 @@ import { inDesktopApp } from "#/lib/desktop.ts";
 
 const copy = {
 	login: {
-		title: "Log in to Townsqr",
+		title: "Log in to TownSqr",
 		email: "Log in with email",
 		submit: "Log in",
 		switch: "Don’t have an account?",
@@ -134,11 +134,11 @@ export function AuthForm({
 
 	const choosing = stage === "choose";
 	let title = choosing ? text.title : text.email;
-	if (invite && choosing) title = `Join ${invite.workspace} on Townsqr`;
+	if (invite && choosing) title = `Join ${invite.workspace} on TownSqr`;
 	let description: string | undefined;
 	if (invite) description = inviteDescription(invite);
 	else if (inviteCode)
-		description = "You’ve been invited to a workspace on Townsqr.";
+		description = "You’ve been invited to a workspace on TownSqr.";
 	return (
 		<CenteredStep
 			key={stage}

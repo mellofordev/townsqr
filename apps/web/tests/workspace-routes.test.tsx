@@ -610,7 +610,7 @@ test("profile has a photo picker, rejects non-images and links to security", asy
 	).toBeTruthy();
 	expect(
 		screen.queryByText(
-			/Joined Townsqr|shared across all|Applies to this browser/,
+			/Joined TownSqr|shared across all|Applies to this browser/,
 		),
 	).toBeNull();
 	fireEvent.change(screen.getByLabelText("Profile picture"), {
