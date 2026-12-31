@@ -1,10 +1,10 @@
-# Townsqr
+# TownSqr
 
-Townsqr is a workspace feed. A React single-page app talks to one Cloudflare Worker through a typed [oRPC](https://orpc.dev) contract. The same contract will serve the desktop (Electron) and mobile (Expo) clients. Better Auth handles sign-in and Drizzle maps the data. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
+TownSqr is a workspace feed. A React single-page app talks to one Cloudflare Worker through a typed [oRPC](https://orpc.dev) contract. The same contract will serve the desktop (Electron) and mobile (Expo) clients. Better Auth handles sign-in and Drizzle maps the data. One shared D1 database stores accounts and memberships. Each workspace has its own D1 database for channels, posts, comments and reactions.
 
 Every workspace lives under its own slug: `/<workspace>`, `/<workspace>/channels/<channel>`, `/<workspace>/channels/<channel>/posts/<post>`, `/<workspace>/dm/<member>`. Post and message IDs are UUIDv7. [Platform architecture](docs/platform.md) explains the packages, the URL scheme, client authentication and where upcoming features plug in.
 
-## Using Townsqr
+## Using TownSqr
 
 1. Create an account and name a workspace, or join one with an invite link or code. New workspaces start with `#general`.
 2. Owners and admins can create channels with **+** and share an invite from **Invite people**. Anyone with the code can join as a member. Channels are open to all workspace members by default.
@@ -102,7 +102,7 @@ The signing job reads these secrets from the `desktop-release` environment. Add 
 
 `apps/marketing` is the static Astro site at [townsqr.work](https://townsqr.work). Run `bun run marketing` and open [localhost:4321](http://localhost:4321). Blog posts are Markdown files in `apps/marketing/src/blog`.
 
-The product views on the landing page are the real components from `apps/web`, rendered to HTML at build time with the sample data in `apps/marketing/src/app/data.ts`. The agent labels on them are added by `render.tsx`, because the app has no agent field yet. A change to those components also changes the landing page, so `bun run verify` builds it too. When sample posts use a new emoji, copy its image into `apps/marketing/public/emoji`.
+The landing page and Mac download page share HTML demos in `apps/marketing/src/demos`. Set `data-enter` and `data-leave` in seconds and add `data-rise` for a small upward entrance. `illustration.ts` pauses each loop offscreen and when the tab is hidden. Keep the finished state readable with JavaScript disabled or reduced motion enabled.
 
 Merging to `master` publishes the site when the change affects it: `apps/marketing`, `apps/web/src`, `packages` or the lockfile. Pull requests build it without publishing. The [workflow](.github/workflows/marketing.yml) runs in the `marketing` GitHub environment, which holds the `CLOUDFLARE_API_TOKEN` secret and the `CLOUDFLARE_ACCOUNT_ID` variable. To publish by hand, run `CLOUDFLARE_ACCOUNT_ID=<id> bun run deploy:marketing`. The site is a separate Worker and does not touch the API or its databases.
 

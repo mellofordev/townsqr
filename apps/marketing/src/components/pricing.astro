@@ -1,0 +1,107 @@
+---
+import cloudflare from "../assets/cloudflare.svg";
+import slack from "../assets/slack.png";
+import { links } from "../links";
+import { dollars, estimate, monthlyPrice, slackPerUser } from "../pricing";
+import Dropdown from "./dropdown.astro";
+
+const teamSizes = [1, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100].map(size => ({
+	value: String(size),
+	label: size === 1 ? "1 person" : `${size} people`,
+}));
+const initialSize = 20;
+const initial = estimate(initialSize);
+---
+<section id="pricing" aria-labelledby="pricing-title">
+	<div class="comparison">
+		<div class="headline">
+			<h2 id="pricing-title">One price for your whole team.</h2>
+			<p>Free for one person. Teams pay {dollars(monthlyPrice)} a month per workspace.</p>
+		</div>
+		<div class="calculator">
+			<div class="controls">
+				<label for="team-size">Monthly cost for</label>
+				<Dropdown id="team-size" label="Team size" options={teamSizes} value={String(initialSize)} />
+			</div>
+			<div class="costs" style={{ "--ratio": initial.ratio }}>
+				<div class="product"><img src="/logo.webp" width="24" height="24" alt="" />TownSqr</div>
+				<div class="bar" aria-hidden="true"></div>
+				<b data-townsqr>{initial.townsqr}</b>
+				<div class="product"><img src={slack.src} width="24" height="24" alt="" />Slack Pro</div>
+				<div class="bar slack" aria-hidden="true"></div>
+				<b data-slack>{initial.slack}</b>
+			</div>
+			<output for="team-size">Save <strong>{initial.saving}</strong> a month with TownSqr.</output>
+			<p class="source"><a href="https://slack.com/pricing">Slack Pro’s</a> standard monthly rate is {dollars(slackPerUser)} USD per active user.</p>
+		</div>
+	</div>
+	<div class="self-host">
+		<div>
+			<h3>Free to self-host.</h3>
+			<p>Read the <a href={links.cloudflareSetup}>setup guide</a> or <a href={links.github}>view the source on GitHub</a>. Cloudflare fees may apply.</p>
+		</div>
+		<a class="button" href={links.cloudflareDeploy}>
+			<img src={cloudflare.src} alt="" width="26" height="13" />Deploy on Cloudflare
+		</a>
+	</div>
+</section>
+
+<script>
+	import { estimate } from "../pricing";
+	const picker = document.querySelector<HTMLButtonElement>("#team-size");
+	const costs = document.querySelector<HTMLElement>("#pricing .costs");
+	const townsqr = costs?.querySelector("[data-townsqr]");
+	const slack = costs?.querySelector("[data-slack]");
+	const saving = document.querySelector("#pricing output strong");
+	if (picker && costs && townsqr && slack && saving) {
+		picker.addEventListener("change", () => {
+			const price = estimate(Number(picker.value));
+			townsqr.textContent = price.townsqr;
+			slack.textContent = price.slack;
+			saving.textContent = price.saving;
+			costs.style.setProperty("--ratio", String(price.ratio));
+		});
+	}
+</script>
+
+<style>
+	#pricing { max-width: 966px; margin-inline: auto; text-align: left; }
+	.comparison { display: grid; grid-template-columns: 4fr 5fr; align-items: center; gap: clamp(44px, 7vw, 96px); }
+	.headline p { margin-top: 16px; font-size: 18px; line-height: 1.45; color: #656461; text-wrap: balance; }
+	.controls, .product, .self-host, .self-host .button { display: flex; align-items: center; }
+	.controls { gap: 10px; font-size: 17px; font-weight: 520; }
+	.costs { display: grid; grid-template-columns: auto 1fr 4.8rem; align-items: center; gap: 20px 18px; margin-block: 24px; }
+	.product { gap: 10px; font-size: 16px; font-weight: 520; }
+	.product img { border-radius: 6px; }
+	.costs b { text-align: right; font-size: 19px; font-weight: 560; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+	.bar { height: 14px; border-radius: 3px; background: var(--ink); transform-origin: left; transform: scaleX(var(--ratio)); }
+	.slack { background: #dfdedd; transform: none; }
+	output { display: block; padding-top: 18px; border-top: 1px solid var(--line); font-size: 17px; }
+	strong { font-weight: 620; }
+	.source { margin-top: 4px; font-size: 13px; letter-spacing: -.01em; color: #656461; text-wrap: pretty; }
+	p a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #bcbab6; }
+	.self-host { justify-content: space-between; gap: 24px; background: var(--surface); padding: 28px 32px; margin-top: 60px; border-radius: 16px; }
+	h3 { font-size: 22px; font-weight: 570; letter-spacing: -.028em; }
+	.self-host p { margin-top: 4px; font-size: 15px; color: #656461; letter-spacing: -.016em; }
+	.self-host .button { gap: 9px; flex-shrink: 0; }
+	@media (hover: hover) and (pointer: fine) {
+		p a:hover { color: var(--ink); text-decoration-color: currentColor; }
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.bar { transition: transform var(--ui-dialog) var(--ui-ease-out); }
+	}
+	@media (max-width: 839px) {
+		#pricing { max-width: 520px; }
+		.comparison { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+		.headline { text-align: center; }
+		.headline p { margin: 14px auto 0; font-size: 16px; }
+		.self-host { flex-direction: column; margin-top: 36px; text-align: center; padding: 24px 18px; gap: 18px; }
+		.self-host p { max-width: 320px; text-wrap: balance; }
+	}
+	@media (max-width: 520px) {
+		.costs { grid-template-columns: auto 1fr 4rem; gap: 16px 12px; margin-block: 20px; }
+		.product { gap: 8px; font-size: 15px; }
+		.costs b, .controls, output { font-size: 16px; }
+		.bar { height: 11px; }
+	}
+</style>

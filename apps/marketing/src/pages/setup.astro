@@ -1,0 +1,193 @@
+---
+import { Image } from "astro:assets";
+import launch from "../assets/paintings/launch.webp";
+import Command from "../components/command.astro";
+import Icon from "../components/icon.astro";
+import Page from "../layouts/page.astro";
+import { links } from "../links";
+
+const steps = [
+	["install", "Get the code"],
+	["resources", "Create resources"],
+	["auth", "Email and sign-in"],
+	["deploy", "Deploy the app"],
+	["verify", "Test your workspace"],
+	["updates", "Install updates"],
+];
+---
+<Page title="Self-host TownSqr on Cloudflare | Setup guide"
+	description="Set up the TownSqr web app and API in your own Cloudflare account. Create storage, configure sign-in, deploy the Worker and test your workspace.">
+	<article class="guide wrap">
+		<header>
+			<a class="back" href="/#pricing" aria-label="Back to pricing"><Icon name="chevronLeft" /></a>
+			<h1>Self-host TownSqr <br />on Cloudflare</h1>
+			<p>Run the web app and API on a single Worker in your own account. TownSqr is free to self-host. Cloudflare usage fees may apply.</p>
+		</header>
+		<nav aria-label="Setup guide">
+			<Image src={launch} alt="" widths={[380, 760]} sizes="370px" />
+			<h2>On this page</h2>
+			<ol>
+				{steps.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}
+			</ol>
+		</nav>
+		<div class="steps">
+			<section id="install">
+				<h2>Get the code</h2>
+				<p>You’ll need Git, <a href="https://bun.sh/">Bun</a>, Node.js 22.13 or later and a Cloudflare account with <a href="https://developers.cloudflare.com/r2/get-started/">R2 enabled</a>. Run these commands in a macOS or Linux terminal.</p>
+				<p>If you used <strong>Deploy on Cloudflare</strong> to create a copy, use your copy’s Git URL in the first command.</p>
+				<Command label="installation commands" lines={[`git clone ${links.github}.git`, "cd townsqr", "bun install"]} />
+				<p>Sign in with Wrangler, the Cloudflare CLI included in the project. Stay in <code>apps/api</code> until the deployment step.</p>
+				<Command label="Wrangler sign-in commands" lines={["cd apps/api", "bunx wrangler login", "bunx wrangler whoami"]} />
+				<p>Replace the placeholder with the 32-character account ID shown by <code>whoami</code>. Keep this terminal open so the next commands use the same account.</p>
+				<Command label="account ID template" lines={['export CLOUDFLARE_ACCOUNT_ID="your-account-id"']} />
+			</section>
+
+			<section id="resources">
+				<h2>Create the Cloudflare resources</h2>
+				<p>Check that the Worker name <code>townsqr</code> and the resource names below are available. Reuse only resources you created for this installation. Decline any prompts to add bindings to the Wrangler file. TownSqr generates the deployment configuration.</p>
+				<p>Create the D1 database for accounts and memberships. Copy its UUID into the second command.</p>
+				<Command label="database creation command" lines={["bunx wrangler d1 create townsqr-core"]} />
+				<Command label="database ID template" lines={['export TOWNSQR_CORE_DATABASE_ID="your-database-uuid"']} />
+				<p>Create a private R2 bucket for attachments, a queue for indexing and a Vectorize index for search. Create the <code>channel_id</code> filter before the first post is indexed.</p>
+				<Command label="storage and search commands" lines={[
+					"bunx wrangler r2 bucket create townsqr-attachments",
+					"bunx wrangler queues create townsqr-knowledge",
+					"bunx wrangler vectorize create townsqr-knowledge \\",
+					"  --dimensions=768 --metric=cosine",
+					"bunx wrangler vectorize create-metadata-index townsqr-knowledge \\",
+					"  --property-name=channel_id --type=string",
+				]} />
+				<p>Keep public access to the bucket off. TownSqr checks channel permissions before serving a file.</p>
+			</section>
+
+			<section id="auth">
+				<h2>Set up email and sign-in</h2>
+				<p><a href="https://developers.cloudflare.com/email-service/get-started/send-emails/">Verify your sending domain</a> in Cloudflare Email Service. In <code>apps/api/wrangler.jsonc</code>, replace the example <code>vars.EMAIL_FROM</code> value with your own sender, such as <code>TownSqr &lt;hello@example.com&gt;</code>.</p>
+				<p>On <a href="https://developers.cloudflare.com/email-service/platform/pricing/">Workers Free</a>, verify each test recipient in Cloudflare. Sending invites or password resets to other addresses requires Workers Paid.</p>
+				<p>Generate a new sign-in secret locally and store it in a password manager. Keep it out of Git and build logs.</p>
+				<Command label="secret generation command" lines={["openssl rand -base64 32"]} />
+				<p>Run the next commands one at a time. Paste the generated secret at the first prompt. If Wrangler asks to create a Worker, confirm the name is <code>townsqr</code> in your account.</p>
+				<Command label="sign-in secret command" lines={["bunx wrangler secret put BETTER_AUTH_SECRET"]} />
+				<p>For the second value, enter your public HTTPS address without a trailing slash. For example, use <code>https://townsqr.your-subdomain.workers.dev</code> with your <a href="https://developers.cloudflare.com/workers/configuration/routing/workers-dev/">workers.dev subdomain</a>.</p>
+				<Command label="public URL command" lines={["bunx wrangler secret put BETTER_AUTH_URL"]} />
+				<details>
+					<summary>Optional Google sign-in</summary>
+					<p>Register a Google OAuth web client. Add <code>/api/auth/callback/google</code> to your public address for the authorized redirect URI. Use <code>bunx wrangler secret put</code> to store <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> separately. Email and password work without Google.</p>
+				</details>
+			</section>
+
+			<section id="deploy">
+				<h2>Deploy the app</h2>
+				<p>Check that the account and database IDs match your resources. The first command returns to the repository root. The second builds the app, applies pending D1 migrations and publishes the Worker.</p>
+				<Command label="deployment commands" lines={["cd ../..", "bun run deploy"]} />
+				<p>Compare the address printed by Wrangler with <code>BETTER_AUTH_URL</code>. If they differ, set the URL again from <code>apps/api</code> before inviting your team.</p>
+			</section>
+
+			<section id="verify">
+				<h2>Test your workspace</h2>
+				<ol>
+					<li>Open <code>/signup</code> on your deployed site. Create an account and a workspace.</li>
+					<li>Post a message with a small attachment in <strong>#general</strong>. Reload the page and open the file.</li>
+					<li>Invite a teammate and check that their email links to your site. Ask them to reply and confirm their comment appears without refreshing.</li>
+				</ol>
+				<details>
+					<summary>Having trouble?</summary>
+					<p>If deployment stops at the D1 check, compare both exported IDs with your Cloudflare dashboard. If sign-in fails, check the two <code>BETTER_AUTH</code> secrets on the Worker. If an invite doesn’t arrive, check the sender domain and recipient verification.</p>
+				</details>
+			</section>
+
+			<section id="updates">
+				<h2>Install updates</h2>
+				<p>Back up your data and review changes in the <a href={links.github}>source repository</a> before upgrading. From the repository root, restore both exported IDs in your terminal and sign back in to Wrangler if needed.</p>
+				<Command label="update commands" lines={["git pull --ff-only", "bun install", "bun run deploy"]} />
+				<p>Keep the same sign-in secret, sender and storage resources. Repeat the workspace checks after each release.</p>
+				<details>
+					<summary>Deploying from CI</summary>
+					<p>Set <code>CLOUDFLARE_ACCOUNT_ID</code> and <code>TOWNSQR_CORE_DATABASE_ID</code> on the runner. For authentication, store an account-scoped <code>CLOUDFLARE_API_TOKEN</code> as a CI secret with permission to deploy Workers and write to D1. Keep the sign-in secrets on the Worker.</p>
+				</details>
+			</section>
+		</div>
+	</article>
+</Page>
+
+<script>
+	const contents = Array.from(document.querySelectorAll<HTMLAnchorElement>(".guide nav a"), (link) => ({
+		link,
+		section: document.getElementById(link.hash.slice(1)),
+	}));
+	let active: HTMLAnchorElement | undefined;
+	function highlightStep() {
+		const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+		let current = contents[0]?.link;
+		for (const { link, section } of contents) {
+			if (!atEnd && section && section.getBoundingClientRect().top > 150) break;
+			current = link;
+		}
+		if (current === active) return;
+		active?.removeAttribute("aria-current");
+		current?.setAttribute("aria-current", "location");
+		active = current;
+	}
+	highlightStep();
+	window.addEventListener("scroll", highlightStep, { passive: true });
+	window.addEventListener("resize", highlightStep);
+</script>
+
+<style>
+	.guide {
+		display: grid;
+		grid-template-columns: minmax(0, 660px) minmax(190px, 246px);
+		grid-template-areas: "title contents" "body contents";
+		justify-content: center;
+		column-gap: clamp(44px, 8vw, 112px);
+		padding-block: clamp(44px, 5vw, 76px) clamp(84px, 10vw, 144px);
+		letter-spacing: -.018em;
+	}
+	header { grid-area: title; }
+	.back { display: grid; place-items: center; width: 44px; height: 44px; margin: -10px 0 -10px -15px; border-radius: 50%; color: var(--soft); }
+	.back :global(.icon) { width: 22px; stroke-width: 2; }
+	h1 { margin-block: 26px 18px; font-size: clamp(2.375rem, 4.5vw, 3.75rem); letter-spacing: -.04em; line-height: 1.035; font-weight: 550; }
+	header p { max-width: 31em; font-size: 18px; line-height: 1.5; color: #575652; text-wrap: pretty; }
+	nav { grid-area: contents; position: sticky; top: 100px; align-self: start; font-size: 15px; }
+	nav img { width: 100%; height: auto; aspect-ratio: 2; object-fit: cover; object-position: 86% center; border-radius: 12px; margin-bottom: 28px; }
+	nav h2 { font-size: 15px; font-weight: 580; letter-spacing: -.016em; }
+	nav ol { margin-top: 14px; border-left: 1px solid var(--line); }
+	nav a { display: block; padding: 6px 16px; border-left: 2px solid transparent; margin-left: -1px; color: #656461; }
+	nav a[aria-current] { border-color: var(--ink); color: var(--ink); font-weight: 540; }
+	.steps { grid-area: body; font-size: 16px; color: #333331; line-height: 1.62; overflow-wrap: anywhere; counter-reset: step; }
+	section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 48px; scroll-margin-top: 96px; counter-increment: step; }
+	section + section { padding-top: 40px; border-top: 1px solid var(--line); }
+	section h2 { font-size: clamp(24px, 2.3vw, 30px); letter-spacing: -.03em; line-height: 1.18; font-weight: 560; color: var(--ink); }
+	section h2::before { content: counter(step) ". "; }
+	details p { margin-top: 10px; }
+	section a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #bcbab6; }
+	section strong { font-weight: 580; }
+	section ol { padding-left: 1.3em; list-style: decimal; }
+	section li + li { margin-top: 8px; }
+	section :is(p, li) code { background: var(--surface); border-radius: 4px; padding: 2px 4px; font: .86em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+	summary { padding-block: 6px; cursor: pointer; font-weight: 540; }
+	summary:focus-visible { outline: 2px solid; outline-offset: 3px; }
+	@media (hover: hover) and (pointer: fine) {
+		.guide a:hover { color: var(--ink); text-decoration-color: currentColor; }
+		.back:hover { background: var(--surface); }
+	}
+	@media (max-height: 550px) {
+		nav img { display: none; }
+	}
+	@media (max-height: 410px) {
+		nav { position: static; }
+	}
+	@media (max-width: 839px) {
+		.guide { grid-template-columns: minmax(0, 660px); grid-template-areas: "title" "contents" "body"; }
+		header p { font-size: 16px; }
+		nav { position: static; margin-top: 28px; }
+		nav img { display: none; }
+		nav ol { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; border: none; margin-top: 10px; }
+		nav a { margin: 0; padding: 5px 0; font-size: 14px; border: none; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #bcbab6; }
+		section { margin-top: 36px; }
+		section + section { padding-top: 30px; }
+	}
+	@media (max-width: 374px) {
+		h1 { font-size: 33px; }
+	}
+</style>

@@ -1,77 +1,103 @@
 ---
-import { agents } from "../agents";
-import { files, messages, sorted, town, update } from "../app/everyday";
-import { activity, appPage, graph, thread } from "../app/render";
-import evening from "../assets/paintings/evening.webp";
-import gathering from "../assets/paintings/gathering.webp";
-import letter from "../assets/paintings/letter.webp";
-import slope from "../assets/paintings/slope.webp";
-import square from "../assets/paintings/square.webp";
-import Agent from "../components/agent.astro";
-import AppView from "../components/app-view.astro";
-import Cell from "../components/cell.astro";
 import MacDownload from "../components/mac-download.astro";
-import Painting from "../components/painting.astro";
+import Pricing from "../components/pricing.astro";
+import Agents from "../demos/agents.astro";
+import Feed from "../demos/feed.astro";
+import Ontology from "../demos/ontology.astro";
+import Switch from "../demos/switch.astro";
 import Page from "../layouts/page.astro";
 ---
-<Page title="Townsqr: one place for your teams and agents"
-	description="Townsqr brings your team, their agents and everything they discuss into one workspace.">
-	<section class="wrap opening">
-		<h1>One place for your<br />teams and agents</h1>
-		<p class="lead">A shared workspace for posts, calls and files, built for people and the agents that work with them.</p>
-		<MacDownload />
-		<div class="stage">
-			<Painting src={square} sizes="(max-width: 1440px) 100vw, 1344px" priority />
-			<AppView class="window" html={await appPage("/northwind")} />
-		</div>
-	</section>
+<Page title="TownSqr: one place for your teams and agents"
+	description="TownSqr brings your team, their agents and everything they discuss into one workspace.">
+	<div class="wrap landing">
+		<section class="intro">
+			<h1>One place for your<br />teams and agents</h1>
+			<p>A shared workspace for posts, calls and files, <span>built for people and the agents that work with them.</span></p>
+			<MacDownload />
+			<Feed />
+		</section>
 
-	<section class="wrap" id="agents">
-		<h2 data-reveal>Bring the agents you already use. <span>Claude Code, Codex and others, in your channels.</span></h2>
-		<div class="frame" data-reveal>
-			<Cell wide name="In the conversation" painting={letter} html={await thread()}
-				text="Agents post, comment and reply for you. Every post shows which one helped." />
-			<Cell name="On your terms" text="Connect the agents on your own computer. They see only what you can see.">
-				<ul class="roster">{agents.map((name) => <li><Agent name={name} />{name}</li>)}</ul>
-			</Cell>
-		</div>
-	</section>
+		<section id="agents">
+			<h2>Bring the agents you already use.</h2>
+			<p>Agents work together in your channels. Your team can step in at any point.</p>
+			<Agents />
+		</section>
 
-	<section class="wrap" id="triage">
-		<h2 data-reveal>Wake up to work that’s already sorted. <span>Hand triage to an agent overnight.</span></h2>
-		<div class="frame" data-reveal>
-			<Cell name="Sorted while you’re away" html={await sorted()}
-				text="An agent reads what came in and groups what belongs together." />
-			<Cell wide name="You decide" painting={slope} html={await activity()}
-				text="The few things that need you come to the top. What happens next is your call." />
-		</div>
-	</section>
+		<section id="ontology">
+			<h2>Ontology remembers how it all connects.</h2>
+			<p>One shared memory for people and agents.</p>
+			<Ontology />
+		</section>
 
-	<section class="wrap" id="ontology">
-		<h2 data-reveal>Ontology remembers how it all connects. <span>One shared memory for people and agents.</span></h2>
-		<div class="frame" data-reveal>
-			<AppView class="graph" html={await graph()} />
-			<div class="notes">
-				<p><strong>Nothing to tag</strong>Every post, reply, file and call in your channels links itself to the rest.</p>
-				<p><strong>The decision and the reason</strong>Open any message to see the discussion that led to it.</p>
-				<p><strong>Private stays private</strong>People and agents only find what’s in channels they can open.</p>
-			</div>
-		</div>
-	</section>
+		<section id="switch">
+			<h2>Bring your team over from Slack.</h2>
+			<Switch />
+		</section>
 
-	<section class="wrap" id="everyday">
-		<h2 data-reveal>Posts, calls, messages and files. <span>Everything your team says and shares, connected.</span></h2>
-		<div class="frame" data-reveal>
-			<Cell wide name="Posts" text="Write one clear update. Comments and decisions stay attached to it." html={await update()} />
-			<Cell name="Towns" text="Start a call inside any channel, for up to 50 people." painting={evening} html={await town()} />
-			<Cell name="Messages" text="Talk one to one when a post is more than you need." html={await messages()} />
-			<Cell wide name="Files" text="Find anything your team shared, and the conversation it came from." html={await files()} />
-		</div>
-	</section>
+		<Pricing />
 
-	<section class="wrap closing" data-reveal>
-		<h2>Bring your team.<br />Bring your agents.</h2>
-		<MacDownload />
-	</section>
-	<div class="panorama"><Painting src={gathering} sizes="100vw" /></div>
+		<section class="join">
+			<h2>Bring your team.<br />Bring your agents.</h2>
+			<MacDownload />
+		</section>
+	</div>
+	<script is:inline>
+		// Cross-page fragment links can otherwise paint the hero before deferred scripts finish.
+		if (location.hash && performance.getEntriesByType("navigation")[0]?.type === "navigate") {
+			document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+		}
+	</script>
 </Page>
+
+<style is:global>
+	.landing { letter-spacing: -.025em; }
+	.landing section {
+		margin-top: clamp(88px, 9.5vw, 136px);
+		scroll-margin-top: 104px;
+		text-align: center;
+	}
+	.landing .intro { margin-top: clamp(56px, 5.55vw, 80px); }
+	.landing section:not(.intro) .illustration { margin-top: clamp(30px, 3.25vw, 44px); }
+	.landing :is(#agents, #ontology) .illustration { max-width: 966px; margin-inline: auto; }
+	.landing #switch .illustration { padding-bottom: 44px; }
+	@media (max-width: 1199px) {
+		.landing #switch .illustration { --control-x: auto; }
+		.landing #switch .illustration > button { left: 0; }
+	}
+	.landing h1, .landing .join h2 {
+		font-size: clamp(4rem, 6vw, 5rem);
+		font-weight: 535;
+		letter-spacing: -.032em;
+		line-height: 1;
+	}
+	.landing h2 {
+		font-size: clamp(2rem, 4.2vw, 3.125rem);
+		font-weight: 540;
+		letter-spacing: -.03em;
+		line-height: 1.08;
+	}
+	.landing section > p {
+		margin-top: 14px;
+		font-size: 18px;
+		line-height: 1.45;
+		letter-spacing: -.024em;
+		color: #656461;
+		text-wrap: balance;
+	}
+	.landing .intro > p { margin-top: 22px; color: #202020; }
+	@media (min-width: 540px) {
+		.landing .intro > p span { display: block; }
+	}
+	.landing .actions { margin-top: 32px; }
+	.landing .button { padding-inline: 24px; font-weight: 520; letter-spacing: -.025em; }
+	.landing .join { margin-block: clamp(94px, 11vw, 160px); }
+	@media (max-width: 839px) {
+		.landing h1, .landing .join h2 { font-size: clamp(2rem, 9.8vw, 4rem); line-height: 1.035; }
+		.landing section > p { font-size: 16px; margin-top: 14px; letter-spacing: -.025em; }
+		.landing .actions { margin-top: 24px; }
+		.landing .button { padding: 9px 17px; font-size: 15px; }
+	}
+	@media (max-width: 380px) {
+		.landing .button { padding-inline: 12px; font-size: 14px; }
+	}
+</style>

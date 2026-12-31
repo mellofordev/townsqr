@@ -1,4 +1,5 @@
 ---
+import inter from "@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2?url";
 import "../styles.css";
 import Footer from "../components/footer.astro";
 import Header from "../components/header.astro";
@@ -21,6 +22,7 @@ const image = new URL("/og.png", Astro.site);
 		<style is:inline>@layer theme, base, components, utilities;</style>
 		<script is:inline>document.documentElement.classList.add("motion");</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="preload" as="font" href={inter} type="font/woff2" crossorigin />
 		<title>{title}</title>
 		<meta name="description" content={description} />
 		{noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
@@ -29,7 +31,7 @@ const image = new URL("/og.png", Astro.site);
 		<link rel="sitemap" href="/sitemap-index.xml" />
 		<meta name="theme-color" content="#ffffff" />
 		<meta property="og:type" content="website" />
-		<meta property="og:site_name" content="Townsqr" />
+		<meta property="og:site_name" content="TownSqr" />
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:url" content={canonical} />
@@ -42,18 +44,5 @@ const image = new URL("/og.png", Astro.site);
 		<Header />
 		<main><slot /></main>
 		<Footer />
-		<script>
-			const observer = new IntersectionObserver(
-				(entries) => {
-					for (const { isIntersecting, target } of entries) {
-						if (!isIntersecting) continue;
-						target.classList.add("shown");
-						observer.unobserve(target);
-					}
-				},
-				{ rootMargin: "0px 0px -15%" },
-			);
-			for (const element of document.querySelectorAll("[data-reveal]")) observer.observe(element);
-		</script>
 	</body>
 </html>

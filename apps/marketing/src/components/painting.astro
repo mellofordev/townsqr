@@ -8,4 +8,4 @@ interface Props {
 }
 const { src, sizes = "100vw", priority = false } = Astro.props;
 ---
-<Image src={src} alt="" priority={priority} widths={[640, 960, 1280, src.width]} sizes={sizes} class="painting" data-reveal={!priority} />
+<Image src={src} alt="" priority={priority} widths={[640, 960, 1280, src.width]} sizes={sizes} class="painting" />

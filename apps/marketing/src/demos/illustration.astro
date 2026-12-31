@@ -1,0 +1,66 @@
+---
+interface Props { seconds: number; name: string; description: string; group?: boolean; once?: boolean }
+const { seconds, name, description } = Astro.props;
+---
+<div class="illustration" data-seconds={seconds} data-once={Astro.props.once} style={{ "--loop": seconds + "s" }}>
+	<div class="stage-content" role={Astro.props.group ? "group" : "img"} aria-label={description}>
+		<div aria-hidden={Astro.props.group ? undefined : "true"}><slot /></div>
+	</div>
+	<button type="button" hidden aria-label={`Pause ${name} animation`} data-name={name}>
+		<svg viewBox="0 0 12 12" aria-hidden="true">
+			<path class="pause" d="M2.75 2H5v8H2.75zM7 2h2.25v8H7z" />
+			<path class="play" d="M3 1.4 10.5 6 3 10.6z" />
+			{Astro.props.once && <path class="replay" d="M1.5 5.25A4.6 4.6 0 1 1 2.3 9M1.5 1.9v3.35h3.35" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />}
+		</svg>
+	</button>
+</div>
+<script>
+	import { animateIllustration } from "./illustration";
+	for (const scene of document.querySelectorAll<HTMLElement>(".illustration")) animateIllustration(scene);
+</script>
+<style is:global>
+	.illustration { position: relative; margin-top: clamp(32px, 4vw, 56px); }
+	.illustration .stage-content {
+		font: 440 14px/1.45 var(--font-sans);
+		letter-spacing: -.016em;
+		text-align: left;
+		color: #252523;
+		user-select: none;
+	}
+	.illustration b { font-weight: 600; }
+	.illustration .icon { width: 16px; }
+	.illustration [data-leave] { opacity: 0; }
+	@media (prefers-reduced-motion: no-preference) {
+		/* Avoid showing the last frame while the animation script loads. */
+		.motion .illustration:not([data-motion]) [data-enter] { opacity: 0; }
+		.motion .illustration:not([data-motion]) [data-leave]:not([data-enter]) { opacity: 1; }
+	}
+	.illustration .layers { display: grid; }
+	.illustration .layers > * { grid-area: 1 / 1; }
+	.illustration > button:not([hidden]) {
+		position: absolute;
+		z-index: 3;
+		right: var(--control-x, 0);
+		bottom: var(--control-y, 0);
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 50%;
+		color: var(--ink);
+		background: var(--control-color, var(--surface));
+		cursor: pointer;
+		transition: background-color var(--ui-press) ease, transform var(--ui-press) var(--ui-ease-out);
+	}
+	.illustration > button:active { transform: scale(.96); }
+	.illustration > button svg { width: 13px; }
+	.illustration > button .play, .illustration > button[data-paused] .pause { display: none; }
+	.illustration > button[data-paused] .play { display: block; }
+	.illustration > button:not([data-replay]) .replay, .illustration > button[data-replay] .pause { display: none; }
+	@media (hover: hover) and (pointer: fine) {
+		.illustration > button:hover { background: var(--surface-hover); }
+	}
+	@media (pointer: coarse) {
+		.illustration > button::after { content: ""; position: absolute; inset: -6px; }
+	}
+</style>
