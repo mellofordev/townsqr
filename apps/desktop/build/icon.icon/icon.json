@@ -3,7 +3,7 @@
 	"groups": [
 		{
 			"layers": [
-				{ "glass": false, "image-name": "tower.png", "name": "tower" }
+				{ "glass": false, "image-name": "tile.png", "name": "tile" }
 			],
 			"shadow": { "kind": "none", "opacity": 0 },
 			"specular": false,

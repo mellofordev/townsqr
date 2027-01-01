@@ -8,8 +8,8 @@ import {
 	ChatTextIcon,
 	FileIcon,
 	ImageIcon,
+	TownIcon,
 	VideoCameraIcon,
-	WaveformIcon,
 } from "#/components/icons.tsx";
 import { PostText } from "#/components/post-text.tsx";
 import { ontologyLink, postLink } from "#/lib/links.ts";
@@ -29,7 +29,7 @@ export function KindIcon({
 
 function kindIcon(node: OntologyNode) {
 	const preview = node.attachment?.preview ?? "";
-	if (node.kind === "town") return WaveformIcon;
+	if (node.kind === "town") return TownIcon;
 	if (node.kind === "reply") return ArrowBendDownRightIcon;
 	if (node.kind !== "artifact") return ChatTextIcon;
 	if (preview.startsWith("image/")) return ImageIcon;

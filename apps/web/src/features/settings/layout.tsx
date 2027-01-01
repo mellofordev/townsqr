@@ -6,6 +6,7 @@ import {
 	UserCircleIcon,
 } from "#/components/icons.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
+import { TownActivity } from "#/features/town/town-activity.tsx";
 import { WorkspacePanel } from "#/features/workspace/shell.tsx";
 import { channelLink } from "#/lib/links.ts";
 import { useWorkspace } from "#/store/workspace.ts";
@@ -64,6 +65,7 @@ export function SettingsNavigation({ close }: { close?: () => void }) {
 					<BuildingsIcon /> Workspace
 				</Link>
 			)}
+			<TownActivity className="mt-auto" onNavigate={close} />
 		</nav>
 	);
 }

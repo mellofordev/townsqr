@@ -5,10 +5,10 @@ import { Avatar } from "#/components/avatar.tsx";
 import {
 	ArrowBendUpLeftIcon,
 	AtIcon,
+	BellRingingIcon,
 	ChatCircleIcon,
 	ChatTextIcon,
 	type Icon,
-	WaveformIcon,
 } from "#/components/icons.tsx";
 import { dayLabel, PostTime } from "#/features/feed/post-time.tsx";
 import { postLink } from "#/lib/links.ts";
@@ -66,7 +66,7 @@ const kinds = {
 		color: "text-violet-600 dark:text-violet-400",
 	},
 	ring: {
-		icon: WaveformIcon,
+		icon: BellRingingIcon,
 		color: "text-emerald-600 dark:text-emerald-400",
 	},
 } satisfies Record<Notification["kind"], { icon: Icon; color: string }>;

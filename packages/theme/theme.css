@@ -16,6 +16,9 @@
   --ui-sheet: 260ms;
   --titlebar-height: env(titlebar-area-height, 0px);
   --titlebar-inset: env(titlebar-area-x, 0px);
+  --window-header: max(2.5rem, env(titlebar-area-height, 3.5rem));
+  /* The panel starts 0.5rem down, so this centers its header on the title bar. */
+  --panel-header: max(2.5rem, env(titlebar-area-height, 4rem) - 1rem);
   --workspace: #f8f8f7;
   --workspace-hover: rgb(0 0 0 / 4%);
   --workspace-hover-text: #000;

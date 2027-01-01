@@ -10,6 +10,7 @@ import type {
 import type { Channel } from "@townsqr/contract/workspace";
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { type CallHealth, watchHealth } from "#/features/town/call/health.ts";
 import { CallMedia, type VideoState } from "#/features/town/call/media.ts";
 import { connectRealtime } from "#/lib/api.ts";
 import { playSound } from "#/lib/sounds.ts";
@@ -24,6 +25,8 @@ type Session =
 			self: Participant["id"];
 			peers: Participant[];
 	  };
+
+const healthy: CallHealth = { talking: false, poor: false };
 
 export type Call = ReturnType<typeof useCall>;
 export const CallContext = createContext<Call | null>(null);
@@ -42,10 +45,12 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 	const client = useQueryClient();
 	const media = useRef<CallMedia | null>(null);
 	const disconnect = useRef<(() => void) | null>(null);
+	const stopHealth = useRef<(() => void) | null>(null);
 	const [session, setSession] = useState<Session>({ status: "idle" });
 	const [muted, setMuted] = useState(false);
 	const [video, setVideo] = useState<VideoState>();
 	const [blocked, setBlocked] = useState(false);
+	const [health, setHealth] = useState<CallHealth>(healthy);
 	const [expanded, setExpanded] = useState(false);
 	const cards = useRef(new Map<HTMLElement, boolean>());
 	const [cardVisible, setCardVisible] = useState(false);
@@ -66,12 +71,15 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 		disconnect.current?.();
 		disconnect.current = null;
 		owner.current = null;
+		stopHealth.current?.();
+		stopHealth.current = null;
 		media.current?.stop();
 		media.current = null;
 		setSession({ status: "idle" });
 		setMuted(false);
 		setVideo(undefined);
 		setBlocked(false);
+		setHealth(healthy);
 		setExpanded(false);
 		if (reason) reportCallError(reason);
 	}, []);
@@ -182,6 +190,10 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 					blocked: setBlocked,
 					update: setVideo,
 				});
+				stopHealth.current = watchHealth(
+					() => media.current?.connections() ?? [],
+					setHealth,
+				);
 				for (const track of stream.getAudioTracks())
 					track.onended = () => {
 						if (!disposed) leave("Microphone disconnected.");
@@ -204,6 +216,7 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 		muted,
 		video,
 		blocked,
+		health,
 		expanded,
 		setExpanded,
 		cardVisible,
@@ -219,6 +232,7 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 		play: () => media.current?.play(),
 		toggleVideo: (source: VideoSource) => media.current?.toggle(source),
 		toggleMute() {
+			playSound(muted ? "unmute" : "mute");
 			media.current?.mute(!muted);
 			setMuted(!muted);
 		},

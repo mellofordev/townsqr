@@ -4,12 +4,7 @@ import { callLimit, type LiveTown } from "@townsqr/contract/realtime";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { useContext, useEffect, useRef } from "react";
 import { Avatar } from "#/components/avatar.tsx";
-import {
-	MicrophoneIcon,
-	UsersThreeIcon,
-	WaveformIcon,
-	WaveformSlashIcon,
-} from "#/components/icons.tsx";
+import { TownIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Tooltip,
@@ -21,12 +16,12 @@ import {
 	Elapsed,
 	ExpandControl,
 	LeaveControl,
-	LiveDot,
 	MediaControls,
-	TownBars,
 } from "#/features/town/controls.tsx";
 import { RingControl } from "#/features/town/ring.tsx";
 import { Stage } from "#/features/town/stage.tsx";
+import { townStatus } from "#/features/town/town-bar.tsx";
+import { TownMark, townState } from "#/features/town/town-mark.tsx";
 import { type Call, CallContext } from "#/features/town/use-call.ts";
 import { cn } from "#/lib/utils.ts";
 
@@ -99,7 +94,7 @@ export function TownButton({
 					/>
 				}
 			>
-				<WaveformIcon weight="bold" />
+				<TownIcon />
 				{mode === "header" ? (
 					<>
 						<span className="max-[36rem]:hidden">Town</span>
@@ -187,17 +182,15 @@ export function TownMessage({
 		return <TownRecap summary={town.summary} />;
 	if (town.status !== "live")
 		return (
-			<div className="relative z-10 mt-3 inline-flex max-w-full items-center gap-3 rounded-xl border py-2 pr-4 pl-2">
-				<span
+			<div className="relative z-10 mt-3 inline-flex max-w-full items-center gap-3 rounded-2xl border py-2.5 pr-4 pl-3.5">
+				<TownIcon
 					className={cn(
-						"grid size-9 shrink-0 place-items-center rounded-lg",
+						"mx-0.5 size-7 shrink-0",
 						town.status === "unavailable"
-							? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-							: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+							? "text-amber-600 dark:text-amber-400"
+							: "text-muted-foreground",
 					)}
-				>
-					<WaveformSlashIcon weight="bold" className="size-[18px]" />
-				</span>
+				/>
 				<span className="min-w-0 leading-tight">
 					<span className="block truncate text-sm font-medium">
 						{town.status === "unavailable"
@@ -239,54 +232,37 @@ function JoinCard({
 	const joining = call.channel?.id === channel.id;
 	const other = call.channel && !joining;
 	const full = count >= callLimit;
-	let note = (
-		<>
-			<MicrophoneIcon className="size-3.5 shrink-0" />
-			You’ll join with your mic on, camera off
-		</>
-	);
-	if (joining) note = <>Connecting your microphone…</>;
-	else if (other) note = <>Leave the Town in #{call.channel?.name} to join</>;
-	else if (full) note = <>This Town is full</>;
+	let note = "Your mic will be on and your camera off.";
+	if (joining) note = "Connecting your microphone…";
+	else if (other) note = `Leave the Town in #${call.channel?.name} to join.`;
+	else if (full) note = "This Town is full.";
 	return (
-		<div className="relative z-10 mt-2 max-w-md overflow-hidden rounded-2xl border bg-card shadow-[0_1px_2px_rgb(0_0_0/4%)]">
-			<div className="flex items-center gap-3 p-3">
-				<span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-500/10">
-					<TownBars />
-				</span>
-				<div className="min-w-0 flex-1">
-					<p className="flex items-center gap-2 truncate text-md font-semibold tracking-[-0.01em]">
-						Town is live
-						<LiveDot />
-					</p>
-					<p className="mt-0.5 text-xs text-muted-foreground">
-						Running for <Elapsed since={since} />
-					</p>
-				</div>
-				{joining ? (
-					<Button variant="secondary" onClick={call.leave}>
-						Cancel
-					</Button>
-				) : (
-					<Button
-						disabled={!!other || full}
-						onClick={() => call.join(channel, postId)}
-						className="h-9 px-4"
-					>
-						<MicrophoneIcon weight="bold" />
-						Join
-					</Button>
-				)}
+		<div className="relative z-10 mt-2 flex max-w-md items-center gap-3 rounded-2xl border bg-card p-3">
+			<TownMark
+				state={joining ? "connecting" : "active"}
+				className="mx-0.5 size-9 [--ring-stroke:1.75px]"
+			/>
+			<div className="min-w-0 flex-1">
+				<p className="flex items-baseline gap-2 text-sm">
+					<span className="font-medium">Town is live</span>
+					<span className="truncate text-xs text-muted-foreground">
+						{people(count)} · <Elapsed since={since} />
+					</span>
+				</p>
+				<p className="text-xs text-pretty text-muted-foreground">{note}</p>
 			</div>
-			<div className="flex items-center gap-3 border-t bg-(--workspace) px-3 py-2 text-xs text-muted-foreground">
-				<span className="flex shrink-0 items-center gap-1.5 font-medium text-foreground/80">
-					<UsersThreeIcon className="size-3.5" />
-					{people(count)} here
-				</span>
-				<span className="flex min-w-0 items-center gap-1.5 truncate">
-					{note}
-				</span>
-			</div>
+			{joining ? (
+				<Button variant="secondary" onClick={call.leave}>
+					Cancel
+				</Button>
+			) : (
+				<Button
+					disabled={!!other || full}
+					onClick={() => call.join(channel, postId)}
+				>
+					Join
+				</Button>
+			)}
 		</div>
 	);
 }
@@ -321,13 +297,13 @@ function LiveRoom({
 		<section
 			ref={ref}
 			aria-label={`Town in #${channel.name}`}
-			className="relative z-10 mt-2 max-w-xl rounded-2xl border bg-card p-2.5 shadow-[0_1px_2px_rgb(0_0_0/4%),0_8px_24px_-12px_rgb(0_0_0/12%)]"
+			className="relative z-10 mt-2 max-w-xl rounded-2xl border bg-card p-2.5"
 		>
 			<header className="flex items-center gap-2 pb-2.5 pl-1.5">
-				<LiveDot />
-				<p className="text-sm font-semibold">Live</p>
-				<p className="shrink-0 text-xs text-muted-foreground">
-					<Elapsed since={since} /> · {people(call.peers.length)}
+				<TownMark state={townState(call)} className="size-6" />
+				<p className="text-sm font-medium">Town</p>
+				<p className="min-w-0 truncate text-xs text-muted-foreground">
+					<Elapsed since={since} /> · {townStatus(call)}
 				</p>
 				<span className="ml-auto">
 					<ExpandControl call={call} />

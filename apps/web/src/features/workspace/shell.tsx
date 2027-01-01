@@ -19,6 +19,7 @@ import {
 } from "#/components/ui/sheet.tsx";
 import { ComposeContext } from "#/features/composer/compose-state.ts";
 import { NewPostDialog } from "#/features/composer/new-post-dialog.tsx";
+import { TownActivity } from "#/features/town/town-activity.tsx";
 import { TownDock } from "#/features/town/town-dock.tsx";
 import { feedLink } from "#/lib/links.ts";
 import { useLiveTown } from "#/store/room.ts";
@@ -49,7 +50,7 @@ export function WorkspaceShell({
 	return (
 		<ComposeContext value={{ newPost: () => setComposing(true), feedViewport }}>
 			<div className="workspace-shell flex h-dvh overflow-hidden bg-(--workspace) text-foreground">
-				<aside className="hidden w-60 shrink-0 pt-(--titlebar-height) md:block lg:w-64">
+				<aside className="hidden w-60 shrink-0 pt-[max(0px,var(--titlebar-height)-0.5rem)] md:block lg:w-64">
 					<Sidebar />
 				</aside>
 				<div className="flex min-w-0 flex-1 flex-col">
@@ -58,6 +59,9 @@ export function WorkspaceShell({
 							{children}
 						</NavigationControls>
 						<TownDock workspace={workspace} />
+						<div className="pointer-events-none absolute inset-x-0 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-3 md:hidden">
+							<TownActivity className="pointer-events-auto w-72 max-w-full [--town-card-shadow:var(--float)]" />
+						</div>
 					</main>
 				</div>
 			</div>
@@ -101,7 +105,7 @@ export function WorkspacePanel({
 	const controls = useContext(NavigationControls);
 	return (
 		<>
-			<header className="ui-header absolute inset-x-0 top-0 z-20 flex h-12 items-center gap-1 px-2 max-md:pl-[max(0.5rem,var(--titlebar-inset))] sm:px-3">
+			<header className="ui-header absolute inset-x-0 top-0 z-20 flex h-12 items-center gap-1 px-2 max-md:pl-[max(0.5rem,var(--titlebar-inset))] md:h-(--panel-header) sm:px-3">
 				<ProgressiveBlur className="absolute inset-x-0 top-0 -z-10 h-20" />
 				{leading ?? (
 					<>
@@ -141,7 +145,7 @@ function MobileNavigation({ sidebar: Sidebar }: { sidebar: Sidebar }) {
 				showCloseButton={false}
 			>
 				<SheetTitle className="sr-only">Workspace navigation</SheetTitle>
-				<div className="w-64 pt-(--titlebar-height)">
+				<div className="w-64 pt-[max(0px,var(--titlebar-height)-0.5rem)]">
 					<Sidebar close={close} />
 				</div>
 			</SheetContent>

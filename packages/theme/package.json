@@ -6,7 +6,8 @@
 		".": {
 			"style": "./theme.css",
 			"default": "./theme.css"
-		}
+		},
+		"./logo": "./logo.ts"
 	},
 	"dependencies": {
 		"@fontsource-variable/dm-sans": "^5.3.1",

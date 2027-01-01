@@ -10,7 +10,7 @@
 	"scripts": {
 		"dev": "bun run --cwd apps/web dev",
 		"marketing": "bun run --cwd apps/marketing dev",
-		"desktop": "bun run --cwd apps/desktop dev",
+		"desktop": "bun scripts/desktop.ts",
 		"worktree": "sh scripts/worktree.sh",
 		"build": "bun run --cwd apps/web build",
 		"build:marketing": "bun run --cwd apps/marketing build",

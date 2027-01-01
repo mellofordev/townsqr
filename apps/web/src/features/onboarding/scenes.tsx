@@ -20,10 +20,11 @@ import {
 	ShareFatIcon,
 	SmileyIcon,
 	TagIcon,
+	TownIcon,
 	TrendUpIcon,
 	UsersThreeIcon,
-	WaveformIcon,
 } from "#/components/icons.tsx";
+import { Logo } from "#/components/logo.tsx";
 import { ontologyEnabled } from "#/lib/feature-flags.ts";
 import { type OnboardingStep, onboardingSteps } from "./steps.ts";
 import "./scenes.css";
@@ -85,9 +86,7 @@ function Dashboard() {
 				<span className="size-[0.72em] rounded-full bg-[#28c840]" />
 			</div>
 			<div className="mt-[1.4em] mb-[0.85em] flex items-center gap-[0.7em]">
-				<span className="ob-wordmark font-brand text-[1.15em] font-semibold">
-					TownSqr
-				</span>
+				<Logo className="ob-wordmark h-[1em]" />
 				<CaretDownIcon className="ob-reveal opacity-60" style={cue(1750)} />
 				<MagnifyingGlassIcon
 					className="ob-reveal ml-auto opacity-60"
@@ -354,7 +353,7 @@ function Channels() {
 						</span>
 						{name === "design" && (
 							<span className="ob-reveal ob-badge" style={cue(3200)}>
-								<WaveformIcon weight="bold" /> Town
+								<TownIcon weight="bold" /> Town
 							</span>
 						)}
 					</div>
