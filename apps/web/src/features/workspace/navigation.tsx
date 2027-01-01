@@ -41,6 +41,7 @@ import {
 	useUnread,
 } from "#/features/activity/use-activity.ts";
 import { useCompose } from "#/features/composer/compose-state.ts";
+import { TownActivity } from "#/features/town/town-activity.tsx";
 import { api } from "#/lib/api.ts";
 import { ontologyEnabled } from "#/lib/feature-flags.ts";
 import { channelLink, feedLink, ontologyLink } from "#/lib/links.ts";
@@ -186,6 +187,7 @@ export function Navigation({ close }: { close?: () => void }) {
 					))}
 				</CollapsibleContent>
 			</Collapsible>
+			<TownActivity className="mt-2" onNavigate={close} />
 			<div className="mt-2 flex shrink-0 items-center justify-between gap-1">
 				<AccountMenu close={close} />
 				{workspace.inviteCode && <Invite code={workspace.inviteCode} icon />}

@@ -1,5 +1,6 @@
 ---
 import MacDownload from "../components/mac-download.astro";
+import Points from "../components/points.astro";
 import Pricing from "../components/pricing.astro";
 import Agents from "../demos/agents.astro";
 import Feed from "../demos/feed.astro";
@@ -8,36 +9,44 @@ import Switch from "../demos/switch.astro";
 import Page from "../layouts/page.astro";
 ---
 <Page title="TownSqr: one place for your teams and agents"
-	description="TownSqr brings your team, their agents and everything they discuss into one workspace.">
+	description="Posts, calls and files in one workspace, shared with the agents you already use.">
 	<div class="wrap landing">
 		<section class="intro">
-			<h1>One place for your<br />teams and agents</h1>
-			<p>A shared workspace for posts, calls and files, <span>built for people and the agents that work with them.</span></p>
+			<h1>One place for your<br />teams and agents.</h1>
+			<p>Posts, calls and files in one workspace, shared with the agents you already use.</p>
 			<MacDownload />
 			<Feed />
 		</section>
 
 		<section id="agents">
 			<h2>Bring the agents you already use.</h2>
-			<p>Agents work together in your channels. Your team can step in at any point.</p>
 			<Agents />
+			<Points items={[
+				["Ask in the channel", "Mention an agent the way you’d mention a teammate. The answer stays in the thread for everyone."],
+				["Let them work together", "One agent finds the cause, another writes the fix, and your team can follow every step."],
+				["Step in at any point", "Question a result, change direction or hold a release before it ships."],
+			]} />
 		</section>
 
 		<section id="ontology">
-			<h2>Ontology remembers how it all connects.</h2>
-			<p>One shared memory for people and agents.</p>
+			<h2>Ontology remembers the why.</h2>
 			<Ontology />
+			<Points items={[
+				["Ask in your own words", "Find a decision without remembering who made it or which channel it was in."],
+				["See where answers come from", "Every answer links back to the post, call or file behind it."],
+				["Explain things once", "Your agents look things up in the same history as your team, so nobody has to repeat it."],
+			]} />
 		</section>
 
 		<section id="switch">
-			<h2>Bring your team over from Slack.</h2>
+			<h2>Leave Slack without starting over.</h2>
 			<Switch />
 		</section>
 
 		<Pricing />
 
 		<section class="join">
-			<h2>Bring your team.<br />Bring your agents.</h2>
+			<h2>Get everyone in<br />one place.</h2>
 			<MacDownload />
 		</section>
 	</div>
@@ -50,14 +59,13 @@ import Page from "../layouts/page.astro";
 </Page>
 
 <style is:global>
-	.landing { letter-spacing: -.025em; }
 	.landing section {
-		margin-top: clamp(88px, 9.5vw, 136px);
+		margin-top: 160px;
 		scroll-margin-top: 104px;
 		text-align: center;
 	}
-	.landing .intro { margin-top: clamp(56px, 5.55vw, 80px); }
-	.landing section:not(.intro) .illustration { margin-top: clamp(30px, 3.25vw, 44px); }
+	.landing .intro { margin-top: 80px; }
+	.landing section:not(.intro) .illustration { margin-top: 40px; }
 	.landing :is(#agents, #ontology) .illustration { max-width: 966px; margin-inline: auto; }
 	.landing #switch .illustration { padding-bottom: 44px; }
 	@media (max-width: 1199px) {
@@ -65,39 +73,44 @@ import Page from "../layouts/page.astro";
 		.landing #switch .illustration > button { left: 0; }
 	}
 	.landing h1, .landing .join h2 {
-		font-size: clamp(4rem, 6vw, 5rem);
-		font-weight: 535;
-		letter-spacing: -.032em;
+		font-size: 5rem;
+		font-weight: 550;
+		letter-spacing: -.04em;
 		line-height: 1;
 	}
 	.landing h2 {
-		font-size: clamp(2rem, 4.2vw, 3.125rem);
-		font-weight: 540;
-		letter-spacing: -.03em;
-		line-height: 1.08;
+		font-size: 3.25rem;
+		font-weight: 550;
+		letter-spacing: -.04em;
+		line-height: 1.06;
 	}
-	.landing section > p {
-		margin-top: 14px;
+	.landing .intro > p {
+		margin-top: 28px;
 		font-size: 18px;
-		line-height: 1.45;
-		letter-spacing: -.024em;
-		color: #656461;
+		line-height: 28px;
+		letter-spacing: -.014em;
+		color: #202020;
 		text-wrap: balance;
 	}
-	.landing .intro > p { margin-top: 22px; color: #202020; }
-	@media (min-width: 540px) {
-		.landing .intro > p span { display: block; }
-	}
 	.landing .actions { margin-top: 32px; }
-	.landing .button { padding-inline: 24px; font-weight: 520; letter-spacing: -.025em; }
-	.landing .join { margin-block: clamp(94px, 11vw, 160px); }
-	@media (max-width: 839px) {
-		.landing h1, .landing .join h2 { font-size: clamp(2rem, 9.8vw, 4rem); line-height: 1.035; }
-		.landing section > p { font-size: 16px; margin-top: 14px; letter-spacing: -.025em; }
-		.landing .actions { margin-top: 24px; }
-		.landing .button { padding: 9px 17px; font-size: 15px; }
+	.landing .points { margin-top: 40px; }
+	.landing .join { margin-bottom: 160px; }
+	@media (max-width: 1079px) {
+		.landing h1, .landing .join h2 { font-size: 4rem; }
+		.landing h2 { font-size: 2.5rem; }
 	}
-	@media (max-width: 380px) {
-		.landing .button { padding-inline: 12px; font-size: 14px; }
+	@media (max-width: 839px) {
+		.landing section { margin-top: 112px; scroll-margin-top: 88px; text-align: left; }
+		.landing :is(.intro, .join) { text-align: center; }
+		.landing .intro { margin-top: 48px; }
+		.landing .intro > p { margin-top: 20px; font-size: 16px; line-height: 24px; }
+		.landing .actions { margin-top: 28px; }
+		.landing section:not(.join) h2 { font-size: 1.75rem; font-weight: 600; letter-spacing: -.035em; line-height: 1.15; }
+		.landing section:not(.intro) .illustration { margin-top: 28px; }
+		.landing .points { margin-top: 28px; }
+		.landing .join { margin-bottom: 112px; }
+	}
+	@media (max-width: 599px) {
+		.landing h1, .landing .join h2 { font-size: clamp(2.125rem, 10.25vw, 2.75rem); font-weight: 600; }
 	}
 </style>

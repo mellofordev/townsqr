@@ -49,8 +49,8 @@ function openWindow(url = appUrl) {
 		show: false,
 		...(process.platform === "darwin" && {
 			titleBarStyle: "hidden" as const,
-			titleBarOverlay: { height: 40 },
-			trafficLightPosition: { x: 16, y: 13 },
+			titleBarOverlay: { height: 56 },
+			trafficLightPosition: { x: 20, y: 21 },
 		}),
 		backgroundColor: nativeTheme.shouldUseDarkColors ? "#111111" : "#ffffff",
 		webPreferences: {

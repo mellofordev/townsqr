@@ -1,0 +1,8 @@
+Sounds
+
+The notification, message, call and ringtone sounds are from Material Design
+sound resources by Google, used under CC BY 4.0. They were converted to MP3
+and renamed.
+
+Source: https://m2.material.io/design/sound/sound-resources.html
+License: https://creativecommons.org/licenses/by/4.0/

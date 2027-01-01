@@ -548,7 +548,7 @@
 
 /* Unlayered so it outranks ring utilities: pointer clicks hand focus back to
    triggers, and only keyboard users need the ring. */
-:root:not([data-keyboard]) [data-slot="button"]:focus-visible {
+:root:not([data-keyboard]) .ui-press:focus-visible {
   --tw-ring-shadow: 0 0 #0000;
 }
 
@@ -570,50 +570,65 @@
   }
 }
 
-@keyframes town-bar {
-  0%, 100% { transform: scaleY(0.35); }
-  50% { transform: scaleY(1); }
-}
+.ui-town-card {
+  min-width: 0;
+  border-radius: 0.75rem;
+  background: var(--feed);
+  box-shadow: 0 0 0 1px var(--panel-edge), var(--town-card-shadow, 0 0 #0000);
+  transition:
+    opacity var(--ui-popup) var(--ui-ease-out),
+    translate var(--ui-popup) var(--ui-ease-out);
 
-.ui-town-bars > span {
-  transform: scaleY(0.6);
-  transform-origin: bottom;
-}
-
-.ui-town-bars > span:nth-child(2) { transform: scaleY(1); }
-.ui-town-bars > span:nth-child(3) { transform: scaleY(0.45); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .ui-town-bars > span {
-    animation: town-bar 1.1s ease-in-out infinite;
+  @starting-style {
+    opacity: 0;
+    translate: 0 4px;
   }
-  .ui-town-bars > span:nth-child(2) { animation-delay: -0.35s; }
-  .ui-town-bars > span:nth-child(3) { animation-delay: -0.7s; }
-  .ui-town-bars > span:nth-child(4) { animation-delay: -0.2s; }
 }
 
-@keyframes live-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-@keyframes ring-shake {
-  0%, 45%, 100% { transform: rotate(0deg); }
-  5% { transform: rotate(-16deg); }
-  10% { transform: rotate(14deg); }
-  15% { transform: rotate(-12deg); }
-  20% { transform: rotate(10deg); }
-  25% { transform: rotate(-6deg); }
-  30% { transform: rotate(4deg); }
-  35% { transform: rotate(0deg); }
+/* Three overlapping rings that only move when a Town has something to show. */
+.ui-town-mark > span {
+  position: absolute;
+  inset: 20%;
+  border: var(--ring-stroke, 1.5px) solid currentColor;
+  border-radius: 50%;
+  transform: rotate(var(--angle)) translateX(30%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ui-live-dot {
-    animation: live-breathe 2.4s ease-in-out infinite;
+  .ui-town-mark[data-motion="connecting"] {
+    animation: town-turn 1.2s linear infinite;
   }
-  .ui-ringing {
-    transform-origin: 50% 15%;
-    animation: ring-shake 1.6s ease-in-out infinite;
+
+  .ui-town-mark[data-motion="waiting"] > span {
+    animation: town-drift 3.6s ease-in-out infinite;
   }
+
+  .ui-town-mark[data-motion="talking"] {
+    animation: town-turn 1.8s var(--ui-ease-in-out) infinite;
+  }
+
+  .ui-town-mark[data-motion="talking"] > span {
+    animation: town-gather 1.8s ease-in-out infinite;
+  }
+
+  .ui-town-mark[data-motion="poor"] > :nth-child(2) {
+    animation: town-slip 2.8s var(--ui-ease-in-out) infinite;
+  }
+}
+
+@keyframes town-turn {
+  to { transform: rotate(120deg); }
+}
+
+@keyframes town-gather {
+  50% { transform: rotate(var(--angle)) translateX(16%); }
+}
+
+@keyframes town-drift {
+  50% { transform: rotate(var(--angle)) translateX(8%); }
+}
+
+@keyframes town-slip {
+  0%, 15%, 100% { transform: rotate(var(--angle)) translateX(30%); }
+  50%, 65% { transform: rotate(var(--angle)) translateX(62%); }
 }

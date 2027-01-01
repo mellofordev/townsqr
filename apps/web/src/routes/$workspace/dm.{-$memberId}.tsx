@@ -83,7 +83,7 @@ function DirectMessages() {
 					to && "max-md:hidden",
 				)}
 			>
-				<header className="flex h-12 shrink-0 items-center gap-1 px-2">
+				<header className="flex h-12 shrink-0 items-center gap-1 px-2 md:h-(--panel-header)">
 					{controls}
 					<h1 className="truncate px-2 text-md font-medium">Messages</h1>
 				</header>

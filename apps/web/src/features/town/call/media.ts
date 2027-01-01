@@ -52,6 +52,10 @@ export class CallMedia {
 		},
 	) {}
 
+	connections() {
+		return Array.from(this.peers.values(), (peer) => peer.connection);
+	}
+
 	mute(muted: boolean) {
 		for (const track of this.microphone.getAudioTracks())
 			track.enabled = !muted;

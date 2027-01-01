@@ -1,0 +1,10 @@
+---
+import { logo } from "@townsqr/theme/logo";
+
+interface Props {
+	height: number;
+}
+
+const { height } = Astro.props;
+---
+<svg role="img" aria-label="TownSqr" viewBox={logo.viewBox} width={(height * logo.width) / logo.height} height={height} fill="currentColor"><path d={logo.path} /></svg>

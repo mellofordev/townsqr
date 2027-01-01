@@ -330,11 +330,6 @@ export const MicrophoneIcon = hero(
 	Solid.MicrophoneIcon,
 	"MicrophoneIcon",
 );
-export const MonitorArrowUpIcon = hero(
-	Outline.ComputerDesktopIcon,
-	Solid.ComputerDesktopIcon,
-	"MonitorArrowUpIcon",
-);
 export const MoonIcon = hero(Outline.MoonIcon, Solid.MoonIcon, "MoonIcon");
 export const NewspaperIcon = hero(
 	Outline.NewspaperIcon,
@@ -352,11 +347,7 @@ export const PaperclipIcon = hero(
 	"PaperclipIcon",
 );
 export const PauseIcon = hero(Outline.PauseIcon, Solid.PauseIcon, "PauseIcon");
-export const PhoneDisconnectIcon = hero(
-	Outline.PhoneXMarkIcon,
-	Solid.PhoneXMarkIcon,
-	"PhoneDisconnectIcon",
-);
+export const PhoneIcon = hero(Outline.PhoneIcon, Solid.PhoneIcon, "PhoneIcon");
 export const PlayIcon = hero(Outline.PlayIcon, Solid.PlayIcon, "PlayIcon");
 export const PlusIcon = hero(Outline.PlusIcon, Solid.PlusIcon, "PlusIcon");
 export const RocketLaunchIcon = hero(
@@ -452,17 +443,21 @@ export const VideoCameraSlashIcon = hero(
 
 export const XIcon = hero(Outline.XMarkIcon, Solid.XMarkIcon, "XIcon");
 
-export const WaveformIcon = drawn(
-	"WaveformIcon",
-	<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3" />,
-);
-export const WaveformSlashIcon = drawn(
-	"WaveformSlashIcon",
-	<path d="M4 10v4M8 9v8M12 12v8M12 4v3M16 8v1M20 10.5v3M3 3l18 18" />,
+export const TownIcon = drawn(
+	"TownIcon",
+	<>
+		<circle cx="12" cy="8.7" r="6.5" />
+		<circle cx="15.81" cy="15.3" r="6.5" />
+		<circle cx="8.19" cy="15.3" r="6.5" />
+	</>,
 );
 export const MicrophoneSlashIcon = drawn(
 	"MicrophoneSlashIcon",
 	<path d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M15 8.25V4.5a3 3 0 1 0-6 0v1.5m0 4.5v2.25a3 3 0 0 0 4.8 2.4M3 3l18 18" />,
+);
+export const MonitorArrowUpIcon = drawn(
+	"MonitorArrowUpIcon",
+	<path d="M8.25 20.25h7.5M12 17.25v3M5.25 3.75h13.5A2.25 2.25 0 0 1 21 6v9a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 15V6a2.25 2.25 0 0 1 2.25-2.25ZM12 13.5v-6m0 0L9.75 9.75M12 7.5l2.25 2.25" />,
 );
 export const CircleNotchIcon = drawn(
 	"CircleNotchIcon",

@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { createStore, useStore } from "@tanstack/react-store";
 import { workspacePeopleOptions } from "@townsqr/client/workspace";
+import type { PostId } from "@townsqr/contract/model";
 import type { Notification } from "@townsqr/contract/notifications";
-import type { Workspace } from "@townsqr/contract/workspace";
-import { useEffect, useRef } from "react";
+import type { Channel, Workspace } from "@townsqr/contract/workspace";
+import { useContext, useEffect } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/avatar.tsx";
-import { BellRingingIcon, MicrophoneIcon } from "#/components/icons.tsx";
+import { BellRingingIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	DropdownMenu,
@@ -14,10 +16,12 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import type { Call } from "#/features/town/use-call.ts";
+import { TownMark } from "#/features/town/town-mark.tsx";
+import { type Call, CallContext } from "#/features/town/use-call.ts";
 import { api } from "#/lib/api.ts";
 import { startRinging } from "#/lib/sounds.ts";
 import { cn } from "#/lib/utils.ts";
+import { useWorkspace } from "#/store/workspace.ts";
 
 const ringFor = 30_000;
 
@@ -74,7 +78,7 @@ export function RingControl({
 					/>
 				}
 			>
-				<BellRingingIcon weight="bold" />
+				<BellRingingIcon />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent side="top" className="max-h-80 w-64">
 				<DropdownMenuItem onClick={() => ring.mutate(undefined)}>
@@ -100,101 +104,102 @@ export function RingControl({
 	);
 }
 
-function IncomingRing({
-	notification,
-	channel,
-	busy,
-	onJoin,
-	onDecline,
-}: {
+type Ringing = {
 	notification: Notification;
-	channel: string;
-	busy: boolean;
-	onJoin: () => void;
-	onDecline: () => void;
-}) {
-	return (
-		<div
-			role="alertdialog"
-			aria-label={`${notification.actor.name} is ringing you`}
-			className="flex w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-2xl bg-popover p-3 text-popover-foreground shadow-(--float) ring-1 ring-(--panel-ring)"
-		>
-			<span className="relative shrink-0">
-				<Avatar
-					name={notification.actor.name}
-					image={notification.actor.image}
-				/>
-				<span className="absolute -right-1 -bottom-1 grid size-4.5 place-items-center rounded-full bg-emerald-500 text-white ring-2 ring-popover">
-					<BellRingingIcon weight="fill" className="ui-ringing size-2.5" />
-				</span>
-			</span>
-			<span className="grid min-w-0 flex-1 leading-tight">
-				<span className="truncate text-sm font-semibold">
-					{notification.actor.name}
-				</span>
-				<span className="truncate text-xs text-muted-foreground">
-					{busy
-						? `Ringing you to #${channel}. Leave your Town to join.`
-						: `Ringing you to Town in #${channel}`}
-				</span>
-			</span>
-			<Button variant="secondary" size="sm" onClick={onDecline}>
-				Decline
-			</Button>
-			<Button size="sm" disabled={busy} onClick={onJoin}>
-				<MicrophoneIcon weight="bold" />
-				Join
-			</Button>
-		</div>
-	);
+	channel: Channel;
+	postId: PostId;
+	stop: () => void;
+};
+
+const ringing = createStore<Ringing | null>(null);
+
+function endRing() {
+	ringing.state?.stop();
+	ringing.setState(() => null);
 }
 
-// Shows a ring until it is answered, declined or times out. The sound plays
-// in one tab; the prompt appears in each.
+// The sound plays in one tab. Every tab shows the ring until it is answered,
+// declined or times out.
 export function useIncomingRing(workspace: Workspace, call: Call) {
-	const latest = useRef({ workspace, call });
+	const joined = call.channel?.id;
 	useEffect(() => {
-		latest.current = { workspace, call };
-	}, [workspace, call]);
+		if (joined && ringing.state?.channel.id === joined) endRing();
+	}, [joined]);
+	useEffect(() => endRing, []);
 	return (notification: Notification) => {
-		const { workspace, call } = latest.current;
 		const channel = workspace.channels.find(
 			(item) => item.id === notification.channelId,
 		);
 		const postId = notification.postId;
-		if (!channel || !postId || call.postId === postId) return;
-		const id = `ring-${postId}`;
-		const stop = startRinging(ringFor);
-		const markRead = () =>
-			void api.notifications
-				.markRead({
-					organizationId: workspace.id,
-					target: { kind: "ids", ids: [notification.id] },
-				})
-				.catch(() => {});
-		toast.custom(
-			() => (
-				<IncomingRing
-					notification={notification}
-					channel={channel.name}
-					busy={!!latest.current.call.channel}
-					onJoin={() => {
-						toast.dismiss(id);
-						markRead();
-						latest.current.call.join(channel, postId);
-					}}
-					onDecline={() => {
-						toast.dismiss(id);
-						markRead();
-					}}
-				/>
-			),
-			{
-				id,
-				duration: ringFor,
-				onDismiss: stop,
-				onAutoClose: stop,
+		if (!channel || !postId || call.channel?.id === channel.id) return;
+		endRing();
+		const silence = startRinging(ringFor);
+		const timer = setTimeout(endRing, ringFor);
+		ringing.setState(() => ({
+			notification,
+			channel,
+			postId,
+			stop() {
+				clearTimeout(timer);
+				silence();
 			},
-		);
+		}));
 	};
+}
+
+export function IncomingRing({ onJoin }: { onJoin?: () => void }) {
+	const ring = useStore(ringing, (state) => state);
+	const call = useContext(CallContext);
+	const workspace = useWorkspace();
+	if (!ring || !call) return null;
+	const { notification, channel, postId } = ring;
+	const { id, actor } = notification;
+	const busy = !!call.channel;
+	function answer() {
+		endRing();
+		void api.notifications
+			.markRead({
+				organizationId: workspace.id,
+				target: { kind: "ids", ids: [id] },
+			})
+			.catch(() => {});
+	}
+	return (
+		<section
+			role="alert"
+			aria-label={`${actor.name} is ringing you`}
+			className="ui-town-card grid gap-2.5 p-2"
+		>
+			<div className="flex min-w-0 items-center gap-2.5">
+				<Avatar name={actor.name} image={actor.image} />
+				<div className="min-w-0 flex-1">
+					<p className="truncate text-sm font-medium">{actor.name}</p>
+					<p className="truncate text-xs text-muted-foreground">
+						Ringing you to #{channel.name}
+					</p>
+				</div>
+				<TownMark state="talking" className="size-6" />
+			</div>
+			{busy && (
+				<p className="text-xs text-muted-foreground">
+					Leave your Town to join this one.
+				</p>
+			)}
+			<div className="grid grid-cols-2 gap-2">
+				<Button variant="secondary" onClick={answer}>
+					Decline
+				</Button>
+				<Button
+					disabled={busy}
+					onClick={() => {
+						answer();
+						call.join(channel, postId);
+						onJoin?.();
+					}}
+				>
+					Join
+				</Button>
+			</div>
+		</section>
+	);
 }
