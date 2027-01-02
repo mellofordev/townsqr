@@ -1,15 +1,9 @@
 import type { Participant, VideoSource } from "@townsqr/contract/realtime";
-import { type CSSProperties, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { MicrophoneSlashIcon, UserPlusIcon } from "#/components/icons.tsx";
 import type { Call } from "#/features/town/use-call.ts";
 import { cn } from "#/lib/utils.ts";
-
-function hue(name: string) {
-	let total = 0;
-	for (const char of name) total = (total * 31 + char.charCodeAt(0)) % 360;
-	return total;
-}
 
 function columns(count: number, large: boolean) {
 	if (count <= 1) return "grid-cols-1";
@@ -126,12 +120,9 @@ function Tile({
 	const connecting = !local && !call.video?.remote.has(peer.id);
 	return (
 		<div
-			style={{ "--tile-hue": hue(peer.name) } as CSSProperties}
 			className={cn(
 				"relative isolate grid min-w-0 place-items-center overflow-hidden rounded-2xl",
-				track
-					? "bg-black"
-					: "bg-[oklch(0.955_0.025_var(--tile-hue))] dark:bg-[oklch(0.27_0.035_var(--tile-hue))]",
+				track ? "bg-black" : "bg-foreground/[0.05]",
 				className,
 			)}
 		>
@@ -147,25 +138,10 @@ function Tile({
 					name={peer.name}
 					image={peer.image}
 					className={cn(
-						"bg-background/70 text-foreground/80 shadow-sm ring-4 ring-background/40 dark:bg-background/40",
 						small ? "size-10 text-xs" : "size-14 text-base sm:size-16",
 						connecting && "opacity-60",
 					)}
 				/>
-			)}
-			{muted && (
-				<span
-					className={cn(
-						"absolute top-2 right-2 grid place-items-center rounded-full bg-destructive text-white shadow-sm",
-						small ? "size-5" : "size-6",
-					)}
-				>
-					<MicrophoneSlashIcon
-						weight="bold"
-						className={small ? "size-3" : "size-3.5"}
-					/>
-					<span className="sr-only">Muted</span>
-				</span>
 			)}
 			<div
 				className={cn(
@@ -173,9 +149,15 @@ function Tile({
 					small ? "px-1.5 text-[11px]" : "px-2 text-xs",
 					track
 						? "bg-black/55 text-white backdrop-blur-sm"
-						: "bg-background/75 text-foreground backdrop-blur-sm",
+						: "text-foreground/80",
 				)}
 			>
+				{muted && (
+					<>
+						<MicrophoneSlashIcon className="size-3.5 shrink-0" />
+						<span className="sr-only">Muted</span>
+					</>
+				)}
 				<span className="truncate">{label}</span>
 				{connecting && (
 					<span className="shrink-0 text-muted-foreground">· Connecting</span>

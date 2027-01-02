@@ -12,6 +12,7 @@ import { ScrollArea } from "#/components/ui/scroll-area.tsx";
 import { CommentComposer } from "#/features/composer/comment-composer.tsx";
 import { PostDetail, type Thread } from "#/features/feed/thread.tsx";
 import { api } from "#/lib/api.ts";
+import { cn } from "#/lib/utils.ts";
 
 const unavailableMessage = {
 	pending: "Loading post…",
@@ -108,6 +109,7 @@ export function PostView({
 				)}
 			</div>
 		);
+	const gutter = commentsOnly ? "px-1" : "px-[clamp(0.25rem,1.5vw,1rem)]";
 	const thread: Thread = {
 		workspace,
 		onDeleted,
@@ -143,11 +145,13 @@ export function PostView({
 					<section
 						ref={scroller}
 						aria-label="Post and comments"
-						className="ui-post-view"
+						className={cn("ui-post-view", commentsOnly && "pt-2")}
 					/>
 				}
 			>
-				<div className="mx-auto min-h-full w-full max-w-[46rem] px-[clamp(0.25rem,1.5vw,1rem)] pb-8">
+				<div
+					className={cn("mx-auto min-h-full w-full max-w-[46rem] pb-8", gutter)}
+				>
 					<PostDetail
 						entry={root}
 						source={source}
@@ -161,7 +165,7 @@ export function PostView({
 				className="ui-comment-bar absolute inset-x-0 bottom-0 z-20 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
 			>
 				<ProgressiveBlur className="absolute inset-x-0 -top-14 -z-10 h-20 -scale-y-100" />
-				<div className="mx-auto w-full max-w-[46rem] px-[clamp(0.25rem,1.5vw,1rem)]">
+				<div className={cn("mx-auto w-full max-w-[46rem]", gutter)}>
 					<div className="px-3 sm:px-4">
 						<CommentComposer
 							workspace={workspace}

@@ -4,5 +4,5 @@ import { isOnScreen } from "./use-activity.ts";
 
 export function alertNotification(notification: Notification) {
 	if (document.hasFocus() && isOnScreen(notification)) return;
-	playInOneTab("notification");
+	playInOneTab(notification.kind === "dm" ? "message" : "notification");
 }

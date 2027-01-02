@@ -22,9 +22,9 @@ import {
 	ShareFatIcon,
 	SmileyIcon,
 	TagIcon,
+	TownIcon,
 	TrendUpIcon,
 	UsersThreeIcon,
-	WaveformIcon,
 } from "#/components/icons.tsx";
 import { Logo } from "#/components/logo.tsx";
 import { ontologyEnabled } from "#/lib/feature-flags.ts";
@@ -414,7 +414,7 @@ function Channels() {
 						</span>
 						{name === "design" && (
 							<span className="ob-reveal ob-badge" style={cue(3200)}>
-								<WaveformIcon weight="bold" /> Town
+								<TownIcon weight="bold" /> Town
 							</span>
 						)}
 					</div>

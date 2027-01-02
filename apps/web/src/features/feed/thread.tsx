@@ -125,12 +125,14 @@ export function PostDetail({
 					"mx-3 [--indent:1.5rem] [--trunk:16px] sm:mx-4 sm:[--indent:2.75rem]",
 				)}
 			>
-				<h2 className="mb-5 flex items-center gap-2 text-sm font-medium">
-					<ChatCircleIcon className="size-[18px] text-muted-foreground" />
-					{count > 0
-						? `${count} ${count === 1 ? "comment" : "comments"}`
-						: "Comments"}
-				</h2>
+				{!commentsOnly && (
+					<h2 className="mb-5 flex items-center gap-2 text-sm font-medium">
+						<ChatCircleIcon className="size-[18px] text-muted-foreground" />
+						{count > 0
+							? `${count} ${count === 1 ? "comment" : "comments"}`
+							: "Comments"}
+					</h2>
+				)}
 				{entry.replies.length > 0 ? (
 					<div className="space-y-6">
 						{entry.replies.map((comment) => (

@@ -17,7 +17,7 @@ const initial = estimate(initialSize);
 	<div class="comparison">
 		<div class="headline">
 			<h2 id="pricing-title">One price for your whole team.</h2>
-			<p>Free for one person. Teams pay {dollars(monthlyPrice)} a month per workspace.</p>
+			<p>Free on your own. {dollars(monthlyPrice)} a month for a team workspace, however many people join.</p>
 		</div>
 		<div class="calculator">
 			<div class="controls">
@@ -38,8 +38,8 @@ const initial = estimate(initialSize);
 	</div>
 	<div class="self-host">
 		<div>
-			<h3>Free to self-host.</h3>
-			<p>Read the <a href={links.cloudflareSetup}>setup guide</a> or <a href={links.github}>view the source on GitHub</a>. Cloudflare fees may apply.</p>
+			<h3>Or host it yourself, free.</h3>
+			<p>Follow the <a href={links.cloudflareSetup}>setup guide</a> or <a href={links.github}>read the source on GitHub</a>. Cloudflare may charge for usage.</p>
 		</div>
 		<a class="button" href={links.cloudflareDeploy}>
 			<img src={cloudflare.src} alt="" width="26" height="13" />Deploy on Cloudflare
@@ -66,9 +66,9 @@ const initial = estimate(initialSize);
 </script>
 
 <style>
-	#pricing { max-width: 966px; margin-inline: auto; text-align: left; }
+	#pricing { text-align: left; }
 	.comparison { display: grid; grid-template-columns: 4fr 5fr; align-items: center; gap: clamp(44px, 7vw, 96px); }
-	.headline p { margin-top: 16px; font-size: 18px; line-height: 1.45; color: #656461; text-wrap: balance; }
+	.headline p { max-width: 24em; margin-top: 16px; font-size: 18px; line-height: 1.5; letter-spacing: -.014em; color: #656461; text-wrap: pretty; }
 	.controls, .product, .self-host, .self-host .button { display: flex; align-items: center; }
 	.controls { gap: 10px; font-size: 17px; font-weight: 520; }
 	.costs { display: grid; grid-template-columns: auto 1fr 4.8rem; align-items: center; gap: 20px 18px; margin-block: 24px; }
@@ -92,12 +92,12 @@ const initial = estimate(initialSize);
 		.bar { transition: transform var(--ui-dialog) var(--ui-ease-out); }
 	}
 	@media (max-width: 839px) {
-		#pricing { max-width: 520px; }
-		.comparison { grid-template-columns: minmax(0, 1fr); gap: 36px; }
-		.headline { text-align: center; }
-		.headline p { margin: 14px auto 0; font-size: 16px; }
-		.self-host { flex-direction: column; margin-top: 36px; text-align: center; padding: 24px 18px; gap: 18px; }
-		.self-host p { max-width: 320px; text-wrap: balance; }
+		.comparison { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+		.headline p { max-width: none; margin-top: 12px; font-size: 16px; }
+		.self-host { margin-top: 36px; padding: 24px; }
+	}
+	@media (max-width: 599px) {
+		.self-host { flex-direction: column; align-items: stretch; padding: 20px; gap: 20px; }
 	}
 	@media (max-width: 520px) {
 		.costs { grid-template-columns: auto 1fr 4rem; gap: 16px 12px; margin-block: 20px; }

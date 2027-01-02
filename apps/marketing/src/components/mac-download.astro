@@ -3,6 +3,7 @@ import { links } from "../links";
 ---
 <div class="actions">
 	<a href={links.signup} class="button">Get started</a>
+	<a href="/#pricing" class="button quiet phone">See pricing</a>
 	<div class="downloads">
 		<a href={links.macAppleSilicon} class="button quiet" aria-label="Download for Mac with Apple silicon">Download for Mac</a>
 		<details>
@@ -19,6 +20,7 @@ import { links } from "../links";
 	</div>
 </div>
 <style>
+	.phone { display: none; }
 	.downloads { position: relative; display: flex; }
 	.downloads .button.quiet { padding-right: 10px; border-radius: 24px 0 0 24px; }
 	summary { display: grid; place-items: center; height: 100%; padding: 0 14px 0 8px; border-radius: 0 24px 24px 0; background: var(--surface); cursor: pointer; }
@@ -28,9 +30,11 @@ import { links } from "../links";
 	@media (hover: hover) and (pointer: fine) {
 		summary:hover, details a:hover { background: var(--surface-hover); }
 	}
-	@media (max-width: 380px) {
-		.downloads .button.quiet { padding-right: 5px; }
-		summary { padding-inline: 5px 10px; }
+	@media (max-width: 599px) {
+		.actions { display: grid; grid-template-columns: repeat(2, minmax(0, 162px)); }
+		.button { padding-inline: 8px; }
+		.phone { display: inline-flex; }
+		.downloads { display: none; }
 	}
 </style>
 <script>

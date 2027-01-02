@@ -17,9 +17,11 @@ import {
 import { authClient } from "#/lib/auth-client.ts";
 import { inDesktopApp } from "#/lib/desktop.ts";
 
+const nameLogo = <Logo className="inline h-[0.9em] align-[-0.045em]" />;
+
 const copy = {
 	login: {
-		title: "Log in to TownSqr",
+		title: <>Log in to {nameLogo}</>,
 		email: "Log in with email",
 		submit: "Log in",
 		switch: "Don’t have an account?",
@@ -133,8 +135,14 @@ export function AuthForm({
 		);
 
 	const choosing = stage === "choose";
-	let title = choosing ? text.title : text.email;
-	if (invite && choosing) title = `Join ${invite.workspace} on TownSqr`;
+	const logoInTitle = choosing && (!signup || !!invite);
+	let title: React.ReactNode = choosing ? text.title : text.email;
+	if (invite && choosing)
+		title = (
+			<>
+				Join {invite.workspace} on {nameLogo}
+			</>
+		);
 	let description: string | undefined;
 	if (invite) description = inviteDescription(invite);
 	else if (inviteCode)
@@ -142,7 +150,7 @@ export function AuthForm({
 	return (
 		<CenteredStep
 			key={stage}
-			brand={<Logo />}
+			brand={logoInTitle ? undefined : <Logo />}
 			title={title}
 			description={description}
 			footer={

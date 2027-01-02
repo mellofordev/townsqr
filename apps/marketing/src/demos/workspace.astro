@@ -27,7 +27,7 @@ const comments = [
 		<div class="window">
 			<div class="sidebar">
 				<div class="tools"><i></i><Icon name="panel" /></div>
-				<div class="workspace"><img src="/logo.webp" alt="" width="23" height="23" />Northwind</div>
+				<div class="workspace"><b>N</b>Northwind</div>
 				<div class="new-post"><Icon name="edit" />New post</div>
 				{links.map(([icon, label]) => <div><Icon name={icon} />{label}</div>)}
 				<small>Channels<Icon name="plus" /></small>
@@ -114,6 +114,7 @@ const comments = [
 	.sidebar .tools, small { justify-content: space-between; }
 	.tools i { width: 10px; height: 10px; border-radius: 50%; background: #ff6059; box-shadow: 16px 0 #ffbd44, 32px 0 #28c840; }
 	.sidebar .workspace { height: 40px; font-weight: 620; color: #242422; font-size: 15px; }
+	.workspace b { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 6px; background: #0001; font-size: 11px; }
 	.new-post { margin: 9px 0 12px; background: #fff; color: #232322; box-shadow: 0 0 0 1px #0001, 0 2px 4px #0001; }
 	small { margin-top: 12px; color: #868481; font-size: 12px; }
 	.current { background: #0000000d; color: #181817; font-weight: 550; }

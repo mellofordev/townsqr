@@ -222,66 +222,32 @@ const patch = "I restored the 15-second timeout. Ready to ship.";
 		.window { grid-template-columns: 190px minmax(0, 1fr); }
 		:global(.illustration):has(.desktop) { --control-x: 5px; }
 	}
-	@media (max-width: 767px) {
-		:global(.illustration):has(.desktop) { margin-inline: -4px; --control-y: auto; --control-x: 9px; }
-		:global(.illustration):has(.desktop) > :global(button) { top: 8px; }
-		.desktop {
-			--inset: clamp(26px, 27vw - 51px, 88px);
-			padding: 46px 0 0 var(--inset);
-			border-radius: 14px;
-		}
-		/* Center the painted bench in the strip beside the window. */
-		.desktop :global(.painting) { left: calc(var(--inset) / 2); width: auto; max-width: none; translate: -9.6% 0; }
-		.window {
-			grid-template-columns: clamp(87px, 23vw, 142px) minmax(0, 1fr);
-			min-height: 0;
-			border-radius: 10px 0 0;
-			font-size: clamp(9px, 2.45vw, 11.5px);
-			letter-spacing: -.02em;
-		}
-		.sidebar { padding: 0 4px 6px; gap: 1px; }
-		.sidebar::before {
-			content: "";
-			width: 8px;
-			height: 8px;
-			margin: 11px 0 6px 6px;
-			border-radius: 50%;
-			background: #ff5f57;
-			box-shadow: 13px 0 #febc2e, 26px 0 #28c840;
-		}
-		.sidebar > * { gap: 4px; padding-inline: 4px; border-radius: 4px; }
-		.sidebar :global(.icon) { width: 1.22em; }
-		.workspace { height: 2.8em; }
-		.workspace b { width: 1.8em; height: 1.8em; font-size: .82em; border-radius: 3px; }
-		.workspace svg, .channels::before { display: none; }
-		.new { height: 2.25em; margin-bottom: 6px; }
-		.nav-item { height: 2.2em; }
-		.nav-item:has(~ .channels) { margin-bottom: 0; }
-		.count { font-size: .7em; width: 1.65em; height: 1.65em; line-height: 1.65; }
-		.channels { margin-top: 7px; height: 2.3em; font-size: .92em; }
-		.profile { height: 22px; }
-		.profile :global(.avatar) { max-width: 18px; max-height: 18px; }
-		.profile :global(.avatar)::after { width: 6px; height: 6px; box-shadow: 0 0 0 1px var(--workspace); }
-		.feed { margin: 4px 0 0 1px; border-radius: 7px 0 0; }
-		.bar { height: 2.9em; padding-inline: 9px; gap: 8px; font-size: clamp(11.5px, 2.8vw, 14px); }
-		.bar :global(.icon) { width: 1.12em; }
-		.bar :global(.icon:first-child) { width: 1.2em; margin-right: -5px; }
-		.members :global(.avatar) { max-width: 16px; max-height: 16px; box-shadow: 0 0 0 1px white; }
-		.thread { width: calc(100% - 20px); padding-block: 12px; font-size: clamp(11px, 2.8vw, 13px); line-height: 1.35; }
-		.message { grid-template-columns: 1.75em minmax(0, 1fr); gap: 6px; }
-		.message > :global(.avatar) { max-width: 1.75em; max-height: 1.75em; }
-		.message + .message { margin-top: .85em; }
-		.post { padding-bottom: .75em; font-size: inherit; }
-		.byline { gap: 6px; font-size: inherit; }
-		time { font-size: .82em; }
-		p { margin-top: 2px; }
-		.patch { padding: 4px 6px; gap: 4px; margin-top: 5px; font-size: .9em; }
-		.patch :global(.icon) { width: 12px; }
+	@container (max-width: 400px) {
 		.full { display: none; }
 		.brief { display: revert; }
 	}
-	@media (max-width: 359px) {
-		.desktop { --inset: 16px; }
-		.desktop :global(.painting) { left: 0; translate: none; }
+	@media (max-width: 767px) {
+		:global(.illustration):has(.desktop) { --control-y: auto; --control-x: 8px; }
+		:global(.illustration):has(.desktop) > :global(button) { top: 8px; }
+		.desktop { padding: 48px 0 0 clamp(24px, 11vw, 88px); border-radius: 16px; }
+		.window { grid-template-columns: minmax(0, 1fr); min-height: 0; border-radius: 12px 0 0; }
+		.sidebar { display: none; }
+		.window::before {
+			content: "";
+			width: 9px;
+			height: 9px;
+			margin: 12px 0 3px 15px;
+			border-radius: 50%;
+			background: #ff5f57;
+			box-shadow: 15px 0 #febc2e, 30px 0 #28c840;
+		}
+		.feed { margin: 8px 0 0; border-radius: 0; box-shadow: 0 -1px #0001; }
+		.bar { height: 44px; padding-inline: 14px; gap: 11px; }
+		.thread { width: calc(100% - 28px); padding-block: 16px 20px; font-size: 14px; line-height: 1.42; }
+		.message { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
+		.message > :global(.avatar) { max-width: 28px; max-height: 28px; }
+		.message + .message { margin-top: 13px; }
+		.post { padding-bottom: 13px; font-size: inherit; }
+		p { margin-top: 1px; }
 	}
 </style>

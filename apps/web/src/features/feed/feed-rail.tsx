@@ -4,17 +4,19 @@ import { notificationsOptions } from "@townsqr/client/notifications";
 import type { Notification } from "@townsqr/contract/notifications";
 import type { Conversation } from "@townsqr/contract/posts";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { Avatar } from "#/components/avatar.tsx";
-import { WaveformIcon } from "#/components/icons.tsx";
+import { TownIcon } from "#/components/icons.tsx";
 import {
 	destination,
 	KindBadge,
 	summary,
 } from "#/features/activity/activity-list.tsx";
 import { PostTime } from "#/features/feed/post-time.tsx";
+import { CallContext } from "#/features/town/use-call.ts";
 import { api } from "#/lib/api.ts";
 import { channelLink, postLink } from "#/lib/links.ts";
+import { cn } from "#/lib/utils.ts";
 import { useNow } from "#/store/clock.ts";
 
 const hour = 60 * 60 * 1000;
@@ -72,6 +74,8 @@ function Summary({
 	);
 	const towns = recent.filter((entry) => entry.town).length;
 	const live = entries.find((entry) => entry.town?.status === "live");
+	const call = useContext(CallContext);
+	const joined = !!live && call?.channel?.id === live.channelId;
 	const activity = new Map<string, number>();
 	for (const entry of recent)
 		activity.set(
@@ -97,16 +101,25 @@ function Summary({
 				/>
 				<Stat value={towns} label={plural(towns, "Town", "Towns")} />
 			</div>
-			{live && (
+			{live && liveChannel && (
 				<Link
 					{...postLink(workspace.slug, null, live.id)}
-					className="ui-row mt-4 flex items-center gap-2.5 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-700 outline-none hover:bg-emerald-500/15 focus-visible:ring-2 focus-visible:ring-ring/50 dark:text-emerald-400"
+					className="ui-row mt-4 flex items-center gap-2.5 rounded-lg bg-foreground/[0.04] px-3 py-2 text-sm font-medium outline-none hover:bg-foreground/[0.07] focus-visible:ring-2 focus-visible:ring-ring/50"
 				>
-					<WaveformIcon className="size-4 shrink-0" />
+					<TownIcon className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
 					<span className="min-w-0 flex-1 truncate">
-						Town live{liveChannel ? ` in #${liveChannel.name}` : ""}
+						{joined ? "You’re in" : "Town live in"} #{liveChannel.name}
 					</span>
-					<span className="shrink-0 text-xs">Join</span>
+					<span
+						className={cn(
+							"shrink-0 text-xs",
+							joined
+								? "text-muted-foreground"
+								: "text-emerald-700 dark:text-emerald-400",
+						)}
+					>
+						{joined ? "Open" : "Join"}
+					</span>
 				</Link>
 			)}
 			{!channel && active.length > 0 && (

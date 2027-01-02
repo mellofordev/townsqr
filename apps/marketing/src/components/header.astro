@@ -1,19 +1,77 @@
 ---
 import { links } from "../links";
 import Logo from "./logo.astro";
+
+const sections = [
+	["Agents", "/#agents"],
+	["Ontology", "/#ontology"],
+	["Switch from Slack", "/#switch"],
+	["Pricing", "/#pricing"],
+];
 ---
 <header class="top">
-	<nav class="wrap">
-		<div>
-			<a href="/#agents">Agents</a>
-			<a href="/#ontology">Ontology</a>
-			<a href="/#switch">Switch from Slack</a>
+	<nav class="wrap" aria-label="Main">
+		<div class="wide">
+			{sections.map(([label, href]) => <a href={href}>{label}</a>)}
 		</div>
-		<a href="/" class="brand" aria-label="TownSqr home"><Logo height={20} /></a>
+		<a href="/" class="brand" aria-label="TownSqr home"><Logo height={15} /></a>
 		<div>
-			<a href="/download/" class="max-md:hidden">Download</a>
-			<a href={links.login}>Sign in</a>
+			<a href="/download/" class="wide">Download</a>
+			<a href={links.login} class="wide">Sign in</a>
 			<a href={links.signup} class="button">Get started</a>
+			<button type="button" class="menu-toggle" popovertarget="menu" aria-label="Menu">
+				<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16" /><path d="M2 10h16" /><path d="M2 15h16" /></svg>
+			</button>
 		</div>
 	</nav>
+	<div id="menu" popover>
+		<nav aria-label="Menu">
+			{[...sections, ["Download", "/download/"]].map(([label, href]) => <a href={href}>{label}</a>)}
+		</nav>
+		<div>
+			<a href={links.signup} class="button">Get started</a>
+			<a href={links.login} class="button quiet">Sign in</a>
+		</div>
+	</div>
 </header>
+<script>
+	const menu = document.querySelector<HTMLElement>("#menu");
+	menu?.addEventListener("click", (event) => {
+		if (event.target instanceof Element && event.target.closest("a")) menu.hidePopover();
+	});
+</script>
+<style>
+	.menu-toggle, #menu { display: none; }
+	@media (max-width: 839px) {
+		.top .wrap .wide { display: none; }
+		.menu-toggle { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; cursor: pointer; }
+		.menu-toggle path { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; transform-origin: center; }
+		.top:has(#menu:popover-open) .menu-toggle path:nth-child(1) { transform: translateY(5px) rotate(45deg); }
+		.top:has(#menu:popover-open) .menu-toggle path:nth-child(2) { opacity: 0; }
+		.top:has(#menu:popover-open) .menu-toggle path:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+		#menu:popover-open {
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			position: fixed;
+			inset: 64px 0 0;
+			width: auto;
+			height: auto;
+			max-width: none;
+			max-height: none;
+			margin: 0;
+			padding: 0;
+			border: 0;
+			overflow-y: auto;
+			background: #fff;
+			color: var(--ink);
+		}
+		#menu nav { padding: 12px var(--gutter); }
+		#menu nav a { display: block; padding-block: 6px; font-size: 30px; font-weight: 600; line-height: 34px; letter-spacing: -.035em; }
+		#menu div { display: grid; gap: 8px; padding: 16px var(--gutter) max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+		:global(html:has(#menu:popover-open)) { overflow: hidden; }
+		@media (prefers-reduced-motion: no-preference) {
+			.menu-toggle path { transition: transform var(--ui-press) var(--ui-ease-out), opacity var(--ui-press) ease; }
+		}
+	}
+</style>

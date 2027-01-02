@@ -5,7 +5,7 @@ import {
 	MicrophoneIcon,
 	MicrophoneSlashIcon,
 	MonitorArrowUpIcon,
-	PhoneDisconnectIcon,
+	PhoneIcon,
 	SpeakerHighIcon,
 	VideoCameraIcon,
 	VideoCameraSlashIcon,
@@ -32,6 +32,7 @@ export function Control({
 	onClick,
 	tone = "idle",
 	size = "md",
+	quiet = false,
 	disabled,
 	className,
 }: {
@@ -40,6 +41,7 @@ export function Control({
 	onClick: () => void;
 	tone?: "idle" | "on" | "alert";
 	size?: Size;
+	quiet?: boolean;
 	disabled?: boolean;
 	className?: string;
 }) {
@@ -56,11 +58,14 @@ export function Control({
 							"rounded-full",
 							sizes[size],
 							tone === "idle" &&
-								"bg-foreground/[0.06] hover:bg-foreground/[0.1]",
+								(quiet
+									? "text-muted-foreground"
+									: "bg-foreground/[0.06] hover:bg-foreground/[0.1]"),
 							tone === "on" &&
 								"bg-foreground text-background hover:bg-foreground/85 hover:text-background",
 							tone === "alert" &&
-								"bg-destructive/12 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20",
+								"text-destructive hover:bg-destructive/15 hover:text-destructive",
+							tone === "alert" && !quiet && "bg-destructive/10",
 							className,
 						)}
 						onClick={onClick}
@@ -74,19 +79,24 @@ export function Control({
 	);
 }
 
-export function MuteControl({ call, size }: { call: Call; size?: Size }) {
+export function MuteControl({
+	call,
+	size,
+	quiet,
+}: {
+	call: Call;
+	size?: Size;
+	quiet?: boolean;
+}) {
 	return (
 		<Control
 			label={call.muted ? "Unmute" : "Mute"}
 			tone={call.muted ? "alert" : "idle"}
 			size={size}
+			quiet={quiet}
 			onClick={call.toggleMute}
 		>
-			{call.muted ? (
-				<MicrophoneSlashIcon weight="bold" />
-			) : (
-				<MicrophoneIcon weight="bold" />
-			)}
+			{call.muted ? <MicrophoneSlashIcon /> : <MicrophoneIcon />}
 		</Control>
 	);
 }
@@ -105,11 +115,7 @@ export function MediaControls({ call }: { call: Call }) {
 				disabled={call.video?.pending.has("camera")}
 				onClick={() => void call.toggleVideo("camera")}
 			>
-				{camera ? (
-					<VideoCameraIcon weight="fill" />
-				) : (
-					<VideoCameraSlashIcon weight="bold" />
-				)}
+				{camera ? <VideoCameraIcon /> : <VideoCameraSlashIcon />}
 			</Control>
 			{canShare && (
 				<Control
@@ -118,7 +124,7 @@ export function MediaControls({ call }: { call: Call }) {
 					disabled={call.video?.pending.has("screen")}
 					onClick={() => void call.toggleVideo("screen")}
 				>
-					<MonitorArrowUpIcon weight={screen ? "fill" : "bold"} />
+					<MonitorArrowUpIcon />
 				</Control>
 			)}
 		</>
@@ -131,7 +137,7 @@ export function ExpandControl({ call }: { call: Call }) {
 		<Control
 			label={label}
 			size="sm"
-			className="bg-transparent text-muted-foreground hover:text-foreground"
+			quiet
 			onClick={() => call.setExpanded(!call.expanded)}
 		>
 			{call.expanded ? <ArrowsInIcon /> : <ArrowsOutIcon />}
@@ -148,19 +154,31 @@ export function LeaveControl({
 	compact?: boolean;
 	className?: string;
 }) {
+	const icon = <PhoneIcon weight="fill" className="rotate-[135deg]" />;
+	if (compact)
+		return (
+			<Control
+				label="Leave Town"
+				size="sm"
+				quiet
+				className="hover:bg-destructive/15 hover:text-destructive"
+				onClick={call.leave}
+			>
+				{icon}
+			</Control>
+		);
 	return (
 		<Button
-			variant="destructive"
+			variant="ghost"
 			aria-label="Leave Town"
 			onClick={call.leave}
 			className={cn(
-				"rounded-full bg-destructive text-white hover:bg-destructive/90 hover:text-white dark:bg-destructive dark:hover:bg-destructive/90 [&_svg]:size-4.5",
-				compact ? "size-8 p-0" : "h-10 px-4",
+				"h-10 bg-red-600 px-4 text-white hover:bg-red-700 hover:text-white",
 				className,
 			)}
 		>
-			<PhoneDisconnectIcon weight="fill" />
-			{!compact && <span>Leave</span>}
+			{icon}
+			Leave
 		</Button>
 	);
 }
@@ -172,34 +190,6 @@ export function AudioPrompt({ call }: { call: Call }) {
 			<SpeakerHighIcon />
 			Your browser paused audio. Tap to hear the Town.
 		</Button>
-	);
-}
-
-export function LiveDot({ className }: { className?: string }) {
-	return (
-		<span
-			className={cn(
-				"ui-live-dot size-2 shrink-0 rounded-full bg-emerald-500",
-				className,
-			)}
-		/>
-	);
-}
-
-export function TownBars({ className }: { className?: string }) {
-	return (
-		<span
-			aria-hidden="true"
-			className={cn(
-				"ui-town-bars flex h-4 items-end gap-[3px] text-emerald-600 dark:text-emerald-400",
-				className,
-			)}
-		>
-			<span className="h-full w-[3px] rounded-full bg-current" />
-			<span className="h-full w-[3px] rounded-full bg-current" />
-			<span className="h-full w-[3px] rounded-full bg-current" />
-			<span className="h-full w-[3px] rounded-full bg-current" />
-		</span>
 	);
 }
 
