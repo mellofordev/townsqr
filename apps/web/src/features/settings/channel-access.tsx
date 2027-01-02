@@ -1,3 +1,4 @@
+import { memberDetail } from "@townsqr/client/agents";
 import type { ChannelAccessData as Access } from "@townsqr/contract/access";
 import type { Channel, Workspace } from "@townsqr/contract/workspace";
 import { useState } from "react";
@@ -9,6 +10,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { RadioGroupItem } from "#/components/ui/radio-group.tsx";
 import { useChannelAccess } from "#/features/settings/use-access.ts";
 import { SettingsGroup } from "./layout.tsx";
+import { MemberDetail } from "./member-detail.tsx";
 
 const accessOptions = [
 	{
@@ -89,7 +91,9 @@ function useAccessDraft({ access, save }: EditorProps) {
 		(m) => m.automatic || ids.has(m.id),
 	).length;
 	const matches = access.members.filter((m) =>
-		`${m.name} ${m.email}`.toLowerCase().includes(filter.trim().toLowerCase()),
+		`${m.name} ${memberDetail(m)}`
+			.toLowerCase()
+			.includes(filter.trim().toLowerCase()),
 	);
 	function selectMember(member: Access["members"][number], checked: boolean) {
 		const next = new Map(edits);
@@ -202,11 +206,11 @@ function AccessForm({ access, save }: EditorProps) {
 									key={m.id}
 									className="flex items-center gap-3 py-2.5 pr-1 has-enabled:cursor-pointer"
 								>
-									<Avatar name={m.name} image={m.image} />
+									<Avatar name={m.name} image={m.image} agent={m.agent?.kind} />
 									<span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
 										<span className="block font-medium">{m.name}</span>
 										<span className="block text-xs text-muted-foreground">
-											{m.email}
+											<MemberDetail member={m} />
 										</span>
 									</span>
 									{m.automatic && (

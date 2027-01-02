@@ -24,6 +24,7 @@ import { Route as WorkspaceActivityRouteImport } from './routes/$workspace/activ
 import { Route as WorkspaceFeedRouteRouteImport } from './routes/$workspace/_feed/route'
 import { Route as WorkspaceFeedIndexRouteImport } from './routes/$workspace/_feed/index'
 import { Route as WorkspaceSettingsWorkspaceRouteImport } from './routes/$workspace/settings/workspace'
+import { Route as WorkspaceSettingsAgentsRouteImport } from './routes/$workspace/settings/agents'
 import { Route as WorkspaceOntologyChar123NodeIdChar125RouteImport } from './routes/$workspace/ontology.{-$nodeId}'
 import { Route as WorkspaceDmChar123MemberIdChar125RouteImport } from './routes/$workspace/dm.{-$memberId}'
 import { Route as WorkspaceChannelsChannelSlugRouteRouteImport } from './routes/$workspace/channels/$channelSlug/route'
@@ -109,6 +110,11 @@ const WorkspaceSettingsWorkspaceRoute =
     path: '/settings/workspace',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
+const WorkspaceSettingsAgentsRoute = WorkspaceSettingsAgentsRouteImport.update({
+  id: '/settings/agents',
+  path: '/settings/agents',
+  getParentRoute: () => WorkspaceRouteRoute,
+} as any)
 const WorkspaceOntologyChar123NodeIdChar125Route =
   WorkspaceOntologyChar123NodeIdChar125RouteImport.update({
     id: '/ontology/{-$nodeId}',
@@ -174,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/$workspace/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
   '/$workspace/ontology/{-$nodeId}': typeof WorkspaceOntologyChar123NodeIdChar125Route
+  '/$workspace/settings/agents': typeof WorkspaceSettingsAgentsRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/': typeof WorkspaceFeedIndexRoute
   '/$workspace/posts/$postId': typeof WorkspaceFeedPostsPostIdRoute
@@ -197,6 +204,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingIndexRoute
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
   '/$workspace/ontology/{-$nodeId}': typeof WorkspaceOntologyChar123NodeIdChar125Route
+  '/$workspace/settings/agents': typeof WorkspaceSettingsAgentsRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/posts/$postId': typeof WorkspaceFeedPostsPostIdRoute
   '/$workspace/settings/account/{-$section}': typeof WorkspaceSettingsAccountChar123SectionChar125Route
@@ -222,6 +230,7 @@ export interface FileRoutesById {
   '/$workspace/channels/$channelSlug': typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
   '/$workspace/dm/{-$memberId}': typeof WorkspaceDmChar123MemberIdChar125Route
   '/$workspace/ontology/{-$nodeId}': typeof WorkspaceOntologyChar123NodeIdChar125Route
+  '/$workspace/settings/agents': typeof WorkspaceSettingsAgentsRoute
   '/$workspace/settings/workspace': typeof WorkspaceSettingsWorkspaceRoute
   '/$workspace/_feed/': typeof WorkspaceFeedIndexRoute
   '/$workspace/_feed/posts/$postId': typeof WorkspaceFeedPostsPostIdRoute
@@ -248,6 +257,7 @@ export interface FileRouteTypes {
     | '/$workspace/channels/$channelSlug'
     | '/$workspace/dm/{-$memberId}'
     | '/$workspace/ontology/{-$nodeId}'
+    | '/$workspace/settings/agents'
     | '/$workspace/settings/workspace'
     | '/$workspace/'
     | '/$workspace/posts/$postId'
@@ -271,6 +281,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/$workspace/dm/{-$memberId}'
     | '/$workspace/ontology/{-$nodeId}'
+    | '/$workspace/settings/agents'
     | '/$workspace/settings/workspace'
     | '/$workspace/posts/$postId'
     | '/$workspace/settings/account/{-$section}'
@@ -295,6 +306,7 @@ export interface FileRouteTypes {
     | '/$workspace/channels/$channelSlug'
     | '/$workspace/dm/{-$memberId}'
     | '/$workspace/ontology/{-$nodeId}'
+    | '/$workspace/settings/agents'
     | '/$workspace/settings/workspace'
     | '/$workspace/_feed/'
     | '/$workspace/_feed/posts/$postId'
@@ -424,6 +436,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceSettingsWorkspaceRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
+    '/$workspace/settings/agents': {
+      id: '/$workspace/settings/agents'
+      path: '/settings/agents'
+      fullPath: '/$workspace/settings/agents'
+      preLoaderRoute: typeof WorkspaceSettingsAgentsRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/$workspace/ontology/{-$nodeId}': {
       id: '/$workspace/ontology/{-$nodeId}'
       path: '/ontology/{-$nodeId}'
@@ -521,6 +540,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceChannelsChannelSlugRouteRoute: typeof WorkspaceChannelsChannelSlugRouteRouteWithChildren
   WorkspaceDmChar123MemberIdChar125Route: typeof WorkspaceDmChar123MemberIdChar125Route
   WorkspaceOntologyChar123NodeIdChar125Route: typeof WorkspaceOntologyChar123NodeIdChar125Route
+  WorkspaceSettingsAgentsRoute: typeof WorkspaceSettingsAgentsRoute
   WorkspaceSettingsWorkspaceRoute: typeof WorkspaceSettingsWorkspaceRoute
   WorkspaceSettingsAccountChar123SectionChar125Route: typeof WorkspaceSettingsAccountChar123SectionChar125Route
   WorkspaceSettingsChannelsChannelSlugChar123SectionChar125Route: typeof WorkspaceSettingsChannelsChannelSlugChar123SectionChar125Route
@@ -536,6 +556,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
     WorkspaceDmChar123MemberIdChar125Route,
   WorkspaceOntologyChar123NodeIdChar125Route:
     WorkspaceOntologyChar123NodeIdChar125Route,
+  WorkspaceSettingsAgentsRoute: WorkspaceSettingsAgentsRoute,
   WorkspaceSettingsWorkspaceRoute: WorkspaceSettingsWorkspaceRoute,
   WorkspaceSettingsAccountChar123SectionChar125Route:
     WorkspaceSettingsAccountChar123SectionChar125Route,

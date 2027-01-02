@@ -6,6 +6,7 @@ import gathering from "../assets/paintings/gathering.webp";
 import letter from "../assets/paintings/letter.webp";
 import slope from "../assets/paintings/slope.webp";
 import Icon from "../components/icon.astro";
+import Logo from "../components/logo.astro";
 import Illustration from "./illustration.astro";
 
 const cards = [
@@ -34,7 +35,7 @@ const signups = [
 					<div class="preview">
 						{id === "import" && (
 							<>
-								<div class="row"><b>Slack</b><Icon name="arrow" /><img src="/logo.webp" width="17" height="17" alt="" /><b>TownSqr</b></div>
+								<div class="row"><b>Slack</b><Icon name="arrow" /><Logo height={12} /></div>
 								{["general", "design", "engineering"].map((channel, i) => (
 									<div class="row">
 										<Icon name="channel" />{channel}

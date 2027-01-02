@@ -21,6 +21,12 @@ import {
 	workspaceAccess,
 } from "./access.ts";
 import {
+	agentPhotoChange,
+	agentRename,
+	createdAgent,
+	newAgent,
+} from "./agents.ts";
+import {
 	contact,
 	directHistory,
 	directHistoryInput,
@@ -119,6 +125,12 @@ export const contract = {
 		revokeInvitation: oc.input(invitationTarget).output(z.void()),
 		changeSharedInvite: oc.input(sharedInviteChange).output(z.void()),
 		changeRole: oc.input(memberRoleChange).output(z.void()),
+		remove: oc.input(memberTarget).output(z.void()),
+	},
+	agents: {
+		create: oc.input(newAgent).output(createdAgent),
+		rename: oc.input(agentRename).output(z.void()),
+		setPhoto: oc.input(agentPhotoChange).output(z.void()),
 		remove: oc.input(memberTarget).output(z.void()),
 	},
 	channels: {

@@ -1,6 +1,7 @@
 // Stable codes every client can branch on. Messages are for people.
 export const errorCodes = [
 	"ACCOUNT_OWNS_WORKSPACES",
+	"AGENT_NAME_TAKEN",
 	"AUTH_REQUIRED",
 	"BAD_REQUEST",
 	"CHANNEL_ACCESS_CONFLICT",

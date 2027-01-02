@@ -3,6 +3,7 @@ import {
 	directMessageOptions,
 	inboxOptions,
 } from "@townsqr/client/direct-messages";
+import { PoweredBy } from "#/components/agent-logo.tsx";
 import { Avatar } from "#/components/avatar.tsx";
 import { ArrowLeftIcon } from "#/components/icons.tsx";
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
@@ -114,8 +115,19 @@ function DirectMessages() {
 							</Link>
 							{current && (
 								<h2 className="flex min-w-0 items-center gap-2 px-1 text-md font-medium">
-									<Avatar name={current.name} image={current.image} small />
+									<Avatar
+										name={current.name}
+										image={current.image}
+										agent={current.agent?.kind}
+										small
+									/>
 									<span className="truncate">{label(current)}</span>
+									{current.agent && (
+										<PoweredBy
+											kind={current.agent.kind}
+											className="text-sm font-normal"
+										/>
+									)}
 								</h2>
 							)}
 						</>

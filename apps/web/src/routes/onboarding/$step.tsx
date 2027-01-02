@@ -14,6 +14,7 @@ import { LogoIntro } from "#/features/onboarding/intro.tsx";
 import { Scenes } from "#/features/onboarding/scenes.tsx";
 import "#/features/onboarding/onboarding.css";
 import {
+	AgentsStep,
 	AppearanceStep,
 	ChannelsStep,
 	InviteStep,
@@ -113,6 +114,9 @@ function Onboarding() {
 							}
 							onNext={next}
 						/>
+					)}
+					{step === "agents" && (
+						<AgentsStep workspace={workspace} onNext={next} />
 					)}
 					{step === "channels" && (
 						<ChannelsStep workspace={workspace} onNext={next} />

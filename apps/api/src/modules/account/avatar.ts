@@ -1,3 +1,4 @@
+import type { avatarChange } from "@townsqr/contract/session";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -15,53 +16,85 @@ import {
 } from "#/modules/storage/thumbnail.ts";
 import { activeMemberships } from "#/modules/workspaces/membership.ts";
 
-export async function saveAvatar(
-	ctx: RequestContext,
-	change: { remove: true } | { photo: File },
-) {
-	const { user: me } = requireSession(ctx);
-	const bucket = ctx.env.ATTACHMENTS;
-	if (!bucket)
+function photoStorage(ctx: RequestContext) {
+	if (!ctx.env.ATTACHMENTS)
 		throw appError(
 			"STORAGE_UNAVAILABLE",
 			503,
 			"Profile picture storage is unavailable.",
 		);
-	let bytes = null;
-	if ("photo" in change) {
-		bytes = new Uint8Array(await change.photo.arrayBuffer());
-		if (
-			bytes[0] !== 255 ||
-			bytes[1] !== 216 ||
-			bytes[2] !== 255 ||
-			bytes.at(-2) !== 255 ||
-			bytes.at(-1) !== 217
-		)
-			throw appError("BAD_REQUEST", 400, "Expected a JPEG thumbnail.");
-	}
+	return ctx.env.ATTACHMENTS;
+}
 
+async function jpegBytes(photo: File) {
+	const bytes = new Uint8Array(await photo.arrayBuffer());
+	if (
+		bytes[0] !== 255 ||
+		bytes[1] !== 216 ||
+		bytes[2] !== 255 ||
+		bytes.at(-2) !== 255 ||
+		bytes.at(-1) !== 217
+	)
+		throw appError("BAD_REQUEST", 400, "Expected a JPEG thumbnail.");
+	return bytes;
+}
+
+export const photoPrefix = (userId: string) => `avatars/${userId}`;
+const imageFor = (photo: string | null) =>
+	photo ? avatarPrefix + photo : null;
+
+// Stores the picture for a user that `insert` is about to create with it.
+export async function storeFirstPhoto(
+	ctx: RequestContext,
+	userId: string,
+	photo: File,
+	insert: (image: string | null) => Promise<void>,
+) {
 	await replaceThumbnail({
-		bucket,
-		prefix: `avatars/${me.id}`,
-		previous: avatarRevision(me.image),
-		bytes,
-		commit: async (photo) => {
+		bucket: photoStorage(ctx),
+		prefix: photoPrefix(userId),
+		bytes: await jpegBytes(photo),
+		commit: async (revision) => {
+			await insert(imageFor(revision));
+			return true;
+		},
+	});
+}
+
+export async function replacePhoto(
+	ctx: RequestContext,
+	person: { id: string; image?: string | null },
+	change: z.infer<typeof avatarChange>,
+) {
+	await replaceThumbnail({
+		bucket: photoStorage(ctx),
+		prefix: photoPrefix(person.id),
+		previous: avatarRevision(person.image),
+		bytes: "photo" in change ? await jpegBytes(change.photo) : null,
+		commit: async (revision) => {
 			const [updated] = await ctx.core
 				.update(user)
-				.set({
-					image: photo ? avatarPrefix + photo : null,
-					updatedAt: new Date(),
-				})
+				.set({ image: imageFor(revision), updatedAt: new Date() })
 				.where(
 					and(
-						eq(user.id, me.id),
-						me.image == null ? isNull(user.image) : eq(user.image, me.image),
+						eq(user.id, person.id),
+						person.image == null
+							? isNull(user.image)
+							: eq(user.image, person.image),
 					),
 				)
 				.returning({ id: user.id });
 			return !!updated;
 		},
 	});
+}
+
+export async function saveAvatar(
+	ctx: RequestContext,
+	change: z.infer<typeof avatarChange>,
+) {
+	const { user: me } = requireSession(ctx);
+	await replacePhoto(ctx, me, change);
 	const workspaces = await activeMemberships(ctx.core, me.id);
 	await Promise.all(
 		workspaces.map((workspace) => workspaceChanged(ctx.env, workspace.id)),
@@ -109,7 +142,7 @@ export async function serveAvatar(request: Request) {
 
 	return readThumbnail(
 		ctx.env.ATTACHMENTS,
-		`avatars/${owner}/${photo}`,
+		`${photoPrefix(owner)}/${photo}`,
 		"image/jpeg",
 	);
 }

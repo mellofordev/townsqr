@@ -39,7 +39,7 @@ export function RingControl({
 	const directory = useQuery(workspacePeopleOptions(api, workspace));
 	const here = new Set(call.peers.map((peer) => peer.memberId));
 	const away = (directory.data ?? []).filter(
-		(person) => !here.has(person.memberId),
+		(person) => !person.agent && !here.has(person.memberId),
 	);
 	const ring = useMutation({
 		mutationFn: (memberIds?: string[]) => {

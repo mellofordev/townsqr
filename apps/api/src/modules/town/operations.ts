@@ -1,7 +1,7 @@
 import type { ContractInputs } from "@townsqr/contract/contract";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { appError } from "#/core/errors.ts";
-import { organizationMember } from "#/db/schema/core.ts";
+import { organizationMember, user } from "#/db/schema/core.ts";
 import {
 	notification,
 	notificationPreference,
@@ -19,8 +19,8 @@ type Inputs = ContractInputs["town"];
 
 const ringCooldown = 30_000;
 
-// Only someone in the Town can ring. Members already in it, who muted the
-// channel, who can't read it or who were rung moments ago are skipped.
+// Only someone in the Town can ring. Agents and members already in it, who
+// muted the channel, who can't read it or who were rung moments ago are skipped.
 async function ring(scope: WorkspaceScope, data: Inputs["ring"]) {
 	const { db, core, workspace } = scope;
 	const town = db
@@ -44,9 +44,11 @@ async function ring(scope: WorkspaceScope, data: Inputs["ring"]) {
 			memberRole: organizationMember.role,
 		})
 		.from(organizationMember)
+		.innerJoin(user, eq(user.id, organizationMember.userId))
 		.where(
 			and(
 				eq(organizationMember.organizationId, workspace.id),
+				isNull(user.agentKind),
 				data.memberIds
 					? sql`${organizationMember.id} in (select value from json_each(${JSON.stringify(data.memberIds)}))`
 					: undefined,

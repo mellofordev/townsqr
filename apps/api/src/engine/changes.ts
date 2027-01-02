@@ -235,8 +235,8 @@ export function present(
 ): Change {
 	switch (change.kind) {
 		case "post.created": {
-			const { authorMemberId, town, ...post } = change.post;
-			const isAuthor = authorMemberId === viewer.memberId;
+			const { town, ...post } = change.post;
+			const isAuthor = post.authorMemberId === viewer.memberId;
 			return {
 				kind: change.kind,
 				post: {

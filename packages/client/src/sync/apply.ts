@@ -163,7 +163,13 @@ export function applyChange(
 			mapPosts(client, scope, (post) => {
 				if (removed.has(post.id)) return null;
 				if (post.id !== change.postId) return post;
-				const { authorImage: _, editedAt: __, ...rest } = post;
+				const {
+					authorImage: _image,
+					authorMemberId: _member,
+					authorAgent: _agent,
+					editedAt: _edited,
+					...rest
+				} = post;
 				return {
 					...rest,
 					body: null,

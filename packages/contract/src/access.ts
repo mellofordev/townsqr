@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { agentProfile } from "./agents.ts";
 import {
 	channelTarget,
 	memberId,
@@ -78,7 +79,9 @@ export const memberRoleChange = memberTarget.extend({
 const rosterMember = z.object({
 	id: memberId,
 	name: z.string(),
-	email: z.string(),
+	// Agents have no email address.
+	email: z.string().nullable(),
+	agent: agentProfile.optional(),
 	role,
 	image: z.string().optional(),
 	// Owners and admins see every channel regardless of grants.

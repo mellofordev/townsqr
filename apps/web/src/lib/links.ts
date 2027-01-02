@@ -36,6 +36,13 @@ export function feedLink(workspace: string, channelSlug: string | null) {
 	return channelLink(workspace, channelSlug);
 }
 
+export function directLink(workspace: string, memberId: string) {
+	return linkOptions({
+		to: "/$workspace/dm/{-$memberId}",
+		params: { workspace, memberId },
+	});
+}
+
 export function ontologyLink(workspace: string, nodeId?: NodeId) {
 	return linkOptions({
 		to: "/$workspace/ontology/{-$nodeId}",

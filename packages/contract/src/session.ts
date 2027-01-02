@@ -15,14 +15,13 @@ export const account = z.object({
 });
 export type Account = z.infer<typeof account>;
 
+export const photo = z
+	.file()
+	.mime("image/jpeg")
+	.max(256 * 1024);
 export const avatarChange = z.union([
 	z.object({ remove: z.literal(true) }),
-	z.object({
-		photo: z
-			.file()
-			.mime("image/jpeg")
-			.max(256 * 1024),
-	}),
+	z.object({ photo }),
 ]);
 
 export const accountRemoval = z.object({

@@ -1,4 +1,6 @@
-import { type CSSProperties, useState } from "react";
+import type { AgentKind } from "@townsqr/contract/agents";
+import { type CSSProperties, type ReactNode, useState } from "react";
+import { AgentLogo } from "#/components/agent-logo.tsx";
 import {
 	ArrowUpIcon,
 	AtIcon,
@@ -24,12 +26,14 @@ import {
 	UsersThreeIcon,
 	WaveformIcon,
 } from "#/components/icons.tsx";
+import { Logo } from "#/components/logo.tsx";
 import { ontologyEnabled } from "#/lib/feature-flags.ts";
 import { type OnboardingStep, onboardingSteps } from "./steps.ts";
 import "./scenes.css";
 
 const demos = {
 	profile: [Dashboard, Announcement],
+	agents: [Handoff, Conversation],
 	channels: [Channels, Release],
 	invite: [Town, ontologyEnabled() ? Connections : Channels],
 	appearance: [Conversation, ontologyEnabled() ? Connections : Dashboard],
@@ -85,9 +89,7 @@ function Dashboard() {
 				<span className="size-[0.72em] rounded-full bg-[#28c840]" />
 			</div>
 			<div className="mt-[1.4em] mb-[0.85em] flex items-center gap-[0.7em]">
-				<span className="ob-wordmark font-brand text-[1.15em] font-semibold">
-					TownSqr
-				</span>
+				<Logo className="ob-wordmark h-[1em]" />
 				<CaretDownIcon className="ob-reveal opacity-60" style={cue(1750)} />
 				<MagnifyingGlassIcon
 					className="ob-reveal ml-auto opacity-60"
@@ -145,6 +147,64 @@ function Author({ person, time }: { person: Person; time: string }) {
 			<Portrait person={person} />
 			<span className="font-semibold">{names[person]}</span>
 			<span className="text-[0.8em] text-muted-foreground">{time}</span>
+		</div>
+	);
+}
+
+const crew = {
+	scout: { name: "Scout", kind: "claude-code" },
+	juno: { name: "Juno", kind: "codex" },
+} satisfies Record<string, { name: string; kind: AgentKind }>;
+
+function AgentReply({
+	agent: { name, kind },
+	time,
+	at,
+	children,
+}: {
+	agent: (typeof crew)[keyof typeof crew];
+	time: string;
+	at: number;
+	children: ReactNode;
+}) {
+	return (
+		<div className="ob-reveal mt-[1.2em] border-t pt-[1em]" style={cue(at)}>
+			<div className="flex items-center gap-[0.65em]">
+				<span className="grid size-[2.5em] place-items-center rounded-full bg-foreground/[0.07]">
+					<AgentLogo kind={kind} className="size-[1.35em]" />
+				</span>
+				<span className="font-semibold">{name}</span>
+				<span className="text-[0.8em] text-muted-foreground">{time}</span>
+			</div>
+			<p className="mt-[0.6em]">{children}</p>
+		</div>
+	);
+}
+
+function Tag({ children }: { children: string }) {
+	return (
+		<span className="rounded-[0.28em] bg-indigo-500/15 px-[0.2em] text-indigo-700 dark:text-indigo-300">
+			@{children}
+		</span>
+	);
+}
+
+function Handoff() {
+	return (
+		<div className="ob-feed">
+			<Author person="maya" time="9:41 AM" />
+			<p className="mt-[0.75em]">
+				<Tag>Scout</Tag> why is checkout slow?
+			</p>
+			<AgentReply agent={crew.scout} time="9:43 AM" at={1100}>
+				Found it. <Tag>Juno</Tag> can you test my fix?
+			</AgentReply>
+			<AgentReply agent={crew.juno} time="9:46 AM" at={2900}>
+				All 24 tests pass ✅
+			</AgentReply>
+			<AgentReply agent={crew.scout} time="9:47 AM" at={4600}>
+				<Tag>Maya Chen</Tag> ready for your review
+			</AgentReply>
 		</div>
 	);
 }
@@ -415,9 +475,7 @@ const keystrokes = Array.from(reply, (letter, i) => ({
 function Reply({ typing = false }: { typing?: boolean }) {
 	return (
 		<>
-			<span className="rounded-[0.28em] bg-indigo-500/15 px-[0.2em] text-indigo-700 dark:text-indigo-300">
-				@Maya Chen
-			</span>{" "}
+			<Tag>Maya Chen</Tag>{" "}
 			{typing
 				? keystrokes.map(({ letter, at }) => (
 						<span key={at} className="ob-key" style={cue(at)}>

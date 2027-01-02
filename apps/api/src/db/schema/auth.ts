@@ -1,17 +1,36 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { AgentKind } from "@townsqr/contract/agents";
+import {
+	type AnySQLiteColumn,
+	index,
+	integer,
+	sqliteTable,
+	text,
+} from "drizzle-orm/sqlite-core";
+import { organizationMember } from "./organization.ts";
 import { timestamp, timestampNow } from "./timestamps.ts";
 
-export const user = sqliteTable("user", {
-	id: text("id").primaryKey(),
-	name: text("name").notNull(),
-	email: text("email").notNull().unique(),
-	emailVerified: integer("email_verified", { mode: "boolean" })
-		.default(false)
-		.notNull(),
-	image: text("image"),
-	createdAt: timestampNow("created_at"),
-	updatedAt: timestampNow("updated_at"),
-});
+export const user = sqliteTable(
+	"user",
+	{
+		id: text("id").primaryKey(),
+		name: text("name").notNull(),
+		email: text("email").notNull().unique(),
+		emailVerified: integer("email_verified", { mode: "boolean" })
+			.default(false)
+			.notNull(),
+		image: text("image"),
+		createdAt: timestampNow("created_at"),
+		updatedAt: timestampNow("updated_at"),
+		// An agent is a user with no way to sign in. It belongs to one membership
+		// and goes with it when that person leaves or the workspace is deleted.
+		agentKind: text("agent_kind").$type<AgentKind>(),
+		agentOwnerId: text("agent_owner_id").references(
+			(): AnySQLiteColumn => organizationMember.id,
+			{ onDelete: "cascade" },
+		),
+	},
+	(table) => [index("user_agent_owner_idx").on(table.agentOwnerId)],
+);
 
 export const session = sqliteTable(
 	"session",

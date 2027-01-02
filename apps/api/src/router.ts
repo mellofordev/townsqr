@@ -1,5 +1,6 @@
 import { os } from "#/core/procedure.ts";
 import { account, session } from "#/modules/account/procedures.ts";
+import { agents } from "#/modules/agents/procedures.ts";
 import { channels } from "#/modules/channels/procedures.ts";
 import { dms } from "#/modules/dms/procedures.ts";
 import { emoji } from "#/modules/emoji/procedures.ts";
@@ -16,6 +17,7 @@ export const router = os.router({
 	account,
 	workspaces,
 	members,
+	agents,
 	channels,
 	emoji,
 	posts,

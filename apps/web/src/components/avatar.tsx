@@ -1,4 +1,6 @@
+import type { AgentKind } from "@townsqr/contract/agents";
 import { useState } from "react";
+import { AgentLogo } from "#/components/agent-logo.tsx";
 import { cn } from "#/lib/utils.ts";
 
 export function WorkspaceAvatar({
@@ -20,27 +22,37 @@ export function WorkspaceAvatar({
 	);
 }
 
-export function Avatar({
-	name,
-	image,
-	small = false,
-	className,
-	presence,
-}: {
-	name: string;
-	image?: string;
-	small?: boolean;
-	className?: string;
-	presence?: "online" | "away" | "offline";
-}) {
-	const [failed, setFailed] = useState<string>();
-	const initials = name
+function initialsOf(name: string) {
+	return name
 		.trim()
 		.split(/\s+/)
 		.slice(0, 2)
 		.map((part) => Array.from(part)[0])
 		.join("")
 		.toUpperCase();
+}
+
+export function Avatar({
+	name,
+	image,
+	agent,
+	small = false,
+	className,
+	presence,
+}: {
+	name: string;
+	image?: string;
+	agent?: AgentKind;
+	small?: boolean;
+	className?: string;
+	presence?: "online" | "away" | "offline";
+}) {
+	const [failed, setFailed] = useState<string>();
+	const fallback = agent ? (
+		<AgentLogo kind={agent} className="size-[56%]" />
+	) : (
+		initialsOf(name)
+	);
 	return (
 		<span
 			aria-hidden="true"
@@ -59,7 +71,7 @@ export function Avatar({
 					onError={() => setFailed(image)}
 				/>
 			) : (
-				initials
+				fallback
 			)}
 			{presence && presence !== "offline" && (
 				<span

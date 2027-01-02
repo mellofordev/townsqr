@@ -4,6 +4,7 @@ import slack from "../assets/slack.png";
 import { links } from "../links";
 import { dollars, estimate, monthlyPrice, slackPerUser } from "../pricing";
 import Dropdown from "./dropdown.astro";
+import Logo from "./logo.astro";
 
 const teamSizes = [1, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100].map(size => ({
 	value: String(size),
@@ -24,7 +25,7 @@ const initial = estimate(initialSize);
 				<Dropdown id="team-size" label="Team size" options={teamSizes} value={String(initialSize)} />
 			</div>
 			<div class="costs" style={{ "--ratio": initial.ratio }}>
-				<div class="product"><img src="/logo.webp" width="24" height="24" alt="" />TownSqr</div>
+				<div class="product"><Logo height={15} /></div>
 				<div class="bar" aria-hidden="true"></div>
 				<b data-townsqr>{initial.townsqr}</b>
 				<div class="product"><img src={slack.src} width="24" height="24" alt="" />Slack Pro</div>

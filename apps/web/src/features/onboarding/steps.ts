@@ -1,5 +1,6 @@
 export const onboardingSteps = [
 	"profile",
+	"agents",
 	"channels",
 	"invite",
 	"appearance",
@@ -17,6 +18,6 @@ export function stepsFor(
 	return canManageWorkspace
 		? onboardingSteps
 		: onboardingSteps.filter(
-				(step) => step === "profile" || step === "appearance",
+				(step) => step !== "channels" && step !== "invite",
 			);
 }

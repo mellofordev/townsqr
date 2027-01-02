@@ -27,6 +27,7 @@ test("someone in a Town can ring channel members who aren't there yet", async ()
 	const dee = await login("dee");
 	await api.workspaces.join({ inviteCode: workspace.inviteCode });
 	client.cookie = owner;
+	await api.agents.create({ organizationId, kind: "codex", name: "Scout" });
 	const people = await api.workspaces.people({ organizationId });
 	const id = (name: string) => {
 		const found = people.find((person) => person.name === name)?.memberId;

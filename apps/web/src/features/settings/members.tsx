@@ -1,3 +1,4 @@
+import { memberDetail } from "@townsqr/client/agents";
 import type { WorkspaceAccessData as Access } from "@townsqr/contract/access";
 import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
@@ -12,6 +13,7 @@ import {
 import { Input } from "#/components/ui/input.tsx";
 import { api } from "#/lib/api.ts";
 import { SettingsGroup } from "./layout.tsx";
+import { MemberDetail } from "./member-detail.tsx";
 import type { AccessActions } from "./workspace-access.tsx";
 
 export function Members({
@@ -22,7 +24,7 @@ export function Members({
 	const [search, setSearch] = useState("");
 	const filter = search.trim().toLowerCase();
 	const matches = members.filter((m) =>
-		`${m.name} ${m.email}`.toLowerCase().includes(filter),
+		`${m.name} ${memberDetail(m)}`.toLowerCase().includes(filter),
 	);
 	return (
 		<section className="mt-9">
@@ -55,21 +57,49 @@ export function Members({
 						workspace.role === "owner" && (promote || member.role === "admin");
 					return (
 						<div key={member.id} className="flex items-center gap-3 py-3.5">
-							<Avatar name={member.name} image={member.image} />
+							<Avatar
+								name={member.name}
+								image={member.image}
+								agent={member.agent?.kind}
+							/>
 							<div className="min-w-0 flex-1">
 								<div className="truncate text-md font-medium">
 									{member.name}
-									{workspace.user.email === member.email && (
+									{workspace.user.memberId === member.id && (
 										<span className="ml-1 text-sm font-normal text-muted-foreground">
 											(you)
 										</span>
 									)}
 								</div>
 								<div className="text-muted-foreground [overflow-wrap:anywhere]">
-									{member.email}
+									<MemberDetail member={member} />
 								</div>
 							</div>
-							{canEdit ? (
+							{member.agent && (
+								<Button
+									variant="ghost"
+									size="sm"
+									className="text-muted-foreground"
+									aria-label={`Remove ${member.name}`}
+									onClick={() =>
+										confirm({
+											title: `Remove ${member.name} from this workspace?`,
+											description: `${member.agent?.owner.name} added this agent and can add it again. Its posts stay.`,
+											label: "Remove agent",
+											success: "Agent removed.",
+											destructive: true,
+											run: () =>
+												api.agents.remove({
+													organizationId: workspace.id,
+													memberId: member.id,
+												}),
+										})
+									}
+								>
+									Remove
+								</Button>
+							)}
+							{!member.agent && canEdit && (
 								<DropdownMenu>
 									<DropdownMenuTrigger
 										render={
@@ -127,7 +157,8 @@ export function Members({
 										</DropdownMenuItem>
 									</DropdownMenuContent>
 								</DropdownMenu>
-							) : (
+							)}
+							{!member.agent && !canEdit && (
 								<span className="text-muted-foreground capitalize">
 									{member.role}
 								</span>

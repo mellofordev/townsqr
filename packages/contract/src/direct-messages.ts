@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { agentProfile } from "./agents.ts";
 import {
 	maxBodyLength,
 	memberId,
@@ -26,6 +27,7 @@ export const contact = z.object({
 	name: z.string(),
 	image: z.string().optional(),
 	status: customStatus.nullable(),
+	agent: agentProfile.optional(),
 	latest: z
 		.object({
 			id: messageId,

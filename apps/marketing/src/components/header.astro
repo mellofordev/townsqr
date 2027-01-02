@@ -1,5 +1,6 @@
 ---
 import { links } from "../links";
+import Logo from "./logo.astro";
 ---
 <header class="top">
 	<nav class="wrap">
@@ -8,7 +9,7 @@ import { links } from "../links";
 			<a href="/#ontology">Ontology</a>
 			<a href="/#switch">Switch from Slack</a>
 		</div>
-		<a href="/" class="brand"><img src="/logo.webp" alt="TownSqr home" width="34" height="34" /></a>
+		<a href="/" class="brand" aria-label="TownSqr home"><Logo height={20} /></a>
 		<div>
 			<a href="/download/" class="max-md:hidden">Download</a>
 			<a href={links.login}>Sign in</a>

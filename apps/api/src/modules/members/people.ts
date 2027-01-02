@@ -8,6 +8,7 @@ import { channelMember, organizationChannel } from "#/db/schema/workspace.ts";
 import type { WorkspaceScope } from "#/engine/scope.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
 import { presenceFields, statusFrom } from "#/modules/account/presence.ts";
+import { agentFrom, owner, ownerMember } from "#/modules/agents/profile.ts";
 import type { WorkspaceContext } from "#/modules/workspaces/membership.ts";
 import {
 	assertCanManageWorkspace,
@@ -29,6 +30,7 @@ export async function authorProfiles(
 					id: user.id,
 					name: user.name,
 					image: user.image,
+					agent: user.agentKind,
 					memberId: organizationMember.id,
 				})
 				.from(organizationMember)
@@ -44,12 +46,18 @@ export async function authorProfiles(
 		id: current.id,
 		name: current.name,
 		image: current.image ?? null,
+		agent: null,
 		memberId: workspace.memberId,
 	});
 	return new Map(
-		authors.map(({ id, name, image, memberId }) => [
+		authors.map(({ id, name, image, agent, memberId }) => [
 			id,
-			{ memberId, name, ...avatarFor(memberId, image) },
+			{
+				memberId,
+				name,
+				agent: agent ?? undefined,
+				...avatarFor(memberId, image),
+			},
 		]),
 	);
 }
@@ -80,6 +88,7 @@ export async function channelPeople(
 			memberId: organizationMember.id,
 			name: user.name,
 			image: user.image,
+			agent: user.agentKind,
 		})
 		.from(organizationMember)
 		.innerJoin(user, eq(organizationMember.userId, user.id))
@@ -102,10 +111,12 @@ export async function channelPeople(
 		)
 		.orderBy(asc(user.name), asc(organizationMember.id))
 		.limit("mentions" in filter ? maxMentions : 8);
-	return people.map(({ memberId, name, image }) => ({
+	return people.map(({ memberId, name, image, agent }) => ({
 		memberId,
 		name,
-		...("term" in filter ? avatarFor(memberId, image) : {}),
+		...("term" in filter
+			? { agent: agent ?? undefined, ...avatarFor(memberId, image) }
+			: {}),
 	}));
 }
 
@@ -119,10 +130,15 @@ export async function workspacePeople(
 			name: user.name,
 			image: user.image,
 			role: organizationMember.role,
+			agentKind: user.agentKind,
+			ownerId: ownerMember.id,
+			ownerName: owner.name,
 			...presenceFields,
 		})
 		.from(organizationMember)
 		.innerJoin(user, eq(user.id, organizationMember.userId))
+		.leftJoin(ownerMember, eq(ownerMember.id, user.agentOwnerId))
+		.leftJoin(owner, eq(owner.id, ownerMember.userId))
 		.leftJoin(userPresence, eq(userPresence.userId, user.id))
 		.where(
 			and(
@@ -136,6 +152,7 @@ export async function workspacePeople(
 		name: row.name,
 		role: row.role,
 		status: statusFrom(row),
+		agent: agentFrom(row),
 		...avatarFor(row.memberId, row.image),
 	}));
 }
@@ -153,13 +170,25 @@ export async function workspaceRoster(
 			email: user.email,
 			image: user.image,
 			role: organizationMember.role,
+			agentKind: user.agentKind,
+			ownerId: ownerMember.id,
+			ownerName: owner.name,
 		})
 		.from(organizationMember)
 		.innerJoin(user, eq(user.id, organizationMember.userId))
+		.leftJoin(ownerMember, eq(ownerMember.id, user.agentOwnerId))
+		.leftJoin(owner, eq(owner.id, ownerMember.userId))
 		.where(eq(organizationMember.organizationId, workspace.id))
 		.orderBy(asc(user.name), asc(user.email));
-	return members.map(({ image, ...member }) => ({
-		...member,
-		...avatarFor(member.id, image),
-	}));
+	return members.map(({ id, name, email, image, role, ...row }) => {
+		const agent = agentFrom(row);
+		return {
+			id,
+			name,
+			role,
+			agent,
+			email: agent ? null : email,
+			...avatarFor(id, image),
+		};
+	});
 }

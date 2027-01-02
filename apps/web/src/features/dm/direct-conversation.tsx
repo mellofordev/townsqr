@@ -2,6 +2,7 @@ import type { Contact } from "@townsqr/contract/direct-messages";
 import { maxBodyLength } from "@townsqr/contract/model";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { PoweredBy } from "#/components/agent-logo.tsx";
 import { Avatar } from "#/components/avatar.tsx";
 import { emojiText } from "#/components/emoji.tsx";
 import { ArrowDownIcon, ArrowUpIcon, SmileyIcon } from "#/components/icons.tsx";
@@ -13,12 +14,20 @@ import { Picker } from "#/features/composer/editor-tools.tsx";
 import { useDirectDraft } from "#/features/dm/use-direct-draft.ts";
 import { useDirectHistory } from "#/features/dm/use-direct-history.ts";
 import { type EmojiPick, EmojiPicker } from "#/features/emoji/emoji-picker.tsx";
+import { usePresence } from "#/store/presence.ts";
 import { MessageRows } from "./message-rows.tsx";
 
 type ConversationProps = {
 	workspace: Workspace;
 	person: Contact;
 };
+
+function introduction(person: Contact) {
+	if (person.agent) return <PoweredBy kind={person.agent.kind} />;
+	return person.memberId === null
+		? "Save notes and links here. Only you can see them."
+		: "This conversation is private to the two of you.";
+}
 
 export function DirectConversation({ workspace, person }: ConversationProps) {
 	const draft = useDirectDraft(workspace, person.memberId);
@@ -42,6 +51,7 @@ function Chat({
 	draft,
 }: ConversationProps & { draft: ReturnType<typeof useDirectDraft> }) {
 	const self = person.memberId === null;
+	const { availability } = usePresence(person.memberId, person.status);
 	const { history, earlier } = useDirectHistory(workspace, person.memberId);
 	const messages = history.data?.messages ?? [];
 	const before = history.data?.before ?? null;
@@ -123,16 +133,20 @@ function Chat({
 					<Avatar
 						name={person.name}
 						image={person.image}
+						agent={person.agent?.kind}
 						className="mb-2 size-14 text-lg"
 					/>
 					<h2 className="max-w-full truncate text-lg font-semibold tracking-tight">
 						{self ? "Yourself" : person.name}
 					</h2>
 					<p className="text-sm text-muted-foreground">
-						{self
-							? "Save notes and links here. Only you can see them."
-							: "This conversation is private to the two of you."}
+						{introduction(person)}
 					</p>
+					{person.agent && availability === "offline" && (
+						<p className="mt-1 text-sm text-muted-foreground">
+							{person.name} is offline and can’t reply yet.
+						</p>
+					)}
 				</div>
 			);
 		return (

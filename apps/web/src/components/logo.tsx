@@ -1,14 +1,15 @@
+import { logo } from "@townsqr/theme/logo";
 import { cn } from "#/lib/utils.ts";
 
 export function Logo({ className }: { className?: string }) {
 	return (
-		<img
-			src="/logo.webp"
-			alt="TownSqr"
-			width={512}
-			height={512}
-			draggable={false}
-			className={cn("size-16 shrink-0 select-none", className)}
-		/>
+		<svg
+			role="img"
+			aria-label="TownSqr"
+			viewBox={logo.viewBox}
+			className={cn("h-[30px] w-auto shrink-0 fill-current", className)}
+		>
+			<path d={logo.path} />
+		</svg>
 	);
 }

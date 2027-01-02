@@ -6,6 +6,7 @@ export type SuggestionOption = {
 	label: string;
 	icon: ReactNode;
 	hint?: string;
+	detail?: ReactNode;
 };
 
 // The list that follows the caret for both `@` people and `/` blocks. Focus
@@ -65,6 +66,11 @@ export function SuggestionMenu({
 						>
 							{option.icon}
 							<span className="truncate">{option.label}</span>
+							{option.detail && (
+								<span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+									{option.detail}
+								</span>
+							)}
 							{option.hint && (
 								<span
 									aria-hidden="true"

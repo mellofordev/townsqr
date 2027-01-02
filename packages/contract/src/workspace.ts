@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { agentProfile } from "./agents.ts";
 import { channelIcon } from "./channel-icon.ts";
 import {
 	channelId,
@@ -113,6 +114,7 @@ export const person = z.object({
 	role,
 	image,
 	status: customStatus.nullable(),
+	agent: agentProfile.optional(),
 });
 export type Person = z.infer<typeof person>;
 

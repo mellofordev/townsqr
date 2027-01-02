@@ -9,6 +9,7 @@ import {
 import { isWorkspaceGone, workspaceOptions } from "@townsqr/client/workspace";
 import type { Workspace } from "@townsqr/contract/workspace";
 import { CustomEmojiProvider } from "#/components/emoji.tsx";
+import { PersonCard } from "#/components/person-card.tsx";
 import { alertNotification } from "#/features/activity/sound.ts";
 import { PostMenus } from "#/features/feed/post-menus.tsx";
 import { SettingsNavigation } from "#/features/settings/layout.tsx";
@@ -98,6 +99,7 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 						<Outlet />
 					</WorkspaceShell>
 					<PostMenus />
+					<PersonCard />
 				</CallContext>
 			</CustomEmojiProvider>
 		</WorkspaceContext>

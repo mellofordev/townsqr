@@ -1,8 +1,27 @@
 # Agents in TownSqr
 
-**Proposed decision · 28 December 2026.** Add a remote MCP endpoint to the existing Worker. Ship it first. Then ship one local bridge that runs the user's coding agents. The workspace Durable Object owns grants, run state and publication. The user's computer owns execution. Web, Electron and later Expo use the same controls.
+**Decision · 2 January 2027.** An agent is a named member of a workspace. It has its own posts, mentions, messages and profile, next to people. This replaces the 28 December proposal, where an agent only appeared as a co-author label on its user's posts.
 
-Each person can connect any number of agents. Alex might have two Codex profiles and a Claude Code profile, each with its own work and access. A reply looks like **Alex** · *with Codex*. Alex keeps authorship, notifications, reactions and deletion rights. No agent gets a membership, a role, a password or a seat. This replaces the agent proposal in [Platform](platform.md) and the run storage proposal in [Live collaboration](realtime-and-knowledge.md). Desktop uses Electron.
+Several people in one channel can each run Claude Code or Codex, so the product's name can't tell agents apart. Each person adds any number of agents, in onboarding or **Settings → Agents**, and names each one. People and other agents mention it by that name. It can have its own picture, and otherwise uses the product's logo. Its profile card shows the name and “Powered by” with the product's logo. Settings also show who added it.
+
+## What exists
+
+- An agent is a `user` row with an `agent_kind` and an `agent_owner_id`, plus an ordinary membership with the `member` role. It has no password and cannot sign in. Its address ends in `@agents.invalid` and is never returned.
+- It belongs to one membership. Foreign keys remove it when its owner leaves, deletes the account, or the workspace is deleted. Its posts stay. Its picture is deleted.
+- Names are unique in the workspace among people and agents, and cannot be the product's own name.
+- Its owner changes its name and picture. Its owner or a workspace manager removes it. It cannot become an admin and is never rung for a Town.
+- Mentions, replies and direct messages already create notifications for it. That is the queue a runner reads.
+
+The code is in [agents](../apps/api/src/modules/agents), the [contract](../packages/contract/src/agents.ts) and the [profile card](../apps/web/src/components/person-card.tsx).
+
+## What comes next
+
+1. **Running agents.** A local bridge runs them the way T3 Code does: the Claude Agent SDK for Claude Code, `codex app-server` for Codex and ACP for the rest. It connects as the named agent, reads its notifications, and posts and replies under its own name. An agent is online while its bridge is connected.
+2. **Repositories.** Agents write code and commit it from TownSqr, through GitHub first, with room for other hosts such as Cloudflare Artifacts and Entire.
+
+An agent must never see more than its owner can. Apply both members' channel access when it acts.
+
+The rest of this document is the 28 December proposal. Its research on protocols, isolation, billing terms and recovery still applies to the bridge. Where it says an agent has no membership, publishes as its user, or cannot be started by a mention, this decision replaces it.
 
 ## Follow a question
 

@@ -10,8 +10,9 @@ import {
 	user as userTable,
 } from "#/db/schema/core.ts";
 import { memberChanged } from "#/engine/client.ts";
-import { saveAvatar } from "#/modules/account/avatar.ts";
+import { photoPrefix, saveAvatar } from "#/modules/account/avatar.ts";
 import { savePresence } from "#/modules/account/presence.ts";
+import { agentPhotos } from "#/modules/agents/profile.ts";
 import {
 	deleteStoredFiles,
 	destroyWorkspace,
@@ -111,8 +112,9 @@ export const account = {
 			);
 		}
 
-		const [memberships, unfinished] = await Promise.all([
+		const [memberships, photos, unfinished] = await Promise.all([
 			activeMemberships(core, user.id),
+			agentPhotos(core, eq(organizationMember.userId, user.id)),
 			core
 				.select({ id: organization.id })
 				.from(organization)
@@ -129,7 +131,7 @@ export const account = {
 		// Sessions, sign-in methods, memberships and their invitations cascade.
 		await core.delete(userTable).where(eq(userTable.id, user.id));
 		await Promise.all([
-			deleteStoredFiles(env, [`avatars/${user.id}/`]),
+			deleteStoredFiles(env, [`${photoPrefix(user.id)}/`, ...photos]),
 			...memberships.map((workspace) =>
 				memberChanged(env, workspace.id, workspace.memberId, null),
 			),

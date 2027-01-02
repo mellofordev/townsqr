@@ -1,6 +1,16 @@
 import type { memberTarget } from "@townsqr/contract/access";
 import type { WorkspaceId } from "@townsqr/contract/model";
-import { and, desc, eq, gt, inArray, lte, notExists, sql } from "drizzle-orm";
+import {
+	and,
+	desc,
+	eq,
+	gt,
+	inArray,
+	isNull,
+	lte,
+	notExists,
+	sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import { type RequestContext, requireSession } from "#/core/context.ts";
 import { appError } from "#/core/errors.ts";
@@ -19,9 +29,11 @@ import {
 	memberChanged,
 	workspaceChanged,
 } from "#/engine/client.ts";
+import { agentPhotos } from "#/modules/agents/profile.ts";
 import { appOrigin, sendEmail } from "#/modules/email/send.ts";
 import { invitationEmail } from "#/modules/email/templates.ts";
 import { workspaceRoster } from "#/modules/members/people.ts";
+import { deleteStoredFiles } from "#/modules/workspaces/destroy.ts";
 import {
 	requireWorkspace,
 	type WorkspaceContext,
@@ -231,6 +243,11 @@ async function editableMember(
 		eq(organizationMember.organizationId, workspace.id),
 		eq(organizationMember.id, memberId),
 		inArray(organizationMember.role, ["admin", "member"]),
+		// An agent keeps the member role and is removed through its own module.
+		inArray(
+			organizationMember.userId,
+			core.select({ id: user.id }).from(user).where(isNull(user.agentKind)),
+		),
 	);
 	return { core, workspace, where };
 }
@@ -260,6 +277,10 @@ const remove = os.members.remove.handler(
 			.from(organizationMember)
 			.where(where);
 		if (!member) throw missingMember();
+		const photos = await agentPhotos(
+			core,
+			eq(organizationMember.id, data.memberId),
+		);
 		// Deleting the selected membership cascades to active_workspace. Pick a
 		// remaining workspace only if this account no longer has a selection.
 		const [[removed]] = await core.batch([
@@ -279,7 +300,10 @@ const remove = os.members.remove.handler(
 				.onConflictDoNothing(),
 		]);
 		if (!removed) throw missingMember();
-		await memberChanged(ctx.env, workspace.id, removed.id, null);
+		await Promise.all([
+			memberChanged(ctx.env, workspace.id, removed.id, null),
+			deleteStoredFiles(ctx.env, photos),
+		]);
 	},
 );
 

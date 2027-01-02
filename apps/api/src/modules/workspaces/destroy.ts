@@ -7,6 +7,7 @@ import {
 	organizationMember,
 } from "#/db/schema/core.ts";
 import { workspaceStub } from "#/engine/client.ts";
+import { agentPhotos } from "#/modules/agents/profile.ts";
 
 async function deletePrefix(env: AppEnv, prefix: string) {
 	const bucket = env.ATTACHMENTS;
@@ -39,6 +40,10 @@ export async function destroyWorkspace(
 		.select({ userId: organizationMember.userId })
 		.from(organizationMember)
 		.where(eq(organizationMember.organizationId, workspace.id));
+	const photos = await agentPhotos(
+		core,
+		eq(organizationMember.organizationId, workspace.id),
+	);
 	const users = JSON.stringify(members.map(({ userId }) => userId));
 	await core.batch([
 		core.delete(organization).where(eq(organization.id, workspace.id)),
@@ -66,5 +71,6 @@ export async function destroyWorkspace(
 	await deleteStoredFiles(env, [
 		`${workspace.id}/`,
 		`workspace-logos/${workspace.id}/`,
+		...photos,
 	]);
 }

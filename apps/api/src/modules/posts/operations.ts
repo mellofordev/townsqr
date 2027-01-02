@@ -131,6 +131,8 @@ async function feed(scope: WorkspaceScope, data: Inputs["feed"]) {
 				: undefined,
 			authorName: profile?.name ?? message.authorName,
 			authorImage: profile?.image,
+			authorMemberId: profile?.memberId,
+			authorAgent: profile?.agent,
 		};
 	});
 	return { posts: collectPosts(messages), before: before ?? null };

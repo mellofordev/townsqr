@@ -63,7 +63,12 @@ function Reactors({
 								key={person.memberId}
 								className="flex h-8 items-center gap-2 px-1"
 							>
-								<Avatar small name={person.name} image={person.image} />
+								<Avatar
+									small
+									name={person.name}
+									image={person.image}
+									agent={person.agent}
+								/>
 								<span className="truncate">
 									{person.memberId === workspace.user.memberId
 										? "You"

@@ -60,6 +60,7 @@ async function inbox({ db, workspace, core, user }: WorkspaceScope) {
 			memberId: null,
 			name: user.name,
 			status: mine.status,
+			agent: undefined,
 			...avatarFor(viewer, user.image),
 		},
 		...others,
@@ -81,13 +82,14 @@ async function inbox({ db, workspace, core, user }: WorkspaceScope) {
 				order by id desc limit 1) from json_each(${JSON.stringify(keys)}) as contacts
 		)`);
 	const latest = new Map(rows.map((row) => [row.conversation, row]));
-	return people.map(({ memberId, name, image, status }) => {
+	return people.map(({ memberId, name, image, status, agent }) => {
 		const last = latest.get(conversationKey(viewer, memberId));
 		return {
 			memberId,
 			name,
 			image,
 			status,
+			agent,
 			latest: last
 				? {
 						id: last.id,

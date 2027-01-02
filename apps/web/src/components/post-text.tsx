@@ -10,6 +10,7 @@ import {
 	emojify,
 	useCustomEmoji,
 } from "#/components/emoji.tsx";
+import { PersonLink } from "#/components/person-card.tsx";
 import { cn } from "#/lib/utils.ts";
 
 type Options = { custom: CustomEmojiSet; links: boolean };
@@ -19,13 +20,16 @@ function renderInline(node: RichNode, key: string, options: Options) {
 	const has = (type: string) => node.marks?.some((mark) => mark.type === type);
 	const text = node.text ?? "";
 	let content: ReactNode;
-	if (node.type === "mention")
-		content = (
-			<span data-type="mention" className="ui-mention">
-				@{String(node.attrs?.label)}
-			</span>
+	if (node.type === "mention") {
+		const label = `@${node.attrs?.label}`;
+		content = options.links ? (
+			<PersonLink memberId={String(node.attrs?.id)} className="ui-mention">
+				{label}
+			</PersonLink>
+		) : (
+			<span className="ui-mention">{label}</span>
 		);
-	else if (has("code")) content = <code>{text}</code>;
+	} else if (has("code")) content = <code>{text}</code>;
 	else content = emojify(text, options.custom, key);
 	if (has("italic")) content = <em>{content}</em>;
 	if (has("strike")) content = <s>{content}</s>;

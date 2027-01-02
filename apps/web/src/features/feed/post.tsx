@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Avatar } from "#/components/avatar.tsx";
 import { ChatCircleIcon, LockSimpleIcon } from "#/components/icons.tsx";
 import { Attachments } from "#/components/media/attachments.tsx";
+import { PersonLink } from "#/components/person-card.tsx";
 import { PostText } from "#/components/post-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { EditPostDialog } from "#/features/composer/edit-post-dialog.tsx";
@@ -133,15 +134,25 @@ export function FeedPost({
 				className="absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
 			/>
 			<header className="flex min-w-0 items-center gap-3">
-				<Avatar
-					name={entry.authorName}
-					image={entry.authorImage}
-					className="size-10 text-xs"
-				/>
+				<PersonLink
+					memberId={entry.authorMemberId}
+					decorative
+					className="rounded-full"
+				>
+					<Avatar
+						name={entry.authorName}
+						image={entry.authorImage}
+						agent={entry.authorAgent}
+						className="size-10 text-xs"
+					/>
+				</PersonLink>
 				<p className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px]">
-					<span className="truncate font-semibold tracking-[-0.01em]">
+					<PersonLink
+						memberId={entry.authorMemberId}
+						className="truncate font-semibold tracking-[-0.01em]"
+					>
 						{entry.authorName}
-					</span>
+					</PersonLink>
 					{source && (
 						<>
 							<span className="shrink-0 text-muted-foreground">in</span>
@@ -224,6 +235,7 @@ function PostFooter({
 								key={person.authorName}
 								name={person.authorName}
 								image={person.authorImage}
+								agent={person.authorAgent}
 								small
 								className="size-5 text-[8px] ring-2 ring-(--feed)"
 							/>

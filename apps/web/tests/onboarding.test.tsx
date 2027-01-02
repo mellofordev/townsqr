@@ -76,6 +76,7 @@ beforeEach(() => {
 	vi.mocked(api.workspaces.get).mockResolvedValue(workspace);
 	vi.mocked(api.posts.feed).mockResolvedValue({ posts: [], before: null });
 	vi.mocked(api.dms.inbox).mockResolvedValue([]);
+	vi.mocked(api.workspaces.people).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -139,7 +140,7 @@ test("a taken workspace URL is reported on the field", async () => {
 	).toBe("true");
 });
 
-test("the onboarding steps save the profile, create channels, email invitations and apply the theme", async () => {
+test("the onboarding steps save the profile, name agents, create channels, email invitations and apply the theme", async () => {
 	vi.mocked(api.workspaces.list).mockResolvedValue({
 		items: [studio],
 		defaultSlug: "studio",
@@ -158,14 +159,51 @@ test("the onboarding steps save the profile, create channels, email invitations 
 		],
 		alreadyMembers: [],
 	});
+	vi.mocked(api.agents.create).mockImplementation(async ({ name }) => {
+		if (name === "Ana")
+			throw Object.assign(new Error("taken"), { code: "AGENT_NAME_TAKEN" });
+		return { memberId: `member-${name}` };
+	});
 	const router = renderAt("/onboarding/profile");
 	const name = await screen.findByLabelText("Name & picture");
 	fireEvent.change(name, { target: { value: "Jo Park" } });
 	fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
 	expect(
+		await screen.findByRole("heading", { name: "Bring your agents" }),
+	).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Add Claude Code" }));
+	fireEvent.click(screen.getByRole("button", { name: "Add Codex" }));
+	const claude = screen.getByLabelText("Name for your Claude Code agent");
+	const codex = screen.getByLabelText("Name for your Codex agent");
+	fireEvent.change(claude, { target: { value: "Scout" } });
+	fireEvent.change(codex, { target: { value: "codex" } });
+	fireEvent.click(screen.getByRole("button", { name: "Add 2 agents" }));
+	expect(screen.getByText(/^Give it a name of its own/)).toBeTruthy();
+	expect(api.agents.create).not.toHaveBeenCalled();
+	fireEvent.change(codex, { target: { value: "Ana" } });
+	fireEvent.click(screen.getByRole("button", { name: "Add 2 agents" }));
+	expect(
+		await screen.findByText("“Ana” is already taken in this workspace."),
+	).toBeTruthy();
+	expect(screen.queryByLabelText("Name for your Claude Code agent")).toBeNull();
+	fireEvent.change(screen.getByLabelText("Name for your Codex agent"), {
+		target: { value: "Juno" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Add agent" }));
+
+	expect(
 		await screen.findByRole("heading", { name: "Create channels" }),
 	).toBeTruthy();
+	expect(
+		vi.mocked(api.agents.create).mock.calls.map(([agent]) => agent),
+	).toEqual(
+		[
+			["claude-code", "Scout"],
+			["codex", "Ana"],
+			["codex", "Juno"],
+		].map(([kind, name]) => ({ organizationId: workspace.id, kind, name })),
+	);
 	expect(authClient.updateUser).toHaveBeenCalledWith({ name: "Jo Park" });
 	expect(
 		screen.getByRole("button", { name: "general" }).hasAttribute("disabled"),

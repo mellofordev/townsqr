@@ -1,3 +1,4 @@
+import { memberDetail } from "@townsqr/client/agents";
 import type {
 	GrantChange,
 	WorkspaceMember as Member,
@@ -24,6 +25,7 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { cn } from "#/lib/utils.ts";
+import { MemberDetail } from "./member-detail.tsx";
 
 // Keep newly revealed controls reachable when editing the last row of the card.
 function revealControls(node: HTMLElement | null) {
@@ -33,11 +35,16 @@ function revealControls(node: HTMLElement | null) {
 function MemberDetails({ member }: { member: Member }) {
 	return (
 		<>
-			<Avatar name={member.name} image={member.image} small />
+			<Avatar
+				name={member.name}
+				image={member.image}
+				agent={member.agent?.kind}
+				small
+			/>
 			<span className="min-w-0 flex-1">
 				<span className="block truncate font-medium">{member.name}</span>
 				<span className="block truncate text-xs text-muted-foreground">
-					{member.email}
+					<MemberDetail member={member} />
 				</span>
 			</span>
 			{member.automatic && (
@@ -90,9 +97,14 @@ export function ChannelMembers({
 							{member.automatic ? (
 								<span
 									className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full bg-secondary pr-2.5 pl-1 font-medium text-secondary-foreground pointer-coarse:h-10"
-									title={member.email}
+									title={memberDetail(member)}
 								>
-									<Avatar name={member.name} image={member.image} small />
+									<Avatar
+										name={member.name}
+										image={member.image}
+										agent={member.agent?.kind}
+										small
+									/>
 									<span className="truncate">{member.name}</span>
 									<span className="text-xs font-normal text-muted-foreground capitalize">
 										{member.role}
@@ -102,13 +114,18 @@ export function ChannelMembers({
 								<Button
 									variant="secondary"
 									className="max-w-full gap-2 pr-2.5 pl-1"
-									title={member.email}
+									title={memberDetail(member)}
 									disabled={saving || pending.has(member.id)}
-									aria-label={`Remove ${member.name} (${member.email}) from #${channel.name}`}
+									aria-label={`Remove ${member.name} (${memberDetail(member)}) from #${channel.name}`}
 									aria-haspopup="dialog"
 									onClick={() => requestRemoval(member)}
 								>
-									<Avatar name={member.name} image={member.image} small />
+									<Avatar
+										name={member.name}
+										image={member.image}
+										agent={member.agent?.kind}
+										small
+									/>
 									<span className="truncate">{member.name}</span>
 									<TrashIcon className="size-3.5 text-destructive opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100 pointer-coarse:opacity-100" />
 								</Button>
@@ -124,7 +141,7 @@ export function ChannelMembers({
 				autoHighlight
 				items={members}
 				value={selected}
-				itemToStringLabel={(member) => `${member.name} ${member.email}`}
+				itemToStringLabel={(member) => `${member.name} ${memberDetail(member)}`}
 				itemToStringValue={(member) => member.id}
 				isItemEqualToValue={(a, b) => a.id === b.id}
 				onOpenChange={(open) => setRowsAtOpen(open ? selected : null)}
@@ -202,8 +219,8 @@ export function ChannelMembers({
 								Remove {removing.name} from #{channel.name}?
 							</DialogTitle>
 							<DialogDescription className="[overflow-wrap:anywhere]">
-								{removing.email} will lose access to this channel and stay in
-								the workspace.
+								{removing.email ?? removing.name} will lose access to this
+								channel and stay in the workspace.
 							</DialogDescription>
 						</DialogHeader>
 						<div className="flex flex-wrap justify-end gap-2">

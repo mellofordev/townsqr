@@ -1,33 +1,34 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { myAgentOptions } from "@townsqr/client/agents";
 import { invalidateWorkspace } from "@townsqr/client/workspace";
 import { hasErrorCode } from "@townsqr/contract/errors";
 import { links } from "@townsqr/contract/links";
 import { slugify } from "@townsqr/contract/model";
 import { channelName, type Workspace } from "@townsqr/contract/workspace";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { Avatar } from "#/components/avatar.tsx";
 import {
 	EmailChipsInput,
 	noEmailEntries,
 } from "#/components/email-chips-input.tsx";
 import {
-	CameraIcon,
 	CheckIcon,
 	HashIcon,
 	LinkSimpleIcon,
 	PlusIcon,
 } from "#/components/icons.tsx";
+import { PhotoButton, usePhotoPicker } from "#/components/photo-picker.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { AgentDrafts } from "#/features/agents/agent-drafts.tsx";
+import { useAgentDrafts } from "#/features/agents/use-agent-drafts.ts";
 import {
 	checkInvitations,
 	useSendInvitations,
 } from "#/features/settings/use-invitations.ts";
 import { api } from "#/lib/api.ts";
 import { authClient } from "#/lib/auth-client.ts";
-import { thumbnail } from "#/lib/thumbnail.ts";
 import { cn } from "#/lib/utils.ts";
 import { Field, fieldClass, stagger } from "./centered-step.tsx";
 import type { OnboardingStep } from "./steps.ts";
@@ -85,7 +86,7 @@ export function ProfileStep({
 	onPhotoChange: (photo: File) => void;
 	onNext: () => void;
 }) {
-	const picker = useRef<HTMLInputElement>(null);
+	const picker = usePhotoPicker(onPhotoChange);
 	const client = useQueryClient();
 	const trimmed = name.trim();
 	const save = useMutation({
@@ -106,19 +107,6 @@ export function ProfileStep({
 			});
 		},
 	});
-	const choose = useMutation({
-		mutationFn: async (file: File) =>
-			new File([await thumbnail(file, "photo")], "avatar.jpg", {
-				type: "image/jpeg",
-			}),
-		onSuccess: onPhotoChange,
-		onError: (cause) => {
-			toast.error(
-				cause instanceof Error ? cause.message : "Could not use this image.",
-				{ id: "onboarding-photo" },
-			);
-		},
-	});
 	return (
 		<form
 			onSubmit={(event) => {
@@ -132,34 +120,13 @@ export function ProfileStep({
 			/>
 			<Field label="Name & picture" htmlFor="profile-name" index={2}>
 				<div className="flex items-center gap-3">
-					<Button
-						variant="ghost"
-						size="icon-lg"
-						aria-label="Choose a profile picture"
-						className="group/photo relative size-10 shrink-0 overflow-hidden p-0"
-						loading={choose.isPending}
-						onClick={() => picker.current?.click()}
-					>
-						<Avatar
-							name={trimmed || workspace.user.name}
-							image={photo?.url ?? workspace.user.image}
-							className="size-10 text-xs"
-						/>
-						<span className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover/photo:opacity-100">
-							<CameraIcon size={16} />
-						</span>
-					</Button>
-					<input
-						ref={picker}
-						type="file"
-						accept="image/png,image/jpeg,image/webp"
-						hidden
-						onChange={(event) => {
-							const file = event.target.files?.[0];
-							event.target.value = "";
-							if (file) choose.mutate(file);
-						}}
+					<PhotoButton
+						label="Choose a profile picture"
+						picker={picker}
+						name={trimmed || workspace.user.name}
+						image={photo?.url ?? workspace.user.image}
 					/>
+					{picker.field}
 					<Input
 						id="profile-name"
 						value={name}
@@ -183,6 +150,48 @@ export function ProfileStep({
 					disabled={!trimmed}
 				>
 					Continue
+				</Button>
+			</Actions>
+		</form>
+	);
+}
+
+export function AgentsStep({
+	workspace,
+	onNext,
+}: {
+	workspace: Workspace;
+	onNext: () => void;
+}) {
+	const added = useQuery(myAgentOptions(api, workspace)).data ?? [];
+	const agents = useAgentDrafts(workspace, onNext);
+	return (
+		<form
+			onSubmit={(event) => {
+				event.preventDefault();
+				agents.submit();
+			}}
+		>
+			<StepHeader
+				title="Bring your agents"
+				description={`Each one joins ${workspace.name} as a member, with its own name and picture`}
+			/>
+			<div className="ob-enter" style={stagger(2)}>
+				<AgentDrafts {...agents} added={added} />
+			</div>
+			<Actions index={3}>
+				<Button variant="ghost" size="lg" onClick={onNext}>
+					Skip
+				</Button>
+				<Button
+					type="submit"
+					size="lg"
+					loading={agents.saving}
+					disabled={!agents.drafts.length}
+				>
+					{agents.drafts.length > 1
+						? `Add ${agents.drafts.length} agents`
+						: "Add agent"}
 				</Button>
 			</Actions>
 		</form>

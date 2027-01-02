@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
 	ArrowLeftIcon,
 	BuildingsIcon,
+	CpuIcon,
 	UserCircleIcon,
 } from "#/components/icons.tsx";
 import { ScrollArea } from "#/components/ui/scroll-area.tsx";
@@ -51,6 +52,16 @@ export function SettingsNavigation({ close }: { close?: () => void }) {
 				className={link}
 			>
 				<UserCircleIcon /> Account
+			</Link>
+			<Link
+				to="/$workspace/settings/agents"
+				params={{ workspace: slug }}
+				replace
+				onClick={close}
+				activeOptions={activeOptions}
+				className={link}
+			>
+				<CpuIcon /> Agents
 			</Link>
 			{canManageWorkspace && (
 				<Link

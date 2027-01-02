@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { agentKind } from "./agents.ts";
 import { attachment, maxFiles } from "./attachments.ts";
 import { emojiValue } from "./emoji.ts";
 import {
@@ -78,6 +79,7 @@ export const reactor = z.object({
 	memberId,
 	name: z.string(),
 	image: z.string().optional(),
+	agent: agentKind.optional(),
 });
 export type Reactor = z.infer<typeof reactor>;
 export const mentionSearch = channelTarget.extend({
@@ -87,6 +89,7 @@ export const postRef = workspaceTarget.extend({ postId });
 
 export const mentionCandidate = mention.extend({
 	image: z.string().optional(),
+	agent: agentKind.optional(),
 });
 export type MentionCandidate = z.infer<typeof mentionCandidate>;
 
@@ -118,6 +121,9 @@ export const post = z.object({
 	canDelete: z.boolean(),
 	authorName: z.string(),
 	authorImage: z.string().optional(),
+	// Missing once the author has left the workspace.
+	authorMemberId: memberId.optional(),
+	authorAgent: agentKind.optional(),
 	createdAt: z.date(),
 	editedAt: z.date().optional(),
 	reactions: z

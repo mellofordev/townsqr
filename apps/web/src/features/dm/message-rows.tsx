@@ -44,7 +44,12 @@ export function MessageRows({
 				>
 					{!message.mine &&
 						(lastInGroup ? (
-							<Avatar name={person.name} image={person.image} small />
+							<Avatar
+								name={person.name}
+								image={person.image}
+								agent={person.agent?.kind}
+								small
+							/>
 						) : (
 							<span className="w-6" />
 						))}

@@ -3,6 +3,7 @@ import Mention from "@tiptap/extension-mention";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { SuggestionProps } from "@tiptap/suggestion";
 import { mentionOptions } from "@townsqr/client/feed";
+import { agentProducts } from "@townsqr/contract/agents";
 import { maxBodyLength } from "@townsqr/contract/model";
 import {
 	includesMention,
@@ -20,6 +21,7 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
+import { AgentLogo } from "#/components/agent-logo.tsx";
 import { Avatar } from "#/components/avatar.tsx";
 import {
 	customEmojiSource,
@@ -150,10 +152,17 @@ export function RichEditor({
 		? (people.data ?? []).map((person) => ({
 				id: person.memberId,
 				label: person.name,
+				detail: person.agent && (
+					<>
+						<AgentLogo kind={person.agent} className="size-3.5" />
+						{agentProducts[person.agent]}
+					</>
+				),
 				icon: (
 					<Avatar
 						name={person.name}
 						image={person.image}
+						agent={person.agent}
 						className="size-6 text-xs"
 					/>
 				),

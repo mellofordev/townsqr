@@ -240,6 +240,7 @@ export const CopyIcon = hero(
 	Solid.Square2StackIcon,
 	"CopyIcon",
 );
+export const CpuIcon = hero(Outline.CpuChipIcon, Solid.CpuChipIcon, "CpuIcon");
 export const CubeIcon = hero(Outline.CubeIcon, Solid.CubeIcon, "CubeIcon");
 export const DotsThreeIcon = hero(
 	Outline.EllipsisHorizontalIcon,

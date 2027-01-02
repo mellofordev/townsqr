@@ -190,9 +190,11 @@ test("joining a first workspace from an invite continues to member onboarding", 
 		inviteCode: "IBOBINVITE",
 	});
 	expect(
-		screen.getAllByRole("button", { name: /^Step \d of 2$/ }),
-	).toHaveLength(2);
+		screen.getAllByRole("button", { name: /^Step \d of 3$/ }),
+	).toHaveLength(3);
 	fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+	await screen.findByRole("heading", { name: "Bring your agents" });
+	fireEvent.click(screen.getByRole("button", { name: "Skip" }));
 	expect(
 		await screen.findByRole("heading", { name: "Choose your style" }),
 	).toBeTruthy();

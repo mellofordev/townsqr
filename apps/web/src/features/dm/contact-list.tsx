@@ -3,6 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { inboxOptions } from "@townsqr/client/direct-messages";
 import type { Contact } from "@townsqr/contract/direct-messages";
 import { useState } from "react";
+import { PoweredBy } from "#/components/agent-logo.tsx";
 import { Avatar } from "#/components/avatar.tsx";
 import { MagnifyingGlassIcon } from "#/components/icons.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -37,9 +38,20 @@ function ContactAvatar({ person }: { person: Contact }) {
 		<Avatar
 			name={person.name}
 			image={person.image}
+			agent={person.agent?.kind}
 			presence={person.memberId === null ? undefined : availability}
 			className="[--presence-ring:var(--feed)]"
 		/>
+	);
+}
+
+function Introduction({ person }: { person: Contact }) {
+	if (person.agent)
+		return <PoweredBy kind={person.agent.kind} className="flex text-xs" />;
+	return (
+		person.memberId === null && (
+			<p className="text-xs text-muted-foreground">Private notes</p>
+		)
 	);
 }
 
@@ -163,9 +175,7 @@ export function ContactList({
 									)}
 								</div>
 							) : (
-								person.memberId === null && (
-									<p className="text-xs text-muted-foreground">Private notes</p>
-								)
+								<Introduction person={person} />
 							)}
 						</div>
 					</Link>
