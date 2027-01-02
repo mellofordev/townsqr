@@ -1,3 +1,4 @@
+import { runReasons } from "@townsqr/contract/agent-runs";
 import type { Attachment } from "@townsqr/contract/attachments";
 import type { ChannelIcon } from "@townsqr/contract/channel-icon";
 import type { ChannelId, MessageId, PostId } from "@townsqr/contract/model";
@@ -6,14 +7,8 @@ import type {
 	NotificationKind,
 	NotificationLevel,
 } from "@townsqr/contract/notifications";
-import {
-	entityTypes,
-	linkTypes,
-	modalities,
-	type NodeId,
-	nodeKinds,
-} from "@townsqr/contract/ontology";
 import type { Mention } from "@townsqr/contract/posts";
+import type { RunStep } from "@townsqr/contract/sessions";
 import { sql } from "drizzle-orm";
 import {
 	type AnySQLiteColumn,
@@ -21,7 +16,6 @@ import {
 	index,
 	integer,
 	primaryKey,
-	real,
 	sqliteTable,
 	text,
 	uniqueIndex,
@@ -165,110 +159,6 @@ export const reaction = sqliteTable(
 	],
 );
 
-export const entity = sqliteTable(
-	"entity",
-	{
-		id: text("id").primaryKey(),
-		type: text("type", { enum: entityTypes }).notNull(),
-		refId: text("ref_id").notNull(),
-		createdAt: timestampNow("created_at"),
-	},
-	(table) => [uniqueIndex("entity_ref_idx").on(table.type, table.refId)],
-);
-
-export const node = sqliteTable(
-	"node",
-	{
-		id: text("id").$type<NodeId>().primaryKey(),
-		kind: text("kind", { enum: nodeKinds }).notNull(),
-		postId: text("post_id")
-			.$type<PostId>()
-			.notNull()
-			.references(() => post.id, { onDelete: "cascade" }),
-		channelId: text("channel_id")
-			.$type<ChannelId>()
-			.notNull()
-			.references(() => organizationChannel.id, { onDelete: "cascade" }),
-		threadId: text("thread_id").$type<PostId>().notNull(),
-		authorId: text("author_id")
-			.notNull()
-			.references(() => entity.id),
-		modality: text("modality", { enum: modalities }).notNull(),
-		text: text("text").notNull(),
-		weight: real("weight").notNull().default(0),
-		indexState: text("index_state", {
-			enum: ["pending", "indexed", "failed"],
-		})
-			.notNull()
-			.default("pending"),
-		attempts: integer("attempts").notNull().default(0),
-		ftsId: integer("fts_id"),
-		createdAt: timestampNow("created_at"),
-	},
-	(table) => [
-		uniqueIndex("node_fts_row_idx").on(table.ftsId),
-		index("node_channel_idx").on(table.channelId, table.id),
-		index("node_post_idx").on(table.postId),
-		index("node_thread_idx").on(table.threadId),
-		index("node_author_idx").on(table.authorId, table.id),
-		index("node_index_state_idx").on(table.indexState, table.attempts),
-	],
-);
-
-export const nodeMention = sqliteTable(
-	"node_mention",
-	{
-		nodeId: text("node_id")
-			.$type<NodeId>()
-			.notNull()
-			.references(() => node.id, { onDelete: "cascade" }),
-		personId: text("person_id")
-			.notNull()
-			.references(() => entity.id),
-	},
-	(table) => [
-		primaryKey({ columns: [table.nodeId, table.personId] }),
-		index("node_mention_person_idx").on(table.personId, table.nodeId),
-	],
-);
-
-export const link = sqliteTable(
-	"link",
-	{
-		fromId: text("from_id")
-			.$type<NodeId>()
-			.notNull()
-			.references(() => node.id, { onDelete: "cascade" }),
-		toId: text("to_id")
-			.$type<NodeId>()
-			.notNull()
-			.references(() => node.id, { onDelete: "cascade" }),
-		type: text("type", { enum: linkTypes }).notNull(),
-		createdAt: timestampNow("created_at"),
-	},
-	(table) => [
-		primaryKey({ columns: [table.fromId, table.toId, table.type] }),
-		index("link_to_idx").on(table.toId, table.type),
-	],
-);
-
-// No foreign key: rows must outlive a deleted node so its vectors can be
-// removed from Vectorize afterwards.
-export const nodeChunk = sqliteTable(
-	"node_chunk",
-	{
-		vectorId: text("vector_id").primaryKey(),
-		nodeId: text("node_id").$type<NodeId>().notNull(),
-		model: text("model").notNull(),
-	},
-	(table) => [index("node_chunk_node_idx").on(table.nodeId)],
-);
-
-export const readState = sqliteTable("read_state", {
-	memberId: text("member_id").primaryKey(),
-	seenAt: timestampNow("seen_at"),
-});
-
 // Every committed change in order. Sockets catch up from a sequence number,
 // and each row names who may see it: listed members, a channel's readers, or everyone.
 export const changeLog = sqliteTable(
@@ -332,22 +222,173 @@ export const notificationPreference = sqliteTable(
 	],
 );
 
-export const outboxKinds = ["ingest"] as const;
-export type OutboxKind = (typeof outboxKinds)[number];
-
-export const outbox = sqliteTable(
-	"outbox",
+export const agentSession = sqliteTable(
+	"agent_session",
 	{
-		id: integer("id").primaryKey({ autoIncrement: true }),
-		kind: text("kind", { enum: outboxKinds }).notNull(),
-		payload: text("payload", { mode: "json" }).$type<unknown>().notNull(),
-		attempts: integer("attempts").notNull().default(0),
-		availableAt: integer("available_at").notNull(),
+		id: text("id").primaryKey(),
+		ownerId: text("owner_id").notNull(),
+		// Answers messages that tag nobody.
+		agentId: text("agent_id").notNull(),
+		title: text("title").notNull(),
+		project: text("project"),
+		createdAt: integer("created_at").notNull(),
+		activeAt: integer("active_at").notNull(),
+		readAt: integer("read_at").notNull(),
 	},
-	(table) => [index("outbox_available_idx").on(table.availableAt)],
+	(table) => [
+		index("agent_session_owner_idx").on(table.ownerId, table.activeAt),
+	],
 );
 
-export const scheduledTasks = ["consolidate", "town"] as const;
+export const sessionMessage = sqliteTable(
+	"session_message",
+	{
+		id: text("id").primaryKey(),
+		sessionId: text("session_id")
+			.notNull()
+			.references(() => agentSession.id, { onDelete: "cascade" }),
+		authorId: text("author_id").notNull(),
+		authorName: text("author_name").notNull(),
+		body: text("body").notNull(),
+		mentions: text("mentions", { mode: "json" })
+			.$type<Mention[]>()
+			.notNull()
+			.default([]),
+		runId: text("run_id"),
+		createdAt: integer("created_at").notNull(),
+	},
+	(table) => [index("session_message_page_idx").on(table.sessionId, table.id)],
+);
+
+// A request for an agent's answer. The app on its owner's computer claims it,
+// holds it under a short lease and returns one reply.
+export const agentRun = sqliteTable(
+	"agent_run",
+	{
+		id: text("id").primaryKey(),
+		agentId: text("agent_id").notNull(),
+		ownerId: text("owner_id").notNull(),
+		callerId: text("caller_id").notNull(),
+		postId: text("post_id")
+			.$type<PostId>()
+			.references(() => post.id, { onDelete: "cascade" }),
+		messageId: text("message_id")
+			.$type<MessageId>()
+			.references(() => directMessage.id, { onDelete: "cascade" }),
+		sessionMessageId: text("session_message_id").references(
+			() => sessionMessage.id,
+			{ onDelete: "cascade" },
+		),
+		sessionId: text("session_id").references(() => agentSession.id, {
+			onDelete: "cascade",
+		}),
+		state: text("state", { enum: ["queued", "running", "done"] })
+			.notNull()
+			.default("queued"),
+		lease: text("lease"),
+		leaseUntil: integer("lease_until").notNull().default(0),
+		attempts: integer("attempts").notNull().default(0),
+		toolCalls: integer("tool_calls").notNull().default(0),
+		// Set while older messages of the thread are unread. They end before it.
+		unreadBefore: text("unread_before").$type<PostId>(),
+		trusted: integer("trusted", { mode: "boolean" }).notNull().default(false),
+		reason: text("reason", { enum: runReasons }).notNull().default("asked"),
+		// The run that handed this one over, and the first run of the chain.
+		parentId: text("parent_id"),
+		chainId: text("chain_id"),
+		depth: integer("depth").notNull().default(0),
+		// Kept for runs in a session only.
+		steps: text("steps", { mode: "json" })
+			.$type<RunStep[]>()
+			.notNull()
+			.default([]),
+		createdAt: integer("created_at").notNull(),
+		startedAt: integer("started_at"),
+		endedAt: integer("ended_at"),
+	},
+	(table) => [
+		check(
+			"agent_run_source",
+			sql`(${table.postId} IS NOT NULL) + (${table.messageId} IS NOT NULL) + (${table.sessionMessageId} IS NOT NULL) = 1`,
+		),
+		index("agent_run_waiting_idx").on(table.ownerId, table.state, table.id),
+		uniqueIndex("agent_run_post_idx").on(table.postId, table.agentId),
+		uniqueIndex("agent_run_message_idx").on(table.messageId),
+		uniqueIndex("agent_run_session_message_idx").on(
+			table.sessionMessageId,
+			table.agentId,
+		),
+		index("agent_run_session_idx").on(table.sessionId, table.state),
+		index("agent_run_chain_idx").on(table.chainId),
+	],
+);
+
+export const pageKinds = ["thread", "channel", "topic"] as const;
+
+// Notes agents keep for each other. A page with a channel follows that
+// channel's access and deletion. post_fts and page_fts index this table and
+// post by rowid, so a migration that rebuilds either must rebuild its index.
+export const page = sqliteTable(
+	"page",
+	{
+		id: integer("id").primaryKey({ autoIncrement: true }),
+		kind: text("kind", { enum: pageKinds }).notNull(),
+		// A root post's ID, a channel's ID or a topic's short name.
+		name: text("name").notNull(),
+		channelId: text("channel_id")
+			.$type<ChannelId>()
+			.references(() => organizationChannel.id, { onDelete: "cascade" }),
+		title: text("title").notNull(),
+		body: text("body").notNull(),
+		version: integer("version").notNull().default(1),
+		// The last message a thread's page takes into account.
+		coversUntil: text("covers_until").$type<PostId>(),
+		writtenBy: text("written_by").notNull(),
+		writtenAt: integer("written_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("page_key_idx").on(
+			table.kind,
+			table.name,
+			sql`coalesce(${table.channelId}, '')`,
+		),
+		index("page_channel_idx").on(table.channelId),
+	],
+);
+
+export const pageVersion = sqliteTable(
+	"page_version",
+	{
+		pageId: integer("page_id")
+			.notNull()
+			.references(() => page.id, { onDelete: "cascade" }),
+		version: integer("version").notNull(),
+		title: text("title").notNull(),
+		body: text("body").notNull(),
+		writtenBy: text("written_by").notNull(),
+		writtenAt: integer("written_at").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.pageId, table.version] })],
+);
+
+export const pageSource = sqliteTable(
+	"page_source",
+	{
+		pageId: integer("page_id")
+			.notNull()
+			.references(() => page.id, { onDelete: "cascade" }),
+		postId: text("post_id")
+			.$type<PostId>()
+			.notNull()
+			.references(() => post.id, { onDelete: "cascade" }),
+	},
+	(table) => [
+		primaryKey({ columns: [table.pageId, table.postId] }),
+		index("page_source_post_idx").on(table.postId),
+	],
+);
+
+export const scheduledTasks = ["town"] as const;
 export type ScheduledTask = (typeof scheduledTasks)[number];
 
 export const schedule = sqliteTable("schedule", {

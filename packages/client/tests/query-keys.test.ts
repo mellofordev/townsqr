@@ -8,20 +8,19 @@ import {
 	workspaceKeys,
 } from "../src/query-keys.ts";
 
-test("a post mutation refreshes the feed, search and files for just one account and workspace", async () => {
+test("a post mutation refreshes the feed and files for just one account and workspace", async () => {
 	const client = new QueryClient();
 	const studio = workspaceId.parse("studio");
 	const keys = workspaceKeys("alex", studio);
 	const affected = [
 		[...keys.feed, channelId.parse("general")],
-		[...keys.ontology, "search", { query: "budget" }],
 		[...keys.files],
 	];
 	const unrelated = [
 		keys.mentions,
 		keys.access,
 		workspaceKeys("alex", workspaceId.parse("other")).feed,
-		workspaceKeys("sam", studio).ontology,
+		workspaceKeys("sam", studio).files,
 	];
 	for (const key of [...affected, ...unrelated]) client.setQueryData(key, []);
 	await invalidatePosts(client, "alex", studio);

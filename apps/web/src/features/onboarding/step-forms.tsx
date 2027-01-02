@@ -163,8 +163,8 @@ export function AgentsStep({
 	workspace: Workspace;
 	onNext: () => void;
 }) {
-	const added = useQuery(myAgentOptions(api, workspace)).data ?? [];
-	const agents = useAgentDrafts(workspace, onNext);
+	const added = useQuery(myAgentOptions(api, workspace)).data;
+	const agents = useAgentDrafts(workspace, { added, onAdded: onNext });
 	return (
 		<form
 			onSubmit={(event) => {
@@ -174,10 +174,10 @@ export function AgentsStep({
 		>
 			<StepHeader
 				title="Bring your agents"
-				description={`Each one joins ${workspace.name} as a member, with its own name and picture`}
+				description="Each one joins with its own name and picture"
 			/>
 			<div className="ob-enter" style={stagger(2)}>
-				<AgentDrafts {...agents} added={added} />
+				<AgentDrafts {...agents} />
 			</div>
 			<Actions index={3}>
 				<Button variant="ghost" size="lg" onClick={onNext}>
@@ -187,10 +187,10 @@ export function AgentsStep({
 					type="submit"
 					size="lg"
 					loading={agents.saving}
-					disabled={!agents.drafts.length}
+					disabled={!agents.ready.length}
 				>
-					{agents.drafts.length > 1
-						? `Add ${agents.drafts.length} agents`
+					{agents.ready.length > 1
+						? `Add ${agents.ready.length} agents`
 						: "Add agent"}
 				</Button>
 			</Actions>
@@ -604,7 +604,7 @@ export function StepDots({
 	return (
 		<nav
 			aria-label="Onboarding steps"
-			className="absolute inset-x-0 bottom-8 flex justify-center gap-1.5"
+			className="flex shrink-0 justify-center gap-1.5 pt-4 pb-8"
 		>
 			{steps.map((item, i) => (
 				<button

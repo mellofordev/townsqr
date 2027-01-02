@@ -1,5 +1,6 @@
+import { runnableKinds } from "@townsqr/contract/agent-runs";
 import type { AgentKind, AgentProfile } from "@townsqr/contract/agents";
-import { and, eq, isNotNull, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { CoreDatabase } from "#/db/client.ts";
 import { organizationMember, user } from "#/db/schema/core.ts";
@@ -28,4 +29,22 @@ export async function agentPhotos(core: CoreDatabase, owners: SQL | undefined) {
 		.innerJoin(organizationMember, eq(organizationMember.id, user.agentOwnerId))
 		.where(and(owners, isNotNull(user.image)));
 	return rows.map(({ id }) => `avatars/${id}/`);
+}
+
+// The agents a desktop app can run for these members.
+export async function ownedAgents(
+	core: CoreDatabase,
+	ownerIds: readonly string[],
+) {
+	return core
+		.select({ agentId: organizationMember.id, ownerId: user.agentOwnerId })
+		.from(user)
+		.innerJoin(organizationMember, eq(organizationMember.userId, user.id))
+		.where(
+			and(
+				sql`${user.agentOwnerId} in (select value from json_each(${JSON.stringify(ownerIds)}))`,
+				inArray(user.agentKind, [...runnableKinds]),
+			),
+		)
+		.orderBy(asc(organizationMember.id));
 }

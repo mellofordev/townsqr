@@ -8,15 +8,18 @@
 	"type": "module",
 	"main": "dist/main.cjs",
 	"scripts": {
-		"bundle": "bun build src/main.ts --target=node --format=cjs --external=electron --minify --outfile=dist/main.cjs",
+		"bundle": "bun build src/main.ts --target=node --format=cjs --external=electron --minify --outfile=dist/main.cjs && bun build src/preload.ts --target=node --format=cjs --external=electron --minify --outfile=dist/preload.cjs",
 		"dev": "bun run bundle && electron .",
 		"package": "bun run bundle && electron-builder --config electron-builder.config.ts --mac dir -c.mac.identity=- -c.mac.hardenedRuntime=false",
 		"release": "bun run bundle && electron-builder --config electron-builder.config.ts --mac --arm64 --x64 --publish never -c.forceCodeSigning=true",
 		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {
+		"@townsqr/client": "workspace:*",
+		"@townsqr/contract": "workspace:*",
 		"electron": "45.8.3",
 		"electron-builder": "26.18.0",
-		"electron-updater": "6.8.11"
+		"electron-updater": "6.8.11",
+		"zod": "^4.4.3"
 	}
 }

@@ -38,7 +38,6 @@ test("a workspace socket catches up from its position and only sees what its mem
 	expect(first.answer.type).toBe("reset");
 	const seen = await post(owner);
 	await vi.waitFor(() => expect(first.changes()).toHaveLength(1));
-	await vi.waitFor(() => expect(first.analyzed()).toBe(true));
 	expect(first.changes()).toMatchObject([
 		{
 			kind: "post.created",
@@ -60,9 +59,7 @@ test("a workspace socket catches up from its position and only sees what its mem
 
 	const back = await watchWorkspace(guest, organizationId, { since: position });
 	expect.assert(back.answer.type === "changes");
-	const caught = back.answer.changes
-		.map(({ change }) => change)
-		.filter((change) => change.kind !== "ontology.changed");
+	const caught = back.answer.changes.map(({ change }) => change);
 	expect(caught).toMatchObject([
 		{ kind: "post.created", post: { id: missed, canDelete: false } },
 		{ kind: "reaction.changed", postId: missed, count: 1 },

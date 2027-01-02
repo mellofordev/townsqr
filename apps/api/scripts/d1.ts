@@ -43,8 +43,6 @@ function migrate(config: string) {
 	);
 }
 
-// Workers AI and Vectorize have no local simulation, so only deployed
-// Workers get semantic indexing. Local development uses keyword search.
 function writeConfig() {
 	const { rawConfig } = experimental_readRawConfig({ config: localConfig });
 	const output = {
@@ -62,10 +60,6 @@ function writeConfig() {
 				database_name: "townsqr-core",
 				migrations_dir: "drizzle/core",
 			},
-		],
-		ai: { binding: "AI" },
-		vectorize: [
-			{ binding: "KNOWLEDGE_INDEX", index_name: "townsqr-knowledge" },
 		],
 	};
 	writeFileSync(remoteConfig, `${JSON.stringify(output, null, 2)}\n`);

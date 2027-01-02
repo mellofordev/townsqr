@@ -45,7 +45,6 @@ vi.mock("#/lib/auth-client.ts", () => ({
 
 const getWorkspaceSummary = vi.mocked(api.workspaces.get);
 const listFiles = vi.mocked(api.posts.files);
-const searchOntology = vi.mocked(api.ontology.search);
 const getDirectInbox = vi.mocked(api.dms.inbox);
 const getDirectMessages = vi.mocked(api.dms.history);
 const getFeed = vi.mocked(api.posts.feed);
@@ -106,16 +105,6 @@ function renderWorkspace(
 		defaultSlug: "studio",
 	});
 	listFiles.mockResolvedValue({ sources: [], before: null });
-	searchOntology.mockResolvedValue({
-		nodes: [],
-		before: null,
-		semantic: false,
-	});
-	vi.mocked(api.ontology.catchUp).mockResolvedValue({
-		since: new Date(),
-		forYou: [],
-	});
-	vi.mocked(api.ontology.markSeen).mockResolvedValue();
 	getDirectInbox.mockResolvedValue([]);
 	getFeed.mockResolvedValue({ posts: [], before: null });
 	vi.mocked(api.notifications.list).mockResolvedValue({
@@ -154,10 +143,8 @@ test.each([
 	"/studio",
 	"/studio/files",
 	"/studio/dm",
-	"/studio/ontology",
 	"/studio/settings/account",
 ])("refreshes the active workspace on %s when the room changes", async (url) => {
-	if (url === "/studio/ontology") vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	const { workspace } = renderWorkspace("member", { url });
 	const workspaceControl = (name: string) =>
 		url.includes("/settings/")
@@ -246,22 +233,7 @@ test("Files hides a revoked channel even if its previous page is still cached", 
 	expect(listFiles).toHaveBeenCalledTimes(2);
 });
 
-test.each([
-	"/studio/ontology",
-	"/studio/ontology/example?kind=file",
-])("locked ontology redirects %s before querying knowledge", async (url) => {
-	vi.stubEnv("VITE_ENABLE_ONTOLOGY", undefined);
-	const { router } = renderWorkspace("member", { url });
-	await screen.findByRole("navigation", { name: "Workspace" });
-	await waitFor(() => expect(router.state.location.href).toBe("/studio"));
-	expect(screen.queryByRole("link", { name: "Ontology" })).toBeNull();
-	expect(searchOntology).not.toHaveBeenCalled();
-	expect(api.ontology.catchUp).not.toHaveBeenCalled();
-	expect(api.ontology.node).not.toHaveBeenCalled();
-});
-
 test("the sidebar stays mounted across pages without a collapse button", async () => {
-	vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	renderWorkspace("member", { url: "/studio" });
 	const navigation = await screen.findByRole("navigation", {
 		name: "Workspace",
@@ -270,42 +242,41 @@ test("the sidebar stays mounted across pages without a collapse button", async (
 		screen.queryByRole("button", { name: /^(show|hide) sidebar$/i }),
 	).toBeNull();
 	expect(screen.getByRole("button", { name: "Open navigation" })).toBeTruthy();
-	fireEvent.click(screen.getByRole("link", { name: "Ontology" }));
-	await screen.findByRole("heading", { name: "Ontology" });
+	fireEvent.click(screen.getByRole("link", { name: "Files" }));
+	await screen.findByRole("heading", { name: "Files" });
 	expect(screen.getByRole("navigation", { name: "Workspace" })).toBe(
 		navigation,
 	);
-	expect(searchOntology).toHaveBeenCalledOnce();
+	expect(listFiles).toHaveBeenCalledOnce();
 	expect(getWorkspaceSummary).toHaveBeenCalledOnce();
 	expect(openRoomSocket).toHaveBeenCalledOnce();
 });
 
 test("a late response cannot replace a newer destination or reset channel navigation", async () => {
-	vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
 	let finish = () => {};
 	const gate = new Promise<void>((resolve) => {
 		finish = resolve;
 	});
-	searchOntology.mockImplementationOnce(async () => {
-		await gate;
-		return { nodes: [], before: null, semantic: false };
-	});
 	const { router } = renderWorkspace("member", { url: "/studio" });
+	listFiles.mockImplementationOnce(async () => {
+		await gate;
+		return { sources: [], before: null };
+	});
 	const navigation = await screen.findByRole("navigation", {
 		name: "Workspace",
 	});
 	const channels = within(navigation).getByRole("button", { name: "Channels" });
 	fireEvent.click(channels);
-	fireEvent.click(screen.getByRole("link", { name: "Ontology" }));
-	await waitFor(() => expect(searchOntology).toHaveBeenCalledOnce());
 	fireEvent.click(screen.getByRole("link", { name: "Files" }));
-	await screen.findByRole("heading", { name: "Files" });
+	await waitFor(() => expect(listFiles).toHaveBeenCalledOnce());
+	fireEvent.click(screen.getByRole("link", { name: "Messages" }));
+	await screen.findByRole("heading", { name: "Messages" });
 	await act(async () => {
 		finish();
-		await searchOntology.mock.results[0]?.value;
+		await listFiles.mock.results[0]?.value;
 	});
-	expect(router.state.location.pathname).toBe("/studio/files");
-	expect(screen.getByRole("heading", { name: "Files" })).toBeTruthy();
+	expect(router.state.location.pathname).toBe("/studio/dm");
+	expect(screen.getByRole("heading", { name: "Messages" })).toBeTruthy();
 	expect(screen.getByRole("navigation", { name: "Workspace" })).toBe(
 		navigation,
 	);
@@ -801,46 +772,6 @@ test.each([
 	);
 });
 
-test("the ontology opens a message with its connected knowledge and people to ask", async () => {
-	vi.stubEnv("VITE_ENABLE_ONTOLOGY", "true");
-	const id = testPostId(20);
-	const answerId = testPostId(21);
-	const node = (nodeId: string, text: string, name: string) => ({
-		id: nodeId as never,
-		kind: "post" as const,
-		text,
-		createdAt: new Date(),
-		postId: nodeId as never,
-		threadId: id,
-		channel: general,
-		attachment: null,
-		author: { id: `${nodeId.slice(0, -1)}9` as never, memberId: name, name },
-		mentions: [],
-	});
-	const question = node(id, "Which region should we use?", "Jo Lee");
-	const answer = node(answerId, "Frankfurt, for latency", "Ana Ruiz");
-	vi.mocked(api.ontology.node).mockResolvedValue({
-		node: question,
-		related: [{ node: answer, relation: "related", incoming: false }],
-		people: [answer.author],
-	});
-	renderWorkspace("member", { url: `/studio/ontology/${id}` });
-	expect(
-		await screen.findByRole("link", {
-			name: "related to: Ana Ruiz, Frankfurt, for latency",
-		}),
-	).toBeTruthy();
-	const help = await screen.findByRole("region", {
-		name: "People who can help",
-	});
-	expect(within(help).getByText("Ana Ruiz")).toBeTruthy();
-	expect(screen.getAllByText("related to")).toHaveLength(2);
-	expect(api.ontology.node).toHaveBeenCalledWith({
-		organizationId: "studio",
-		nodeId: id,
-	});
-});
-
 function last<T>(items: T[]) {
 	const item = items.at(-1);
 	expect.assert(item);
@@ -971,7 +902,7 @@ test("DM changes patch the inbox without a refetch and a reconnect resumes from 
 	const next = vi.mocked(openRoomSocket).mock.calls[1]?.[0];
 	act(() => next?.onOpen());
 	expect(socketSends(1)).toContainEqual([
-		{ type: "hello", since: frame.seq, channelId: null },
+		{ type: "hello", since: frame.seq, channelId: null, sessions: true },
 	]);
 	expect(getDirectInbox).toHaveBeenCalledTimes(calls + 1);
 });

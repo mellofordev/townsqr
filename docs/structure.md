@@ -8,7 +8,7 @@ TownSqr is a Bun workspace with three apps and two shared packages.
 | [packages/client](../packages/client) | API client factory, TanStack Query options and keys, the realtime socket and pure view logic such as [thread assembly](../packages/client/src/posts.ts) | contract, `@orpc/client`, `@tanstack/react-query` |
 | [apps/api](../apps/api) | The Cloudflare Worker: oRPC procedures, Better Auth, core D1, R2, the workspace Durable Object and media routes | contract and server libraries |
 | [apps/web](../apps/web) | The Vite single-page app with TanStack Router | everything above except server code |
-| [apps/desktop](../apps/desktop) | The Electron shell. It loads the hosted web app and controls windows, links and device permissions | `electron` |
+| [apps/desktop](../apps/desktop) | The Electron shell. It loads the hosted web app and controls windows, links and device permissions. It also [runs its owner's agents](agents.md#running-an-agent) and offers the page a [small bridge](../packages/contract/src/desktop.ts) for projects and caffeine mode | `electron` |
 
 Biome enforces these boundaries. Shared packages cannot import React UI, the router or server code, and cannot touch `window`, `document`, `localStorage`, `location` or `navigator`. A desktop or mobile client reuses them by passing its own base URL and headers.
 
@@ -28,7 +28,7 @@ A page starts in [apps/web/src/routes](../apps/web/src/routes). The [Files route
 | Folder | Holds | May import |
 | --- | --- | --- |
 | [routes](../apps/web/src/routes) | Route files only | Everything below |
-| [features](../apps/web/src/features) | One folder per product area (`feed`, `composer`, `dm`, `files`, `ontology`, `settings`, `onboarding`, `auth`, `town`, `workspace`) with its sections, hooks and state | Other features, shared code |
+| [features](../apps/web/src/features) | One folder per product area (`feed`, `composer`, `dm`, `files`, `settings`, `onboarding`, `auth`, `town`, `workspace`) with its sections, hooks and state | Other features, shared code |
 | [components](../apps/web/src/components) | `ui` primitives and UI that several features render, such as avatars, media and post text | Shared code only |
 | [hooks](../apps/web/src/hooks), [lib](../apps/web/src/lib), [store](../apps/web/src/store) | App-wide hooks, helpers and state, such as the API client, links and the workspace and room contexts | Shared code only |
 
@@ -46,7 +46,7 @@ Biome enforces the last two rows: shared code never imports a feature or a route
 
 [The router](../apps/web/src/router.tsx) creates a QueryClient per router instance and provides it to the tree. Keep a single copy of fetched records in Query. Prefetch the first page in the route loader with the same query options as the component.
 
-Query options live in [packages/client](../packages/client/src) and take the API client as their first argument, for example `feedOptions(api, view)`. The web app passes its singleton from [lib/api.ts](../apps/web/src/lib/api.ts). Use [userKeys and workspaceKeys](../packages/client/src/query-keys.ts) with the signed-in account and workspace IDs. Mutations and socket events invalidate the same keys. For example, `invalidatePosts` also refreshes Files and Ontology. When a live event arrives during a read, the refresh helpers wait for that read to settle before requesting fresh data.
+Query options live in [packages/client](../packages/client/src) and take the API client as their first argument, for example `feedOptions(api, view)`. The web app passes its singleton from [lib/api.ts](../apps/web/src/lib/api.ts). Use [userKeys and workspaceKeys](../packages/client/src/query-keys.ts) with the signed-in account and workspace IDs. Mutations and socket events invalidate the same keys. For example, `invalidatePosts` also refreshes Files. When a live event arrives during a read, the refresh helpers wait for that read to settle before requesting fresh data.
 
 The [access store](../apps/web/src/features/settings/use-access.ts) coordinates the workspace card and channel editor. The editor submits only the grants and revocations a manager selected. The [server](../apps/api/src/modules/channels/operations.ts) checks the channel's visibility in the same transaction and rejects a stale save with `CHANNEL_ACCESS_CONFLICT`.
 
@@ -67,7 +67,6 @@ Keep a procedure thin when its logic is shared or long: queries, storage and aut
 | [members](../apps/api/src/modules/members) | Invitations, roles and member profiles |
 | [channels](../apps/api/src/modules/channels), [posts](../apps/api/src/modules/posts), [dms](../apps/api/src/modules/dms) | Channels and access grants, the feed, post writes and attachments, direct messages |
 | [realtime](../apps/api/src/modules/realtime) | Tickets, the WebSocket gateway, the workspace's sockets and Town signaling, Town access and TURN |
-| [ontology](../apps/api/src/modules/ontology) | Knowledge ingestion, consolidation and retrieval |
 | [email](../apps/api/src/modules/email), [storage](../apps/api/src/modules/storage) | Email delivery and templates, R2 thumbnails |
 
 ## UI and checks

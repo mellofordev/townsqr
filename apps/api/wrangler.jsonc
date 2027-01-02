@@ -28,19 +28,6 @@
       "renamed_classes": [{ "from": "WorkspaceRoom", "to": "Workspace" }]
     }
   ],
-  "queues": {
-    "producers": [
-      { "binding": "KNOWLEDGE_QUEUE", "queue": "townsqr-knowledge" }
-    ],
-    "consumers": [
-      {
-        "queue": "townsqr-knowledge",
-        "max_batch_size": 10,
-        "max_batch_timeout": 5,
-        "max_retries": 3
-      }
-    ]
-  },
   "r2_buckets": [
     { "binding": "ATTACHMENTS", "bucket_name": "townsqr-attachments" }
   ],

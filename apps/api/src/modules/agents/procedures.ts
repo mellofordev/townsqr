@@ -3,7 +3,11 @@ import { appError } from "#/core/errors.ts";
 import { os } from "#/core/procedure.ts";
 import type { CoreDatabase } from "#/db/client.ts";
 import { organizationMember, user } from "#/db/schema/core.ts";
-import { memberChanged, workspaceChanged } from "#/engine/client.ts";
+import {
+	memberChanged,
+	runInWorkspace,
+	workspaceChanged,
+} from "#/engine/client.ts";
 import {
 	photoPrefix,
 	replacePhoto,
@@ -171,4 +175,34 @@ const remove = os.agents.remove.handler(
 	},
 );
 
-export const agents = { create, rename, setPhoto, remove };
+const claimRun = os.agents.claimRun.handler(({ input, context: { ctx } }) =>
+	runInWorkspace(ctx, "agents.claim", input),
+);
+
+const keepRun = os.agents.keepRun.handler(({ input, context: { ctx } }) =>
+	runInWorkspace(ctx, "agents.keep", input),
+);
+
+const reportSteps = os.agents.reportSteps.handler(
+	({ input, context: { ctx } }) => runInWorkspace(ctx, "agents.report", input),
+);
+
+const finishRun = os.agents.finishRun.handler(({ input, context: { ctx } }) =>
+	runInWorkspace(ctx, "agents.finish", input),
+);
+
+const useTool = os.agents.useTool.handler(({ input, context: { ctx } }) =>
+	runInWorkspace(ctx, "agents.useTool", input),
+);
+
+export const agents = {
+	create,
+	rename,
+	setPhoto,
+	remove,
+	claimRun,
+	keepRun,
+	reportSteps,
+	finishRun,
+	useTool,
+};

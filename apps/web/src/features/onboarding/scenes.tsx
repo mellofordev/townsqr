@@ -8,10 +8,8 @@ import {
 	ChatCircleDotsIcon,
 	ChatCircleIcon,
 	CheckCircleIcon,
-	CubeIcon,
 	EyeIcon,
 	FolderSimpleIcon,
-	GraphIcon,
 	HashIcon,
 	MagnifyingGlassIcon,
 	MegaphoneIcon,
@@ -24,10 +22,8 @@ import {
 	TagIcon,
 	TownIcon,
 	TrendUpIcon,
-	UsersThreeIcon,
 } from "#/components/icons.tsx";
 import { Logo } from "#/components/logo.tsx";
-import { ontologyEnabled } from "#/lib/feature-flags.ts";
 import { type OnboardingStep, onboardingSteps } from "./steps.ts";
 import "./scenes.css";
 
@@ -35,8 +31,8 @@ const demos = {
 	profile: [Dashboard, Announcement],
 	agents: [Handoff, Conversation],
 	channels: [Channels, Release],
-	invite: [Town, ontologyEnabled() ? Connections : Channels],
-	appearance: [Conversation, ontologyEnabled() ? Connections : Dashboard],
+	invite: [Town, Channels],
+	appearance: [Conversation, Dashboard],
 } as const;
 
 export function Scenes({ step }: { step: OnboardingStep }) {
@@ -77,7 +73,6 @@ const sections = [
 	{ label: "Feed", icon: NewspaperIcon },
 	{ label: "Direct messages", icon: ChatCircleDotsIcon },
 	{ label: "Files", icon: FolderSimpleIcon },
-	...(ontologyEnabled() ? [{ label: "Ontology", icon: GraphIcon }] : []),
 ];
 
 function Dashboard() {
@@ -521,68 +516,6 @@ function Conversation() {
 					</span>
 				</div>
 			</div>
-		</div>
-	);
-}
-
-const nodes = [
-	{ label: "Atlas", icon: CubeIcon, x: 50, y: 50, color: "text-blue-500" },
-	{
-		label: "Design",
-		icon: UsersThreeIcon,
-		x: 26,
-		y: 28,
-		color: "text-violet-500",
-	},
-	{ label: "Launch", icon: TagIcon, x: 72, y: 22, color: "text-amber-500" },
-	{
-		label: "Approved",
-		icon: CheckCircleIcon,
-		x: 77,
-		y: 66,
-		color: "text-emerald-500",
-	},
-	{ label: "general", icon: HashIcon, x: 32, y: 78, color: "text-zinc-500" },
-];
-
-function Connections() {
-	return (
-		<div className="ob-graph">
-			<svg
-				aria-hidden="true"
-				viewBox="0 0 100 100"
-				fill="none"
-				className="absolute inset-0 size-full"
-			>
-				{nodes.slice(1).map(({ x, y, label }, i) => (
-					<path
-						key={label}
-						pathLength="1"
-						d={`M50 50L${x} ${y}`}
-						stroke="currentColor"
-						strokeWidth="0.34"
-						style={cue(500 + i * 800)}
-					/>
-				))}
-			</svg>
-			{nodes.map(({ label, icon: Icon, color, x, y }, i) => (
-				<div
-					className="ob-node"
-					key={label}
-					style={{ left: `${x}%`, top: `${y}%` }}
-				>
-					<div className="ob-reveal" style={cue(i * 800)}>
-						<span
-							className={`grid size-[3.1em] place-items-center rounded-full bg-current/15 ring-1 ring-current/25 ${color}`}
-						>
-							<Icon weight="bold" size="1.4em" />
-						</span>
-						<p className="absolute top-full left-1/2 mt-[0.2em] -translate-x-1/2 text-[0.85em] font-semibold">
-							{label}
-						</p>
-					</div>
-				</div>
-			))}
 		</div>
 	);
 }

@@ -75,27 +75,16 @@ test("private files and mentions follow channel grants, including file-only mess
 	const image = await read(1);
 	expect(image.headers.get("content-type")).toBe("image/png");
 	await image.arrayBuffer();
-	const files = () =>
-		api.ontology.search({
-			organizationId,
-			query: "diagram.svg",
-			kinds: ["artifact"],
-		});
-	expect((await files()).nodes).toMatchObject([
-		{
-			id: itemAt(message.attachments, 0).id,
-			kind: "artifact",
-			postId: root,
-			text: "diagram.svg",
-		},
-	]);
+	const gallery = async () =>
+		(await api.posts.files({ organizationId })).sources.map(({ id }) => id);
+	expect(await gallery()).toEqual([root]);
 	client.cookie = owner;
 	await api.channels.updateAccess({ ...scope, restricted: true });
 	expect(await people()).toEqual([]);
 	await expect(api.posts.create(reply)).rejects.toMatchObject({ status: 403 });
 	client.cookie = member;
 	expect((await read(0)).status).toBe(404);
-	expect((await files()).nodes).toEqual([]);
+	expect(await gallery()).toEqual([]);
 	await expect(api.posts.create(withFiles)).rejects.toMatchObject({
 		status: 404,
 	});

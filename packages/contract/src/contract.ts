@@ -20,6 +20,8 @@ import {
 	sharedInviteChange,
 	workspaceAccess,
 } from "./access.ts";
+import { agentRun, finishedRun, heldRun, reportedSteps } from "./agent-runs.ts";
+import { toolResult, toolUse } from "./agent-tools.ts";
 import {
 	agentPhotoChange,
 	agentRename,
@@ -45,15 +47,6 @@ import {
 	ringResult,
 } from "./notifications.ts";
 import {
-	ontologyCatchUp,
-	ontologyConnections,
-	ontologyContext,
-	ontologyContextInput,
-	ontologyNodeInput,
-	ontologySearchInput,
-	ontologySearchResult,
-} from "./ontology.ts";
-import {
 	feed,
 	feedPage,
 	mentionCandidate,
@@ -74,6 +67,18 @@ import {
 	avatarChange,
 	sessionUser,
 } from "./session.ts";
+import {
+	newSession,
+	newSessionMessage,
+	runStep,
+	runTarget,
+	session,
+	sessionDetail,
+	sessionLookup,
+	sessionProject,
+	sessionRename,
+	sessionTarget,
+} from "./sessions.ts";
 import {
 	channelIconChange,
 	channelRename,
@@ -132,6 +137,23 @@ export const contract = {
 		rename: oc.input(agentRename).output(z.void()),
 		setPhoto: oc.input(agentPhotoChange).output(z.void()),
 		remove: oc.input(memberTarget).output(z.void()),
+		claimRun: oc.input(workspaceTarget).output(agentRun.nullable()),
+		keepRun: oc.input(heldRun).output(z.void()),
+		reportSteps: oc.input(reportedSteps).output(z.void()),
+		finishRun: oc.input(finishedRun).output(z.void()),
+		useTool: oc.input(toolUse).output(toolResult),
+	},
+	sessions: {
+		list: oc.input(workspaceTarget).output(session.array()),
+		get: oc.input(sessionLookup).output(sessionDetail),
+		start: oc.input(newSession).output(z.void()),
+		send: oc.input(newSessionMessage).output(z.void()),
+		rename: oc.input(sessionRename).output(z.void()),
+		setProject: oc.input(sessionProject).output(z.void()),
+		markRead: oc.input(sessionTarget).output(z.void()),
+		stop: oc.input(sessionTarget).output(z.void()),
+		remove: oc.input(sessionTarget).output(z.void()),
+		steps: oc.input(runTarget).output(runStep.array()),
 	},
 	channels: {
 		create: oc.input(newChannel).output(createdChannel),
@@ -156,13 +178,6 @@ export const contract = {
 		inbox: oc.input(workspaceTarget).output(contact.array()),
 		history: oc.input(directHistoryInput).output(directHistory),
 		send: oc.input(directMessageInput).output(messageId),
-	},
-	ontology: {
-		search: oc.input(ontologySearchInput).output(ontologySearchResult),
-		node: oc.input(ontologyNodeInput).output(ontologyConnections),
-		context: oc.input(ontologyContextInput).output(ontologyContext),
-		catchUp: oc.input(workspaceTarget).output(ontologyCatchUp),
-		markSeen: oc.input(workspaceTarget).output(z.void()),
 	},
 	notifications: {
 		list: oc.input(notificationPageInput).output(notificationPage),

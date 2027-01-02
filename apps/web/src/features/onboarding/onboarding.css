@@ -6,47 +6,27 @@
 	}
 }
 
-@keyframes ob-arrive {
+/* The wordmark starts close and out of focus, and pulls back to the center. */
+@keyframes ob-zoom {
 	from {
-		translate: 0 14vh;
-		scale: 2.6;
+		transform: scale(2.6);
 	}
 }
 
 @keyframes ob-focus {
-	from,
-	30% {
-		opacity: 0;
-		filter: blur(28px);
-	}
-	70% {
-		opacity: 1;
-		filter: blur(7px);
-	}
-}
-
-@keyframes ob-glow {
 	from {
 		opacity: 0;
-		translate: 0 14vh;
-		scale: 2.6;
+		filter: blur(16px);
 	}
-	24% {
-		opacity: 0.4;
-	}
-	58% {
+	45% {
 		opacity: 1;
 	}
 }
 
-@keyframes ob-leave {
-	55% {
-		opacity: 0.8;
-	}
+@keyframes ob-intro-leave {
 	to {
 		opacity: 0;
-		scale: 0.86;
-		filter: blur(36px);
+		transform: scale(0.94);
 	}
 }
 
@@ -64,47 +44,14 @@
 		animation-delay: calc(var(--i, 0) * 55ms);
 	}
 
-	.ob-intro-tile {
-		--ob-glow: color-mix(in oklab, var(--foreground) 16%, transparent);
-		position: relative;
-		visibility: hidden;
-	}
-
-	.ob-intro-tile::before {
-		content: "";
-		position: absolute;
-		inset: -22%;
-		opacity: 0.16;
-		background: radial-gradient(
-			closest-side,
-			var(--ob-glow),
-			color-mix(in oklab, var(--ob-glow) 82%, transparent) 35%,
-			color-mix(in oklab, var(--ob-glow) 26%, transparent) 72%,
-			transparent
-		);
-	}
-
-	.dark .ob-intro-tile {
-		--ob-glow: color-mix(in oklab, var(--foreground) 46%, transparent);
-	}
-
-	.ob-intro-tile > canvas {
-		position: relative;
-	}
-
-	.ob-intro[data-started] .ob-intro-tile {
-		visibility: visible;
-		animation: ob-leave 850ms ease-in 6100ms forwards;
-	}
-
-	.ob-intro[data-started] .ob-intro-tile::before {
-		animation: ob-glow 1800ms cubic-bezier(0.22, 0.6, 0.2, 1) backwards;
-	}
-
-	.ob-intro[data-started] .ob-intro-tile > canvas {
+	.ob-intro-logo {
 		animation:
-			ob-arrive 1800ms cubic-bezier(0.22, 0.6, 0.2, 1) backwards,
-			ob-focus 1600ms linear backwards;
+			ob-zoom 1300ms var(--ui-ease-in-out) backwards,
+			ob-focus 1100ms var(--ui-ease-in-out) backwards;
+	}
+
+	.ob-intro {
+		animation: ob-intro-leave 320ms var(--ui-ease-out) 2000ms forwards;
 	}
 
 	.ob-leaving {

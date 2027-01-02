@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PoweredBy } from "#/components/agent-logo.tsx";
 import { Avatar } from "#/components/avatar.tsx";
+import { FolderSimpleIcon } from "#/components/icons.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
 	Dialog,
@@ -16,6 +17,7 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { AgentDrafts } from "#/features/agents/agent-drafts.tsx";
 import { AgentFields } from "#/features/agents/agent-fields.tsx";
+import { runsHere } from "#/features/agents/runs-here.ts";
 import {
 	nameProblem,
 	type Photo,
@@ -23,6 +25,8 @@ import {
 	useAgentDrafts,
 	usePhotoPreviews,
 } from "#/features/agents/use-agent-drafts.ts";
+import { UpsellDialog } from "#/features/upsell/upsell-dialog.tsx";
+import { useOffer } from "#/features/upsell/use-offer.ts";
 import { api } from "#/lib/api.ts";
 import { usePresence } from "#/store/presence.ts";
 import { SettingsGroup } from "./layout.tsx";
@@ -66,8 +70,34 @@ export function AgentSettings({ workspace }: { workspace: Workspace }) {
 					</SettingsGroup>
 				)}
 			</section>
-			<AddAgents workspace={workspace} />
+			{window.townsqrDesktop ? (
+				<AddAgents workspace={workspace} />
+			) : (
+				<DesktopOnly workspace={workspace} empty={agents.data?.length === 0} />
+			)}
 		</div>
+	);
+}
+
+function DesktopOnly({
+	workspace,
+	empty,
+}: {
+	workspace: Workspace;
+	empty: boolean;
+}) {
+	const offer = useOffer(empty);
+	return (
+		<section className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4">
+			<div className="min-w-0 flex-1 basis-60">
+				<h2 className="text-body font-semibold">Add an agent</h2>
+				<p className="mt-0.5 text-pretty text-muted-foreground">
+					Agents run on your computer, so you add them in the desktop app.
+				</p>
+			</div>
+			<Button onClick={() => offer.onOpenChange(true)}>Get the app</Button>
+			<UpsellDialog workspace={workspace} {...offer} />
+		</section>
 	);
 }
 
@@ -87,11 +117,11 @@ function AddAgents({ workspace }: { workspace: Workspace }) {
 				picture.
 			</p>
 			<AgentDrafts {...agents} />
-			{agents.drafts.length > 0 && (
+			{agents.ready.length > 0 && (
 				<div className="mt-4 flex justify-end">
 					<Button type="submit" loading={agents.saving}>
-						{agents.drafts.length > 1
-							? `Add ${agents.drafts.length} agents`
+						{agents.ready.length > 1
+							? `Add ${agents.ready.length} agents`
 							: "Add agent"}
 					</Button>
 				</div>
@@ -129,6 +159,7 @@ function AgentRow({ workspace, agent }: RowProps) {
 								<span className="shrink-0">· Offline</span>
 							)}
 						</p>
+						<ProjectFolder agent={agent} />
 					</div>
 					<Button
 						variant="ghost"
@@ -156,6 +187,60 @@ function AgentRow({ workspace, agent }: RowProps) {
 				onOpenChange={setRemoving}
 			/>
 		</div>
+	);
+}
+
+// Where the agent works when its owner gives it a task. Only the desktop app
+// can choose it, and only that computer knows it.
+function ProjectFolder({ agent }: { agent: Agent }) {
+	const client = useQueryClient();
+	const desktop = window.townsqrDesktop;
+	const queryKey = ["agent-folder", agent.memberId];
+	const folder = useQuery({
+		queryKey,
+		queryFn: () => desktop?.agentFolder(agent.memberId) ?? null,
+		enabled: Boolean(desktop),
+	});
+	const change = useMutation({
+		mutationFn: async (next: "choose" | "clear") => {
+			if (next === "choose") return desktop?.chooseAgentFolder(agent.memberId);
+			await desktop?.clearAgentFolder(agent.memberId);
+			return null;
+		},
+		onSuccess: (next) => client.setQueryData(queryKey, next ?? null),
+		onError: () => toast.error("Could not change the folder. Try again."),
+	});
+	if (!desktop || !runsHere(agent.agent.kind) || folder.isPending) return null;
+	const path = folder.data;
+	return (
+		<p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-muted-foreground">
+			<FolderSimpleIcon className="size-3.5 shrink-0" />
+			{path && (
+				<span className="truncate" title={path}>
+					{path.split(/[\\/]/).at(-1)}
+				</span>
+			)}
+			<button
+				type="button"
+				disabled={change.isPending}
+				aria-label={`${path ? "Change" : "Choose"} the project folder for ${agent.name}`}
+				onClick={() => change.mutate("choose")}
+				className="shrink-0 rounded-sm font-medium text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+			>
+				{path ? "Change" : "Choose project folder"}
+			</button>
+			{path && (
+				<button
+					type="button"
+					disabled={change.isPending}
+					aria-label={`Stop using this folder for ${agent.name}`}
+					onClick={() => change.mutate("clear")}
+					className="shrink-0 rounded-sm underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+				>
+					Clear
+				</button>
+			)}
+		</p>
 	);
 }
 

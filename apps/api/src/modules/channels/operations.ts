@@ -11,7 +11,7 @@ import {
 import type { WorkspaceScope } from "#/engine/scope.ts";
 import { requireCustomEmoji } from "#/modules/emoji/operations.ts";
 import { workspaceRoster } from "#/modules/members/people.ts";
-import { purgeVectors } from "#/modules/ontology/ingest.ts";
+import { citedPosts, forgetPosts } from "#/modules/pages/store.ts";
 import { removeFiles } from "#/modules/posts/attachments.ts";
 import {
 	assertCanManageWorkspace,
@@ -89,33 +89,30 @@ async function remove(scope: WorkspaceScope, data: Inputs["remove"]) {
 	const { workspace, db } = scope;
 	assertCanManageWorkspace(workspace.memberRole);
 	// Channel foreign keys cascade through conversations and reactions.
-	const [media, deleted] = db.transaction(
-		() =>
-			[
-				db
-					.select({ files: post.attachments })
-					.from(post)
-					.where(
-						and(
-							eq(post.channelId, data.channelId),
-							sql`${post.attachments} <> '[]'`,
-						),
-					)
-					.all(),
-				db
-					.delete(organizationChannel)
-					.where(eq(organizationChannel.id, data.channelId))
-					.returning({ id: organizationChannel.id })
-					.get(),
-			] as const,
-	);
+	const [media, deleted] = db.transaction(() => {
+		forgetPosts(db, citedPosts(db, data.channelId));
+		return [
+			db
+				.select({ files: post.attachments })
+				.from(post)
+				.where(
+					and(
+						eq(post.channelId, data.channelId),
+						sql`${post.attachments} <> '[]'`,
+					),
+				)
+				.all(),
+			db
+				.delete(organizationChannel)
+				.where(eq(organizationChannel.id, data.channelId))
+				.returning({ id: organizationChannel.id })
+				.get(),
+		] as const;
+	});
 	if (!deleted) throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
 	await removeFiles(
 		workspace.id,
 		media.flatMap((item) => item.files),
-	);
-	await purgeVectors(scope.env, db).catch((error) =>
-		console.warn("Vector cleanup failed", error),
 	);
 	scope.record({ kind: "workspace.changed", channelId: data.channelId });
 }

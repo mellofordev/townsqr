@@ -58,6 +58,7 @@ const sidebars = {
 	activity: Navigation,
 	files: Navigation,
 	dms: Navigation,
+	agents: Navigation,
 	settings: SettingsNavigation,
 };
 
@@ -66,6 +67,7 @@ function WorkspaceSession({ workspace }: { workspace: Workspace }) {
 		select: (matches): Section => {
 			const id = matches.at(-1)?.routeId;
 			if (id === "/$workspace/dm/{-$memberId}") return "dms";
+			if (id === "/$workspace/agents/{-$sessionId}") return "agents";
 			if (id === "/$workspace/files") return "files";
 			if (id === "/$workspace/activity") return "activity";
 			if (id?.startsWith("/$workspace/settings/")) return "settings";

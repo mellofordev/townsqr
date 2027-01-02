@@ -1,3 +1,4 @@
+import type { AgentKind } from "@townsqr/contract/agents";
 import type { ChannelId, PostId } from "@townsqr/contract/model";
 import type { PostTarget } from "@townsqr/contract/posts";
 import { and, eq, ne, sql } from "drizzle-orm";
@@ -5,8 +6,6 @@ import { newPostId } from "#/core/ids.ts";
 import { organizationChannel, post } from "#/db/schema/workspace.ts";
 import type { PostRecord } from "#/engine/changes.ts";
 import type { WorkspaceScope } from "#/engine/scope.ts";
-import { runAll } from "#/engine/storage.ts";
-import { nodeStatements } from "#/modules/ontology/materialize.ts";
 import {
 	type Membership,
 	visibleChannel,
@@ -63,11 +62,7 @@ export function findDestination({ db, workspace }: Writer, target: PostTarget) {
 	return db.select({ id: fields.channelId }).from(table).where(where).get();
 }
 
-export function insertPost(
-	{ db, workspace, user }: Writer,
-	content: Content,
-	users = new Map<string, string>(),
-) {
+export function insertPost({ db, workspace, user }: Writer, content: Content) {
 	const target: PostTarget =
 		content.kind === "town"
 			? { kind: "channel", channelId: content.channelId }
@@ -95,31 +90,22 @@ export function insertPost(
 		})
 		.from(table)
 		.where(where);
-	const write = db.insert(post).select(source).returning({
-		id: post.id,
-		channelId: post.channelId,
-		rootId: post.rootId,
-	});
-	// A denied insert writes no post, so the node statements find no source row.
-	const [created] = runAll(db, [
-		write,
-		...nodeStatements([{ id, authorId: user.id, body, mentions }], users),
-	]);
-	const row = created?.[0];
-	return row
-		? {
-				id: row.id as PostId,
-				channelId: row.channel_id as ChannelId,
-				rootId: row.root_id as PostId | null,
-			}
-		: undefined;
+	return db
+		.insert(post)
+		.select(source)
+		.returning({
+			id: post.id,
+			channelId: post.channelId,
+			rootId: post.rootId,
+		})
+		.get();
 }
 
 // The new post as every reader's feed shows it, for the change log.
 export function createdPost(
 	db: WorkspaceScope["db"],
 	id: PostId,
-	author: { memberId: string; image?: string },
+	author: { memberId: string; image?: string; agent?: AgentKind },
 ): PostRecord {
 	const row = db.select().from(post).where(eq(post.id, id)).get();
 	if (!row) throw new Error("The new post is missing.");
@@ -133,6 +119,7 @@ export function createdPost(
 		authorName: row.authorName,
 		authorImage: author.image,
 		authorMemberId: author.memberId,
+		authorAgent: author.agent,
 		createdAt: row.createdAt.getTime(),
 		town: row.town,
 	};

@@ -3,16 +3,9 @@ import type {
 	D1Database,
 	DurableObjectNamespace,
 	EmailSendResult,
-	Queue,
 	R2Bucket,
-	Vectorize,
 } from "@cloudflare/workers-types";
 import type { Email } from "#/modules/email/send.ts";
-import type { IngestMessage } from "#/modules/ontology/queue.ts";
-
-export interface AiBinding {
-	run(model: string, input: Record<string, unknown>): Promise<unknown>;
-}
 
 // The pinned Workers types only declare the raw MIME overload of send().
 export interface EmailBinding {
@@ -27,9 +20,6 @@ export interface AppEnv {
 	CORE_DB: D1Database;
 	ATTACHMENTS?: R2Bucket;
 	WORKSPACES?: DurableObjectNamespace;
-	AI?: AiBinding;
-	KNOWLEDGE_INDEX?: Vectorize;
-	KNOWLEDGE_QUEUE?: Queue<IngestMessage>;
 	TURN_KEY_ID?: string;
 	TURN_KEY_API_TOKEN?: string;
 	GOOGLE_CLIENT_ID?: string;

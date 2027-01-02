@@ -1,6 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { workspacePeopleOptions } from "@townsqr/client/workspace";
 import type { Person } from "@townsqr/contract/workspace";
 import type { ReactNode } from "react";
 import { PoweredBy } from "#/components/agent-logo.tsx";
@@ -11,15 +8,14 @@ import {
 	HoverCardContent,
 	HoverCardTrigger,
 } from "#/components/ui/hover-card.tsx";
-import { api } from "#/lib/api.ts";
-import { directLink } from "#/lib/links.ts";
+import { usePerson } from "#/hooks/use-person.ts";
 import { cn } from "#/lib/utils.ts";
 import { usePresence } from "#/store/presence.ts";
-import { useWorkspace } from "#/store/workspace.ts";
+import { openProfile, useOpenProfile } from "#/store/profile.ts";
 
 const personCard = createHoverCardHandle<{ memberId: string }>();
 
-// Opens the person's conversation, and shows who they are on hover or focus.
+// Opens the person's profile, and shows who they are on hover or focus.
 // Someone who has left the workspace is plain text.
 export function PersonLink({
 	memberId,
@@ -33,24 +29,21 @@ export function PersonLink({
 	className?: string;
 	children: ReactNode;
 }) {
-	const workspace = useWorkspace();
 	if (!memberId) return <span className={className}>{children}</span>;
 	return (
 		<HoverCardTrigger
 			handle={personCard}
 			payload={{ memberId }}
 			render={
-				<Link
-					{...directLink(
-						workspace.slug,
-						memberId === workspace.user.memberId ? "self" : memberId,
-					)}
+				<button
+					type="button"
 					tabIndex={decorative ? -1 : undefined}
 					aria-hidden={decorative || undefined}
+					onClick={(event) => openProfile(memberId, event.currentTarget)}
 				/>
 			}
 			className={cn(
-				"relative z-10 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+				"relative z-10 cursor-pointer rounded-sm select-text outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
 				className,
 			)}
 		>
@@ -94,18 +87,9 @@ function Profile({ person, self }: { person: Person; self: boolean }) {
 }
 
 function Details({ memberId }: { memberId: string }) {
-	const workspace = useWorkspace();
-	const { user } = workspace;
-	const self = memberId === user.memberId;
-	const people = useQuery({
-		...workspacePeopleOptions(api, workspace),
-		enabled: !self,
-	});
-	const person = self
-		? { ...user, role: workspace.role, status: user.presence.status }
-		: people.data?.find((item) => item.memberId === memberId);
+	const { person, self, pending, failed } = usePerson(memberId);
 	if (person) return <Profile person={person} self={self} />;
-	if (people.isPending)
+	if (pending)
 		return (
 			<div aria-busy="true" className="flex items-center gap-3">
 				<span className="size-11 rounded-full bg-foreground/[0.07]" />
@@ -117,18 +101,18 @@ function Details({ memberId }: { memberId: string }) {
 		);
 	return (
 		<p className="text-muted-foreground">
-			{people.isError
-				? "Could not load this profile."
-				: "No longer in this workspace."}
+			{failed ? "Could not load this profile." : "No longer in this workspace."}
 		</p>
 	);
 }
 
 export function PersonCard() {
+	const profile = useOpenProfile();
 	return (
 		<HoverCard handle={personCard}>
 			{({ payload }) =>
-				payload && (
+				payload &&
+				payload.memberId !== profile?.memberId && (
 					<HoverCardContent align="start" className="w-72 p-3">
 						<Details memberId={payload.memberId} />
 					</HoverCardContent>

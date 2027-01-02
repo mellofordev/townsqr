@@ -10,8 +10,9 @@ import {
 	BellIcon,
 	CaretRightIcon,
 	ChatCircleIcon,
+	CircleNotchIcon,
+	CpuIcon,
 	FolderSimpleIcon,
-	GraphIcon,
 	HouseIcon,
 	PlusIcon,
 } from "#/components/icons.tsx";
@@ -41,10 +42,11 @@ import {
 	useUnread,
 } from "#/features/activity/use-activity.ts";
 import { useCompose } from "#/features/composer/compose-state.ts";
+import { useSessionActivity } from "#/features/sessions/use-sessions.ts";
 import { TownActivity } from "#/features/town/town-activity.tsx";
+import { UpsellCard } from "#/features/upsell/upsell-card.tsx";
 import { api } from "#/lib/api.ts";
-import { ontologyEnabled } from "#/lib/feature-flags.ts";
-import { channelLink, feedLink, ontologyLink } from "#/lib/links.ts";
+import { channelLink, feedLink } from "#/lib/links.ts";
 import { useWorkspace } from "#/store/workspace.ts";
 import { AccountMenu } from "./account-menu.tsx";
 import { Invite } from "./invite.tsx";
@@ -79,6 +81,39 @@ function NewPostButton({ close }: { close?: () => void }) {
 		>
 			New post
 		</Button>
+	);
+}
+
+function AgentsLink({ close }: { close?: () => void }) {
+	const workspace = useWorkspace();
+	const { unread, working } = useSessionActivity(workspace);
+	const label = [
+		"Agents",
+		unread && `${unread} unread`,
+		working && "working",
+	].filter(Boolean);
+	return (
+		<Link
+			to="/$workspace/agents/{-$sessionId}"
+			params={{ workspace: workspace.slug }}
+			className={row}
+			aria-label={label.join(", ")}
+			onClick={close}
+		>
+			{({ isActive }) => (
+				<>
+					<CpuIcon weight={isActive ? "fill" : "regular"} />
+					Agents
+					{working && (
+						<CircleNotchIcon
+							data-tinted
+							className="ml-auto size-3.5! text-muted-foreground motion-safe:animate-spin"
+						/>
+					)}
+					{!working && <Count value={unread} />}
+				</>
+			)}
+		</Link>
 	);
 }
 
@@ -144,6 +179,7 @@ export function Navigation({ close }: { close?: () => void }) {
 					</>
 				)}
 			</Link>
+			<AgentsLink close={close} />
 			<Link
 				to="/$workspace/files"
 				params={{ workspace: workspace.slug }}
@@ -157,12 +193,6 @@ export function Navigation({ close }: { close?: () => void }) {
 					</>
 				)}
 			</Link>
-			{ontologyEnabled() && (
-				<Link {...ontologyLink(workspace.slug)} className={row} onClick={close}>
-					<GraphIcon />
-					Ontology
-				</Link>
-			)}
 			<Collapsible defaultOpen className="mt-5 flex min-h-0 flex-1 flex-col">
 				<div className="mb-0.5 flex shrink-0 items-center justify-between pr-1">
 					<CollapsibleTrigger className="ui-row flex h-7 min-w-0 flex-1 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-10">
@@ -187,6 +217,7 @@ export function Navigation({ close }: { close?: () => void }) {
 					))}
 				</CollapsibleContent>
 			</Collapsible>
+			<UpsellCard workspace={workspace} />
 			<TownActivity className="mt-2" onNavigate={close} />
 			<div className="mt-2 flex shrink-0 items-center justify-between gap-1">
 				<AccountMenu close={close} />

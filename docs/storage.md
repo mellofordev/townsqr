@@ -7,9 +7,8 @@
 | Store | Contents |
 | --- | --- |
 | [Core schema](../apps/api/src/db/schema/core.ts) in D1 | Better Auth users, accounts, sessions and verification records. The organization directory, invite codes, provisioning state, memberships, roles and each user's active workspace. |
-| [Workspace schema](../apps/api/src/db/schema/workspace.ts) in each workspace object | A singleton identity row, channels and channel grants, posts, reactions, direct messages and the ontology. User and member IDs refer to core rows and are checked by the app. |
+| [Workspace schema](../apps/api/src/db/schema/workspace.ts) in each workspace object | A singleton identity row, channels and channel grants, posts, reactions and direct messages. User and member IDs refer to core rows and are checked by the app. |
 | R2 `ATTACHMENTS` | Post attachments, avatars and workspace logos. Every read is authorized by the Worker. |
-| Vectorize `KNOWLEDGE_INDEX` | Ontology embeddings, filtered by workspace and channel. |
 
 ## The workspace object
 
@@ -34,8 +33,7 @@
 
 Deletion removes the core rows first, which revokes access for everyone at once. The object then:
 1. tells connected clients the workspace is gone,
-2. removes its vectors,
-3. erases its storage.
+2. erases its storage.
 
 The Worker removes the workspace's R2 prefixes.
 
@@ -58,12 +56,12 @@ bun run db:migrate:remote   # Apply core migrations
 bun run deploy              # Build, check the bindings and deploy
 ```
 
-The [runner](../apps/api/scripts/d1.ts) writes an ignored `wrangler.generated.json` with the core database, Workers AI and Vectorize. It checks the built Worker's account and D1 bindings before deploying. Workspace objects need no provisioning.
+The [runner](../apps/api/scripts/d1.ts) writes an ignored `wrangler.generated.json` with the core database. It checks the built Worker's account and D1 bindings before deploying. Workspace objects need no provisioning.
 
 ## Limits
 
 - **One object per workspace is single-threaded.** Local SQLite queries take microseconds, which is plenty for team-sized workspaces. Very large workspaces would need channel shards.
-- **10 GB per object.** Attachments are in R2, so a workspace's text and ontology stay far below that. [Durable Object limits](https://developers.cloudflare.com/durable-objects/platform/limits/) and [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) apply.
+- **10 GB per object.** Attachments are in R2, so a workspace's text stays far below that. [Durable Object limits](https://developers.cloudflare.com/durable-objects/platform/limits/) and [pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) apply.
 - **No read replicas.** An object runs near where it was first created. Members far away pay the round trip.
 - **Operations.** There is no `wrangler d1 execute` for workspace data, and [point-in-time recovery](https://developers.cloudflare.com/durable-objects/api/storage-api/#pitr-point-in-time-recovery-api) works per object. Analytics across workspaces need an export.
 - **Core.** Every request reads membership from core, but message writes never touch it. Expire stale sessions and verification records.

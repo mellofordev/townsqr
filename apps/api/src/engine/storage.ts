@@ -1,10 +1,5 @@
-import type {
-	DurableObjectStorage,
-	SqlStorageValue,
-} from "@cloudflare/workers-types";
-import { is, SQL } from "drizzle-orm";
+import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import { drizzle } from "drizzle-orm/durable-sqlite";
-import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import * as schema from "#/db/schema/workspace.ts";
 
 const migrations = import.meta.glob<string>("../../drizzle/workspace/*.sql", {
@@ -57,19 +52,3 @@ export function openStorage(storage: DurableObjectStorage) {
 }
 
 export type WorkspaceDb = ReturnType<typeof openStorage>;
-
-const dialect = new SQLiteSyncDialect();
-type Statement = SQL | { toSQL(): { sql: string; params: unknown[] } };
-
-// Runs raw and built statements in one transaction. Each result is the list of
-// rows the statement returned, with SQL column names.
-export function runAll(db: WorkspaceDb, statements: readonly Statement[]) {
-	return db.$client.transactionSync(() =>
-		statements.map((query) => {
-			const built = is(query, SQL) ? dialect.sqlToQuery(query) : query.toSQL();
-			return db.$client.sql
-				.exec<Record<string, SqlStorageValue>>(built.sql, ...built.params)
-				.toArray();
-		}),
-	);
-}

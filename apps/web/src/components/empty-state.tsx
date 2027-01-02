@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "#/lib/utils.ts";
 
-type Painting = "posts" | "channels" | "files" | "activity" | "graph";
+type Painting = "posts" | "channels" | "files" | "activity";
 
 export function EmptyState({
 	painting,

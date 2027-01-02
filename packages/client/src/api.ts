@@ -11,12 +11,14 @@ export type ApiOptions = {
 	baseUrl: string;
 	// Desktop and mobile send the session token. Web relies on its cookie.
 	headers?: () => Record<string, string> | Promise<Record<string, string>>;
+	fetch?: (request: Request, init: RequestInit) => Promise<Response>;
 };
 
-export function createApi({ baseUrl, headers }: ApiOptions): Api {
+export function createApi({ baseUrl, headers, fetch }: ApiOptions): Api {
 	const link = new RPCLink({
 		url: new URL("/api/rpc", baseUrl).href,
 		headers: headers ? () => headers() : undefined,
+		...(fetch && { fetch }),
 		plugins: [new SimpleCsrfProtectionLinkPlugin()],
 	});
 	return createORPCClient(link);

@@ -6,9 +6,9 @@ import { dms } from "#/modules/dms/procedures.ts";
 import { emoji } from "#/modules/emoji/procedures.ts";
 import { members } from "#/modules/members/procedures.ts";
 import { notifications } from "#/modules/notifications/procedures.ts";
-import { ontology } from "#/modules/ontology/procedures.ts";
 import { posts } from "#/modules/posts/procedures.ts";
 import { realtime } from "#/modules/realtime/procedures.ts";
+import { sessions } from "#/modules/sessions/procedures.ts";
 import { town } from "#/modules/town/procedures.ts";
 import { workspaces } from "#/modules/workspaces/procedures.ts";
 
@@ -21,8 +21,8 @@ export const router = os.router({
 	channels,
 	emoji,
 	posts,
+	sessions,
 	dms,
-	ontology,
 	notifications,
 	town,
 	realtime,

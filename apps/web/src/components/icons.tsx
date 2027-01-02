@@ -288,7 +288,6 @@ export const GearSixIcon = hero(
 	Solid.Cog6ToothIcon,
 	"GearSixIcon",
 );
-export const GraphIcon = hero(Outline.ShareIcon, Solid.ShareIcon, "GraphIcon");
 export const HashIcon = hero(
 	Outline.HashtagIcon,
 	Solid.HashtagIcon,
@@ -426,11 +425,6 @@ export const UserPlusIcon = hero(
 	"UserPlusIcon",
 );
 export const UsersIcon = hero(Outline.UsersIcon, Solid.UsersIcon, "UsersIcon");
-export const UsersThreeIcon = hero(
-	Outline.UserGroupIcon,
-	Solid.UserGroupIcon,
-	"UsersThreeIcon",
-);
 export const VideoCameraIcon = hero(
 	Outline.VideoCameraIcon,
 	Solid.VideoCameraIcon,
@@ -444,6 +438,49 @@ export const VideoCameraSlashIcon = hero(
 
 export const XIcon = hero(Outline.XMarkIcon, Solid.XMarkIcon, "XIcon");
 
+export const StopIcon = hero(Outline.StopIcon, Solid.StopIcon, "StopIcon");
+export const TerminalIcon = hero(
+	Outline.CommandLineIcon,
+	Solid.CommandLineIcon,
+	"TerminalIcon",
+);
+export const GlobeIcon = hero(
+	Outline.GlobeAltIcon,
+	Solid.GlobeAltIcon,
+	"GlobeIcon",
+);
+export const PencilIcon = hero(
+	Outline.PencilIcon,
+	Solid.PencilIcon,
+	"PencilIcon",
+);
+export const ShieldCheckIcon = hero(
+	Outline.ShieldCheckIcon,
+	Solid.ShieldCheckIcon,
+	"ShieldCheckIcon",
+);
+export const LightningIcon = hero(
+	Outline.BoltIcon,
+	Solid.BoltIcon,
+	"LightningIcon",
+);
+export const InfoIcon = hero(
+	Outline.InformationCircleIcon,
+	Solid.InformationCircleIcon,
+	"InfoIcon",
+);
+export const CoffeeIcon = drawn(
+	"CoffeeIcon",
+	<path d="M4.5 9.75h12v5.25a4.5 4.5 0 0 1-4.5 4.5H9A4.5 4.5 0 0 1 4.5 15V9.75Zm12 1.5h1.125a2.625 2.625 0 0 1 0 5.25h-1.4M7.5 3.75c-.75.9-.75 1.85 0 2.75M10.5 3.75c-.75.9-.75 1.85 0 2.75M13.5 3.75c-.75.9-.75 1.85 0 2.75" />,
+);
+export const AppleIcon = drawn(
+	"AppleIcon",
+	<path
+		fill="currentColor"
+		stroke="none"
+		d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+	/>,
+);
 export const TownIcon = drawn(
 	"TownIcon",
 	<>

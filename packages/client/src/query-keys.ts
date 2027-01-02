@@ -16,12 +16,12 @@ export function userKeys(userId: string) {
 		workspace: ["workspace", userId],
 		feed: ["feed", userId],
 		dms: ["dms", userId],
-		ontology: ["ontology", userId],
 		files: ["files", userId],
 		mentions: ["mentions", userId],
 		reactors: ["reactors", userId],
 		notifications: ["notifications", userId],
 		access: ["channel-access", userId],
+		sessions: ["agent-sessions", userId],
 	} as const;
 }
 
@@ -30,12 +30,12 @@ export function workspaceKeys(userId: string, workspaceId: WorkspaceId) {
 	return {
 		feed: [...keys.feed, workspaceId],
 		dms: [...keys.dms, workspaceId],
-		ontology: [...keys.ontology, workspaceId],
 		files: [...keys.files, workspaceId],
 		mentions: [...keys.mentions, workspaceId],
 		reactors: [...keys.reactors, workspaceId],
 		notifications: [...keys.notifications, workspaceId],
 		access: [...keys.access, workspaceId],
+		sessions: [...keys.sessions, workspaceId],
 		workspaceAccess: [...keys.workspace, workspaceId, "access"],
 	} as const;
 }
@@ -60,16 +60,8 @@ export function refreshDirectMessages(
 	return refreshQueries(client, workspaceKeys(userId, workspaceId).dms);
 }
 
-// The ontology and new gallery files are built from posts too indirectly to
-// patch from a change. Only queries on screen refetch.
-export function refreshOntology(
-	client: QueryClient,
-	userId: string,
-	workspaceId: WorkspaceId,
-) {
-	return refreshQueries(client, workspaceKeys(userId, workspaceId).ontology);
-}
-
+// New gallery files are built from posts too indirectly to patch from a
+// change. Only queries on screen refetch.
 export function refreshFiles(
 	client: QueryClient,
 	userId: string,
@@ -85,7 +77,6 @@ export function invalidatePosts(
 ) {
 	return Promise.all([
 		refreshQueries(client, workspaceKeys(userId, workspaceId).feed),
-		refreshOntology(client, userId, workspaceId),
 		refreshFiles(client, userId, workspaceId),
 	]);
 }

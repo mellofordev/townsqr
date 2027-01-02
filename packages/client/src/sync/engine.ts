@@ -8,11 +8,11 @@ import {
 	invalidatePosts,
 	refreshDirectMessages,
 	refreshFiles,
-	refreshOntology,
 	userKeys,
 	workspaceKeys,
 } from "../query-keys.ts";
 import { openRoomSocket, type RoomSocket } from "../room-socket.ts";
+import { addSteps } from "../sessions.ts";
 import { applyChange, type FollowUp } from "./apply.ts";
 
 type Options = {
@@ -55,6 +55,7 @@ export function openWorkspaceSync({
 		void client.invalidateQueries({ queryKey: keys.mentions });
 		void client.invalidateQueries({ queryKey: keys.reactors });
 		void client.invalidateQueries({ queryKey: keys.notifications });
+		void client.invalidateQueries({ queryKey: keys.sessions });
 		void invalidatePosts(client, userId, workspaceId);
 		void refreshDirectMessages(client, userId, workspaceId);
 	}
@@ -64,8 +65,6 @@ export function openWorkspaceSync({
 			changes.flatMap((change) => applyChange(client, scope, change)),
 		);
 		if (stale.has("everything")) return everything();
-		if (stale.has("ontology"))
-			void refreshOntology(client, userId, workspaceId);
 		if (stale.has("files")) void refreshFiles(client, userId, workspaceId);
 		if (stale.has("notifications"))
 			void client.invalidateQueries({
@@ -79,7 +78,12 @@ export function openWorkspaceSync({
 			connect,
 			onOpen() {
 				failures = 0;
-				current.send({ type: "hello", since: seq, channelId });
+				current.send({
+					type: "hello",
+					since: seq,
+					channelId,
+					sessions: true,
+				});
 			},
 			onEvent(event) {
 				switch (event.type) {
@@ -104,6 +108,9 @@ export function openWorkspaceSync({
 								? { channelId, postId: event.postId, count: event.count }
 								: null,
 						);
+						break;
+					case "session.steps":
+						addSteps(client, scope, event);
 						break;
 					case "presence":
 						onPresence?.(event.members);

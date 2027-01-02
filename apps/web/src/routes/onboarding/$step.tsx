@@ -97,42 +97,44 @@ function Onboarding() {
 	return (
 		<main
 			className={cn(
-				"grid min-h-svh lg:grid-cols-[minmax(28rem,1fr)_minmax(0,1.25fr)]",
+				"grid h-svh grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(28rem,1fr)_minmax(0,1.25fr)]",
 				finishing && "ob-leaving",
 			)}
 		>
-			<section className="relative flex items-center justify-center px-6 pt-16 pb-28 sm:px-12">
-				<div key={step} className="w-full max-w-[22rem]">
-					{step === "profile" && (
-						<ProfileStep
-							workspace={workspace}
-							name={name}
-							onNameChange={setName}
-							photo={photo}
-							onPhotoChange={(file) =>
-								setPhoto({ file, url: URL.createObjectURL(file) })
-							}
-							onNext={next}
-						/>
-					)}
-					{step === "agents" && (
-						<AgentsStep workspace={workspace} onNext={next} />
-					)}
-					{step === "channels" && (
-						<ChannelsStep workspace={workspace} onNext={next} />
-					)}
-					{step === "invite" && (
-						<InviteStep workspace={workspace} onNext={next} />
-					)}
-					{step === "appearance" && (
-						<AppearanceStep
-							workspace={workspace}
-							dark={dark}
-							onDarkChange={applyDark}
-							onFinish={finish}
-							finishing={finishing}
-						/>
-					)}
+			<section className="flex min-h-0 flex-col pt-(--titlebar-height)">
+				<div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 mask-[linear-gradient(transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)] sm:px-12">
+					<div key={step} className="m-auto w-full max-w-[22rem] py-6">
+						{step === "profile" && (
+							<ProfileStep
+								workspace={workspace}
+								name={name}
+								onNameChange={setName}
+								photo={photo}
+								onPhotoChange={(file) =>
+									setPhoto({ file, url: URL.createObjectURL(file) })
+								}
+								onNext={next}
+							/>
+						)}
+						{step === "agents" && (
+							<AgentsStep workspace={workspace} onNext={next} />
+						)}
+						{step === "channels" && (
+							<ChannelsStep workspace={workspace} onNext={next} />
+						)}
+						{step === "invite" && (
+							<InviteStep workspace={workspace} onNext={next} />
+						)}
+						{step === "appearance" && (
+							<AppearanceStep
+								workspace={workspace}
+								dark={dark}
+								onDarkChange={applyDark}
+								onFinish={finish}
+								finishing={finishing}
+							/>
+						)}
+					</div>
 				</div>
 				<StepDots step={step} steps={steps} />
 			</section>

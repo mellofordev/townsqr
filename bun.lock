@@ -35,9 +35,12 @@
       "name": "@townsqr/desktop",
       "version": "0.1.0",
       "devDependencies": {
+        "@townsqr/client": "workspace:*",
+        "@townsqr/contract": "workspace:*",
         "electron": "45.8.3",
         "electron-builder": "26.18.0",
         "electron-updater": "6.8.11",
+        "zod": "^4.4.3",
       },
     },
     "apps/marketing": {

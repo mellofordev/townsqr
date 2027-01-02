@@ -1,6 +1,5 @@
 import { linkOptions } from "@tanstack/react-router";
 import type { PostId } from "@townsqr/contract/model";
-import type { NodeId } from "@townsqr/contract/ontology";
 
 export function channelLink(workspace: string, channelSlug: string) {
 	return linkOptions({
@@ -40,13 +39,6 @@ export function directLink(workspace: string, memberId: string) {
 	return linkOptions({
 		to: "/$workspace/dm/{-$memberId}",
 		params: { workspace, memberId },
-	});
-}
-
-export function ontologyLink(workspace: string, nodeId?: NodeId) {
-	return linkOptions({
-		to: "/$workspace/ontology/{-$nodeId}",
-		params: { workspace, nodeId },
 	});
 }
 

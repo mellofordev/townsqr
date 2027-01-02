@@ -28,7 +28,6 @@ export type WorkspaceStub = Pick<
 	| "workspaceChanged"
 	| "memberChanged"
 	| "presenceChanged"
-	| "ingest"
 	| "destroy"
 > & { fetch(request: Request): Promise<Response> };
 

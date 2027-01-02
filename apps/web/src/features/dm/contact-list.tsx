@@ -105,7 +105,7 @@ export function ContactList({
 					onChange={(event) => setSearch(event.target.value)}
 				/>
 			</div>
-			<div className="grid min-h-0 content-start gap-0.5 overflow-y-auto overscroll-contain">
+			<div className="grid min-h-0 grid-cols-1 content-start gap-0.5 overflow-y-auto overscroll-contain">
 				{matches.map((person) => (
 					<Link
 						to="/$workspace/dm/{-$memberId}"

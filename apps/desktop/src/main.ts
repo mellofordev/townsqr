@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { app, BrowserWindow, nativeTheme, session, shell } from "electron";
+import { type Agents, startAgents } from "./agents/index.ts";
 import { browserSignIn } from "./browser-sign-in.ts";
 import { showMenu } from "./menu.ts";
 import { destination, pageAfterSignIn } from "./navigation.ts";
@@ -13,6 +14,10 @@ const appOrigin = new URL(appUrl).origin;
 const offlinePage = join(app.getAppPath(), "static/offline.html");
 const cancelledLoad = -3;
 let mainWindow: BrowserWindow | undefined;
+let agents: Agents | undefined;
+let updateReady = false;
+
+const refreshMenu = () => showMenu({ updateReady, agents: agents?.menu() });
 
 const signIn = browserSignIn({
 	appOrigin,
@@ -57,6 +62,7 @@ function openWindow(url = appUrl) {
 			contextIsolation: true,
 			nodeIntegration: false,
 			sandbox: true,
+			preload: join(app.getAppPath(), "dist/preload.cjs"),
 		},
 	});
 	const { webContents } = window;
@@ -68,6 +74,16 @@ function openWindow(url = appUrl) {
 	webContents.on("did-change-theme-color", (_event, color) => {
 		if (color) window.setBackgroundColor(color);
 	});
+	// Signing in or out and opening another workspace all change this part.
+	let workspace = "";
+	const visited = (url: string) => {
+		const next = URL.parse(url)?.pathname.split("/")[1] ?? "";
+		if (next === workspace) return;
+		workspace = next;
+		agents?.refresh();
+	};
+	webContents.on("did-navigate", (_event, url) => visited(url));
+	webContents.on("did-navigate-in-page", (_event, url) => visited(url));
 	webContents.on("will-navigate", (event) => {
 		if (destination(event.url, appOrigin) === "app") return;
 		event.preventDefault();
@@ -109,8 +125,20 @@ if (app.requestSingleInstanceLock()) {
 		if (process.platform !== "darwin") app.quit();
 	});
 	void app.whenReady().then(() => {
-		showMenu({ updateReady: false });
-		if (app.isPackaged) startUpdates(() => showMenu({ updateReady: true }));
+		agents = startAgents({
+			appOrigin,
+			onChange: () => refreshMenu(),
+			openPage(path) {
+				showWindow(new URL(path, appOrigin).href);
+				app.focus({ steal: true });
+			},
+		});
+		refreshMenu();
+		if (app.isPackaged)
+			startUpdates(() => {
+				updateReady = true;
+				refreshMenu();
+			});
 		else app.dock?.setIcon(join(app.getAppPath(), "build/icon.png"));
 		restrictPermissions(session.defaultSession, appOrigin);
 		openWindow();

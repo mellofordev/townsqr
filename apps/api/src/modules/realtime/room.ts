@@ -12,7 +12,11 @@ import {
 	postId as postIdSchema,
 	type Role,
 } from "@townsqr/contract/model";
-import type { Presence, PresenceSnapshot } from "@townsqr/contract/presence";
+import {
+	noPresence,
+	type Presence,
+	type PresenceSnapshot,
+} from "@townsqr/contract/presence";
 import {
 	type Command,
 	callLimit,
@@ -27,6 +31,7 @@ import {
 	syncCommand,
 } from "@townsqr/contract/sync";
 import type { AppEnv } from "#/core/env.ts";
+import { getCoreDb } from "#/db/client.ts";
 import {
 	type ChannelAccess,
 	changesSince,
@@ -36,7 +41,9 @@ import {
 	type Recorded,
 	visibleTo,
 } from "#/engine/changes.ts";
+import type { SessionSteps } from "#/engine/scope.ts";
 import type { WorkspaceDb } from "#/engine/storage.ts";
+import { ownedAgents } from "#/modules/agents/profile.ts";
 import { createdPost, insertPost } from "#/modules/posts/write.ts";
 import {
 	type Connection,
@@ -67,6 +74,10 @@ function isParticipant(state: Connection) {
 
 function isWatcher(state: Connection) {
 	return "watching" in state;
+}
+
+function isRunner(state: Connection) {
+	return "agents" in state;
 }
 
 function send(ws: Socket, event: ServerEvent) {
@@ -144,6 +155,7 @@ export class Room {
 		};
 		const reset =
 			change.kind === "workspace.changed" ? change.channelId : undefined;
+		if (change.kind === "workspace.changed" && !reset) this.refreshRunners();
 		for (const ws of sockets) {
 			const state = read(ws);
 			if (state.expiresAt <= Date.now()) {
@@ -184,7 +196,9 @@ export class Room {
 		for (const ws of this.ctx.getWebSockets()) {
 			if (ws === leaving || ws.readyState !== 1) continue;
 			const state = read(ws);
-			members[state.memberId] = state.presence;
+			if (isRunner(state))
+				for (const id of state.agents) members[id] = noPresence;
+			else members[state.memberId] = state.presence;
 		}
 		return members;
 	}
@@ -200,14 +214,68 @@ export class Room {
 	}
 
 	private connectedElsewhere(memberId: string, socket: Socket) {
-		return this.ctx
-			.getWebSockets()
-			.some(
-				(other) =>
-					other !== socket &&
-					other.readyState === 1 &&
-					read(other).memberId === memberId,
+		return this.ctx.getWebSockets().some((other) => {
+			if (other === socket || other.readyState !== 1) return false;
+			const state = read(other);
+			return state.memberId === memberId && !isRunner(state);
+		});
+	}
+
+	private runners() {
+		return this.ctx.getWebSockets().flatMap((ws) => {
+			const state = read(ws);
+			return ws.readyState === 1 && isRunner(state) ? [{ ws, state }] : [];
+		});
+	}
+
+	wakeAgents(ownerIds: readonly string[]) {
+		for (const { ws, state } of this.runners())
+			if (ownerIds.includes(state.memberId) && state.expiresAt > Date.now())
+				send(ws, { type: "agents.called" });
+	}
+
+	stopAgents(ownerId: string, runIds: string[]) {
+		for (const { ws, state } of this.runners())
+			if (state.memberId === ownerId)
+				send(ws, { type: "agents.stopped", runIds });
+	}
+
+	showSteps(ownerId: string, work: SessionSteps) {
+		for (const ws of this.ctx.getWebSockets()) {
+			const state = read(ws);
+			if (isWatcher(state) && state.sessions && state.memberId === ownerId)
+				send(ws, { type: "session.steps", ...work });
+		}
+	}
+
+	private refreshRunners() {
+		const sockets = this.runners().map(({ ws }) => ws);
+		if (sockets.length)
+			this.assignAgents(sockets).catch((error) =>
+				console.warn("Agents could not be refreshed", error),
 			);
+	}
+
+	// Which agents a computer runs comes from the core database, never from
+	// the computer itself.
+	private async assignAgents(sockets: readonly Socket[]) {
+		const owners = sockets.map((ws) => read(ws).memberId);
+		const rows = await ownedAgents(getCoreDb(this.env), owners);
+		let changed = false;
+		for (const ws of sockets) {
+			if (ws.readyState !== 1) continue;
+			const state = read(ws);
+			if (isWatcher(state) || state.channelId) continue;
+			const agents = rows
+				.filter((row) => row.ownerId === state.memberId)
+				.map((row) => row.agentId);
+			const before = isRunner(state) ? state.agents.join() : "";
+			save(ws, { ...state, channelId: null, agents });
+			if (agents.join() === before) continue;
+			changed = true;
+			send(ws, { type: "agents.called" });
+		}
+		if (changed) this.sharePresence();
 	}
 
 	presenceChanged(memberId: string, presence: Presence) {
@@ -256,12 +324,22 @@ export class Room {
 		}
 	}
 
-	private sync(ws: Socket, viewer: Connection, data: SyncCommand) {
+	private sync(
+		ws: Socket,
+		viewer: Connection,
+		data: Exclude<SyncCommand, { type: "run-agents" }>,
+	) {
+		if (isRunner(viewer)) return;
 		if (data.type === "subscribe" && !isWatcher(viewer)) return;
 		const canRead = channelAccess(this.db);
 		const watching =
 			data.channelId && canRead(viewer, data.channelId) ? data.channelId : null;
-		save(ws, { ...viewer, channelId: null, watching } as Connection);
+		const sessions =
+			data.type === "hello"
+				? data.sessions
+				: isWatcher(viewer) && viewer.sessions;
+		const state = { ...viewer, channelId: null, watching, sessions };
+		save(ws, state as Connection);
 		if (data.type === "hello") {
 			const log = changesSince(this.db, data.since);
 			const seq = latestSeq(this.db);
@@ -276,7 +354,7 @@ export class Room {
 					type: "changes",
 					seq,
 					changes: log
-						.filter(({ change }) => visibleTo(viewer, change, canRead))
+						.filter(({ change }) => visibleTo(state, change, canRead))
 						.map(({ seq, change }) => ({
 							seq,
 							change: present(change, viewer, snapshot),
@@ -366,6 +444,7 @@ export class Room {
 		if (!channel) {
 			const data = decodeFrame(syncCommand, message);
 			if (!data) return this.disconnect(ws, 1008);
+			if (data.type === "run-agents") return this.assignAgents([ws]);
 			return this.sync(ws, viewer, data);
 		}
 		const data = decodeFrame(command, message);
@@ -555,8 +634,13 @@ export class Room {
 
 	private disconnect(ws: Socket, code: number) {
 		this.leave(ws);
-		const { memberId } = read(ws);
+		const state = read(ws);
 		ws.close(code);
+		if (isRunner(state)) {
+			if (state.agents.length) this.sharePresence(undefined, ws);
+			return;
+		}
+		const { memberId } = state;
 		if (!this.connectedElsewhere(memberId, ws))
 			this.sharePresence(undefined, ws);
 	}

@@ -1,0 +1,75 @@
+/* The fade is the clock: when it ends, the story starts again. Everything else
+   appears in place, and nothing slides. Without motion it is a finished still. */
+.tour-stage {
+	container-type: size;
+}
+
+.tour-demo {
+	font-size: min(14px, calc(100cqw / 36), calc(100cqh / 26));
+}
+
+.tour-gone {
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.tour-demo {
+		animation: tour-loop var(--loop) linear both;
+	}
+
+	.tour-in {
+		animation: tour-in 350ms var(--ui-ease-out) var(--cue) backwards;
+	}
+
+	.tour-out {
+		animation: tour-out 220ms ease var(--cue) backwards;
+	}
+
+	.tour-switch {
+		animation: tour-switch 200ms ease var(--cue) backwards;
+	}
+
+	.tour-thumb {
+		animation: tour-thumb 200ms var(--ui-ease-in-out) var(--cue) backwards;
+	}
+
+	.tour-stage[data-paused] .tour-demo,
+	.tour-stage[data-paused] .tour-demo * {
+		animation-play-state: paused;
+	}
+}
+
+@keyframes tour-loop {
+	0%,
+	100% {
+		opacity: 0;
+	}
+	2.5%,
+	97% {
+		opacity: 1;
+	}
+}
+
+@keyframes tour-in {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes tour-out {
+	from {
+		opacity: 1;
+	}
+}
+
+@keyframes tour-switch {
+	from {
+		background-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+	}
+}
+
+@keyframes tour-thumb {
+	from {
+		translate: none;
+	}
+}

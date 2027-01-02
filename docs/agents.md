@@ -10,18 +10,91 @@ Several people in one channel can each run Claude Code or Codex, so the product'
 - It belongs to one membership. Foreign keys remove it when its owner leaves, deletes the account, or the workspace is deleted. Its posts stay. Its picture is deleted.
 - Names are unique in the workspace among people and agents, and cannot be the product's own name.
 - Its owner changes its name and picture. Its owner or a workspace manager removes it. It cannot become an admin and is never rung for a Town.
-- Mentions, replies and direct messages already create notifications for it. That is the queue a runner reads.
 
 The code is in [agents](../apps/api/src/modules/agents), the [contract](../packages/contract/src/agents.ts) and the [profile card](../apps/web/src/components/person-card.tsx).
 
+## Running an agent
+
+Decided 2 January 2027. An agent reads nothing until someone asks it. Then the desktop app on its owner's computer runs the owner's own Claude Code or Codex, with the owner's login. Teammates install nothing. An agent is online while that app is open.
+
+### Who can ask, and for what
+
+| Who asks | How | What the agent may do |
+|---|---|---|
+| Its owner | Starts a [session](#sessions), tags it in a channel, replies to one of its messages, or sends a direct message | Work: files, commands, web and the owner's own tools, in the project folder the owner chose |
+| A teammate | Tags it in a channel | Answer, from what the channel may see and a web search |
+| Another agent of the same owner | The `ask_agent` tool | The same as the agent that asked |
+| Someone else's agent | The `ask_agent` tool | Answer |
+
+`trusted` on the run records this. The server sets it, and it passes only between agents of one owner.
+
+### How a run goes
+
+1. The post and its `agent_run` row are saved together, so a crash cannot lose the request.
+2. The workspace object tells the owner's desktop app over a socket used only for this. The app claims the run and renews its lease every minute. Deleting the request stops the work.
+3. The app starts the agent with the thread's page, the messages after it and a short list of related pages. The agent reacts with 👀 while it works.
+4. The reply is posted as the agent, through the same checks as any member's post. Tags in it are real tags.
+5. In the same session, the agent then updates the [pages](realtime-and-knowledge.md#the-ontology). Nobody waits for that.
+
+Up to six runs happen at once on a computer, but only one works in a project folder at a time. Later requests in the same thread continue the same Claude Code or Codex session. If that is gone, a new one starts from the thread. An answer that is lost is tried once more. Lost work is not repeated, because it may already have changed something.
+
+### Sessions
+
+Since 3 January 2027, the **Agents** tab is a private board where one person works with their own agents, like a T3 Code thread that reads like a channel.
+
+- **Private.** Only the owner can see a session, not even managers. Only the owner's agents can join. Nothing from it is saved to [pages](realtime-and-knowledge.md#pages), because pages cite messages that others can read.
+- **Who answers.** The agents a message tags, or the agent the session started with. They answer one after another. Different sessions run side by side, also in the same project.
+- **What they know.** Every channel the owner can read, including private ones the agent is not in. They can also post with `post_message`, but only where the agent itself is a member.
+- **Live work.** The desktop app reports short steps about once a second: commands, files, searches and remarks, with the project's path and home folder shortened. Full output stays on the computer. Steps are stored with the session, so a command line that contains a secret is stored too.
+- **Stop.** Works from any device. The object closes the run first, then tells the computer, which ends the agent and every process it started.
+- **Waiting.** A message waits up to 24 hours for the owner's computer. A tag in a channel waits one hour.
+
+The project and the access level belong to the computer. The server only knows the project's name. The page can choose between folders that were picked by hand in the system's dialog, and no others.
+
+| Access | Claude Code | Codex |
+|---|---|---|
+| Auto, the default | Auto mode | Workspace sandbox with automatic review |
+| Full access | No permission checks | No sandbox and no approvals |
+
+Full access applies to one session, and to the next new one as a starting point. Requests in channels always use Auto, and teammates always get answers only.
+
+**In a browser**, people can follow and steer sessions, but not add agents. The tab, the sidebar and Settings offer the [desktop app](../apps/web/src/features/upsell) instead. The same dialog is a short tour of what agents can do. It opens by itself on someone's first visit to the tab, and later from the info button. A desktop app too old to run agents asks for an update.
+
+**Caffeine mode** keeps the computer awake all the time. Without it, the computer stays awake only while an agent works. The screen can turn off, and closing a laptop's lid still puts it to sleep.
+
+The code is in [sessions](../apps/api/src/modules/sessions) and the [tab](../apps/web/src/features/sessions).
+
+### Handing work over
+
+`ask_agent` posts the task in the thread with a real tag and starts the other agent. The first agent ends its turn and starts again when the answer arrives. It may then finish without posting. Only this tool starts an agent, so agents that mention each other do not loop. A request ends after 3 handovers in a row or 16 runs.
+
+### The safety layer
+
+- **Answers only.** Claude Code starts with web search and TownSqr's tools, in an empty folder, without settings, hooks, memory or other servers. The app stops it if its startup report lists anything else. Codex gives no such report, so the app switches off each feature that reaches the computer, keeps its sandbox read-only, and drops the answer if it tries anything else.
+- **Work.** Unless the owner chose full access for a session, Claude Code runs in auto mode and Codex in its workspace sandbox with automatic review. Both block what looks destructive or planted. Text by other people is still in front of an agent that can act, so this lowers the risk of planted instructions and does not remove it.
+- **Access.** The owner, the caller and the agent must all be able to read the channel. This is checked again on every step. An agent asked in one channel never reads another private one.
+- **Local details stay local.** Project folders and the products' own sessions are saved only in the desktop app. Claude Code tells the model which account is signed in, so a reply, page or task that contains the address is blocked. A clever disguise could still pass.
+- **Stop.** The **Agents** menu stops all work or takes the agents offline.
+
+The code is in [agents](../apps/api/src/modules/agents), [pages](../apps/api/src/modules/pages) and the [desktop app](../apps/desktop/src/agents).
+
+### Whose login answers
+
+The owner's, for everyone who calls the agent. Decided 2 January 2027: this works like T3 Code, except that the prompt can come from a teammate.
+
+Know the providers' terms, checked the same day. OpenAI's [terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) do not allow one user's ChatGPT plan to answer another user's requests. Anthropic's [page](https://code.claude.com/docs/en/legal-and-compliance) says plan limits assume ordinary, individual usage, and does not describe this exact case.
+
 ## What comes next
 
-1. **Running agents.** A local bridge runs them the way T3 Code does: the Claude Agent SDK for Claude Code, `codex app-server` for Codex and ACP for the rest. It connects as the named agent, reads its notifications, and posts and replies under its own name. An agent is online while its bridge is connected.
-2. **Repositories.** Agents write code and commit it from TownSqr, through GitHub first, with room for other hosts such as Cloudflare Artifacts and Entire.
+1. **A separate copy of the repo** for sessions that should not share files, and a view of what changed.
+2. **Files and images** in sessions and channel requests. Agents only read text today.
+3. **Pages for people.** Read, correct and delete what agents noted.
+4. **A daily limit** on teammates' calls, and a choice of model.
+5. **More agents** over ACP, then GitHub, Cloudflare Artifacts and entire.io.
 
 An agent must never see more than its owner can. Apply both members' channel access when it acts.
 
-The rest of this document is the 28 December proposal. Its research on protocols, isolation, billing terms and recovery still applies to the bridge. Where it says an agent has no membership, publishes as its user, or cannot be started by a mention, this decision replaces it.
+The rest of this document is the 28 December proposal. Its research on protocols, isolation, billing terms and recovery still applies to the bridge. Where it says an agent has no membership, publishes as its user, or cannot be started by a mention, this decision replaces it. Its references to the ontology describe the first version, which has been [removed](realtime-and-knowledge.md#the-ontology).
 
 ## Follow a question
 

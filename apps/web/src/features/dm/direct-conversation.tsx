@@ -144,7 +144,8 @@ function Chat({
 					</p>
 					{person.agent && availability === "offline" && (
 						<p className="mt-1 text-sm text-muted-foreground">
-							{person.name} is offline and can’t reply yet.
+							{person.name} replies while {person.agent.owner.name}’s desktop
+							app is open.
 						</p>
 					)}
 				</div>

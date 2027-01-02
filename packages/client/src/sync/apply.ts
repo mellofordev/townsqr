@@ -10,6 +10,7 @@ import {
 	updatePreference,
 } from "../notifications.ts";
 import { workspaceKeys } from "../query-keys.ts";
+import { refreshSession } from "../sessions.ts";
 
 type Pages = InfiniteData<Feed>;
 type Scope = { userId: string; workspaceId: WorkspaceId };
@@ -23,7 +24,7 @@ function townAfter(
 }
 
 // What still has to be fetched after a change is patched into the cache.
-export type FollowUp = "ontology" | "files" | "notifications" | "everything";
+export type FollowUp = "files" | "notifications" | "everything";
 
 function updateFeeds(
 	client: QueryClient,
@@ -142,9 +143,7 @@ export function applyChange(
 				...change.post,
 				createdAt: new Date(change.post.createdAt),
 			});
-			return change.post.attachments.length
-				? ["ontology", "files"]
-				: ["ontology"];
+			return change.post.attachments.length ? ["files"] : [];
 		case "post.edited":
 			mapPosts(client, scope, (post) =>
 				post.id === change.postId
@@ -156,7 +155,7 @@ export function applyChange(
 						}
 					: post,
 			);
-			return ["ontology", "notifications"];
+			return ["notifications"];
 		case "post.deleted": {
 			const removed = new Set(change.removed);
 			removeFiles(client, scope, new Set([...change.removed, change.postId]));
@@ -181,7 +180,7 @@ export function applyChange(
 					canDelete: false,
 				};
 			});
-			return ["ontology"];
+			return [];
 		}
 		case "reaction.changed":
 			void client.invalidateQueries({
@@ -230,8 +229,9 @@ export function applyChange(
 				level: change.level,
 			});
 			return [];
-		case "ontology.changed":
-			return ["ontology"];
+		case "session.changed":
+			refreshSession(client, scope, change.sessionId);
+			return [];
 		case "workspace.changed":
 			return ["everything"];
 	}

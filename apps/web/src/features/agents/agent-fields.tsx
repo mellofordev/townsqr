@@ -1,5 +1,5 @@
 import { type AgentKind, agentProducts } from "@townsqr/contract/agents";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { PhotoButton, usePhotoPicker } from "#/components/photo-picker.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -13,6 +13,7 @@ export function AgentFields({
 	image,
 	error,
 	disabled,
+	focused = true,
 	onNameChange,
 	onPhotoChange,
 	onEscape,
@@ -25,12 +26,17 @@ export function AgentFields({
 	image?: string;
 	error?: string;
 	disabled: boolean;
+	focused?: boolean;
 	onNameChange: (name: string) => void;
 	onPhotoChange: (photo: File | null) => void;
 	onEscape: () => void;
 	children?: ReactNode;
 }) {
 	const picker = usePhotoPicker(onPhotoChange);
+	const input = useRef<HTMLInputElement>(null);
+	useEffect(() => {
+		if (focused) input.current?.focus({ preventScroll: true });
+	}, [focused]);
 	return (
 		<div className="flex min-w-0 flex-1 items-start gap-2.5">
 			<PhotoButton
@@ -45,7 +51,7 @@ export function AgentFields({
 			<div className="min-w-0 flex-1">
 				<div className="flex items-center gap-1.5">
 					<Input
-						autoFocus
+						ref={input}
 						value={name}
 						onChange={(event) => onNameChange(event.target.value)}
 						onKeyDown={(event) => {

@@ -2,6 +2,8 @@
 
 **Decision · 24 December 2026. Phases 0, 1, 2 and 3 are done, and Phase 5 has its first part (in-app notifications, see below).** Each workspace's data lives in that workspace's Durable Object, in its built-in SQLite database. The same object writes every change, keeps an ordered change log, holds the workspace's WebSockets, runs Town signaling and produces notifications. The shared `CORE_DB` stays in D1 for everything that spans workspaces. This replaces the earlier plan of one D1 database per workspace. [Storage](storage.md) describes the current layout.
 
+**Update · 2 January 2027.** The ontology was [removed](realtime-and-knowledge.md#the-ontology) for a redesign. The outbox went with it, because indexing was its only user. Push notifications and the new ontology will need one again. The passages below on the outbox, ingest and consolidation describe what was there.
+
 ## Why
 
 Before Phase 1 the Durable Object only relayed. Writes went from the Worker to a per-workspace D1 database, and then the Worker sent the room a hint so clients refetched.

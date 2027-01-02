@@ -62,12 +62,28 @@ export async function authorProfiles(
 	);
 }
 
+type PeopleFilter =
+	| { term: string }
+	| { mentions: Mention[] }
+	| { body: string };
+
+function wanted(filter: PeopleFilter) {
+	if ("mentions" in filter)
+		return inArray(
+			organizationMember.id,
+			filter.mentions.map((m) => m.memberId),
+		);
+	if ("body" in filter)
+		return sql`instr(${filter.body}, '@' || ${user.name}) > 0`;
+	return sql`instr(lower(${user.name}),lower(${filter.term})) > 0`;
+}
+
 // Suggestions and saved tags use membership IDs, and never expose emails or
 // account IDs. The destination determines which members may be selected.
 export async function channelPeople(
 	{ workspace, core, db }: WorkspaceScope,
 	channelId: ChannelId,
-	filter: { term: string } | { mentions: Mention[] },
+	filter: PeopleFilter,
 ) {
 	const channel = await db
 		.select({ restricted: organizationChannel.restricted })
@@ -101,16 +117,11 @@ export async function channelPeople(
 							sql`${organizationMember.id} in (select value from json_each(${JSON.stringify(granted.map((m) => m.id))}))`,
 						)
 					: undefined,
-				"mentions" in filter
-					? inArray(
-							organizationMember.id,
-							filter.mentions.map((m) => m.memberId),
-						)
-					: sql`instr(lower(${user.name}),lower(${filter.term})) > 0`,
+				wanted(filter),
 			),
 		)
 		.orderBy(asc(user.name), asc(organizationMember.id))
-		.limit("mentions" in filter ? maxMentions : 8);
+		.limit("term" in filter ? 8 : maxMentions);
 	return people.map(({ memberId, name, image, agent }) => ({
 		memberId,
 		name,

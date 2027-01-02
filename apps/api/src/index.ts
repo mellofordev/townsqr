@@ -1,4 +1,3 @@
-import type { MessageBatch } from "@cloudflare/workers-types";
 import { RPCHandler } from "@orpc/server/fetch";
 import {
 	SimpleCsrfProtectionHandlerPlugin,
@@ -8,7 +7,6 @@ import type { AppEnv } from "#/core/env.ts";
 import { errorResponse, publicError } from "#/core/errors.ts";
 import { serveAvatar } from "#/modules/account/avatar.ts";
 import { serveCustomEmoji } from "#/modules/emoji/media.ts";
-import { consume, type IngestMessage } from "#/modules/ontology/queue.ts";
 import { serveAttachment } from "#/modules/posts/attachments.ts";
 import { upgrade } from "#/modules/realtime/gateway.ts";
 import { serveWorkspaceLogo } from "#/modules/workspaces/logo.ts";
@@ -63,8 +61,5 @@ export default {
 		} catch (error) {
 			return errorResponse(error);
 		}
-	},
-	queue(batch: MessageBatch<IngestMessage>, env: AppEnv) {
-		return consume(batch, env);
 	},
 };

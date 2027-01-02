@@ -8,6 +8,7 @@ import {
 import { emoji, mention, post, townSummary } from "./posts.ts";
 import { presenceSnapshot } from "./presence.ts";
 import { callLimit, roomEvent } from "./realtime.ts";
+import { runStep, sessionId } from "./sessions.ts";
 
 const epoch = z.int().nonnegative();
 export const seq = z.int().nonnegative();
@@ -73,7 +74,7 @@ export const change = z.discriminatedUnion("kind", [
 		kind: z.literal("notification.preference"),
 		...channelPreference.shape,
 	}),
-	z.object({ kind: z.literal("ontology.changed") }),
+	z.object({ kind: z.literal("session.changed"), sessionId }),
 	z.object({
 		kind: z.literal("workspace.changed"),
 		channelId: channelId.optional(),
@@ -90,8 +91,14 @@ export const syncCommand = z.discriminatedUnion("type", [
 		type: z.literal("hello"),
 		since: seq.nullable(),
 		channelId: channelId.nullable(),
+		// A page from before agent sessions drops its connection on events it
+		// does not know, so they go only to pages that ask for them.
+		sessions: z.boolean().optional(),
 	}),
 	z.object({ type: z.literal("subscribe"), channelId: channelId.nullable() }),
+	// Sent by the desktop app instead of a hello. The socket then only hears
+	// about calls to its member's own agents, which are online while it is open.
+	z.object({ type: z.literal("run-agents") }),
 ]);
 export type SyncCommand = z.infer<typeof syncCommand>;
 
@@ -107,5 +114,15 @@ export const serverEvent = z.union([
 	z.object({ type: z.literal("reset"), seq }),
 	z.object({ type: z.literal("presence"), members: presenceSnapshot }),
 	z.object({ type: z.literal("change"), ...sequenced.shape }),
+	z.object({ type: z.literal("agents.called") }),
+	z.object({ type: z.literal("agents.stopped"), runIds: z.uuid().array() }),
+	z.object({
+		type: z.literal("session.steps"),
+		sessionId,
+		runId: z.uuid(),
+		// How many steps came before these.
+		from: z.int().nonnegative(),
+		steps: runStep.array(),
+	}),
 ]);
 export type ServerEvent = z.infer<typeof serverEvent>;

@@ -251,31 +251,6 @@
 	opacity: 0;
 }
 
-.ob-graph {
-	width: 22em;
-	height: 22em;
-	transform: perspective(46em) rotateX(38deg) rotateY(-16deg) rotateZ(-4deg);
-	background:
-		radial-gradient(var(--input) 1px, transparent 1.5px) center / 0.9em 0.9em;
-	--from: 1.8em 1em;
-	--to: -1.6em -0.8em;
-}
-
-.ob-graph path {
-	stroke: color-mix(in oklch, var(--foreground) 40%, transparent);
-}
-
-.ob-node {
-	position: absolute;
-	transform: translate(-50%, -50%);
-	border-radius: 50%;
-	background: var(--workspace);
-}
-
-.ob-node:first-of-type {
-	font-size: 1.28em;
-}
-
 @media (prefers-reduced-motion: no-preference) {
 	.ob-reel {
 		transition:
@@ -366,12 +341,6 @@
 		background: currentColor;
 		opacity: 0;
 		animation: ob-clear 120ms steps(1) calc(var(--cue) + var(--ui-feedback));
-	}
-
-	.ob-graph path {
-		stroke-dasharray: 1;
-		animation: ob-draw 820ms var(--ui-ease-out) var(--cue) forwards;
-		stroke-dashoffset: 1;
 	}
 }
 

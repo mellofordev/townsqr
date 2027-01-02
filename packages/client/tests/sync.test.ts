@@ -60,7 +60,7 @@ const wire = (item: Post) => ({ ...item, createdAt: item.createdAt.getTime() });
 test("a new post lands only in the feeds that list its channel or thread", () => {
 	const { client, ids, find } = feeds([post(1)]);
 	const created = { kind: "post.created" as const, post: wire(post(2)) };
-	expect(applyChange(client, scope, created)).toEqual(["ontology"]);
+	expect(applyChange(client, scope, created)).toEqual([]);
 	applyChange(client, scope, created);
 	expect(ids("all")).toEqual([id(1), id(2)]);
 	expect(ids("general")).toEqual([id(1), id(2)]);
@@ -149,7 +149,7 @@ test("an edit replaces the text everywhere and keeps the rest of the post", () =
 			mentions: [],
 			editedAt: 9,
 		}),
-	).toEqual(["ontology", "notifications"]);
+	).toEqual(["notifications"]);
 	for (const view of ["all", "thread"] as const)
 		expect(find(view, 1)).toMatchObject({
 			body: "Fixed",
@@ -174,7 +174,7 @@ test("a deleted post leaves the file gallery without a refetch", () => {
 			channelId: general,
 			removed: [id(2)],
 		}),
-	).toEqual(["ontology"]);
+	).toEqual([]);
 	expect(
 		client
 			.getQueryData<InfiniteData<Files>>(key)
@@ -185,10 +185,7 @@ test("a deleted post leaves the file gallery without a refetch", () => {
 	});
 	expect(
 		applyChange(client, scope, { kind: "post.created", post: wire(withFile) }),
-	).toEqual(["ontology", "files"]);
-	expect(applyChange(client, scope, { kind: "ontology.changed" })).toEqual([
-		"ontology",
-	]);
+	).toEqual(["files"]);
 });
 
 test("a direct message joins its open conversation and moves the inbox preview", () => {

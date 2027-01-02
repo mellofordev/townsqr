@@ -13,6 +13,7 @@ import type { Person, Workspace } from "@townsqr/contract/workspace";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "#/lib/api.ts";
 import { createAppRouter } from "#/router.tsx";
+import { desktopBridge } from "./desktop-bridge.ts";
 import { testPostId } from "./ids.ts";
 
 vi.mock("#/lib/api.ts", async () => (await import("./api-mock.ts")).apiModule);
@@ -102,6 +103,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	delete window.townsqrDesktop;
 	vi.clearAllMocks();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
@@ -129,14 +131,13 @@ test("hovering an agent's name or mention shows what powers it", async () => {
 		before: null,
 	});
 	renderAt("/studio");
-	const author = await screen.findByRole("link", { name: "Scout" });
-	expect(author.getAttribute("href")).toBe("/studio/dm/member-scout");
+	const author = await screen.findByRole("button", { name: "Scout" });
 	fireEvent.focus(author);
 	const power = await screen.findByText("Claude Code");
 	expect(power.parentElement?.textContent).toBe("Powered byClaude Code");
 
 	fireEvent.blur(author);
-	fireEvent.focus(screen.getByRole("link", { name: "@Juno" }));
+	fireEvent.focus(screen.getByRole("button", { name: "@Juno" }));
 	expect(await screen.findByText("Codex")).toBeTruthy();
 });
 
@@ -144,6 +145,7 @@ test("settings list, edit and remove only your own agents", async () => {
 	vi.mocked(api.agents.rename).mockRejectedValueOnce(
 		Object.assign(new Error("taken"), { code: "AGENT_NAME_TAKEN" }),
 	);
+	window.townsqrDesktop = desktopBridge();
 	renderAt("/studio/settings/agents");
 	const list = within(
 		await screen.findByRole("region", { name: "Your agents" }),
@@ -206,7 +208,7 @@ test("settings list, edit and remove only your own agents", async () => {
 	});
 });
 
-test("a conversation with an agent says what it is and that it can't reply while offline", async () => {
+test("a conversation with an agent says what it is and when it can reply", async () => {
 	vi.mocked(api.dms.inbox).mockResolvedValue([
 		{ memberId: null, name: "Jo Lee", status: null, latest: null },
 		{ ...scout, latest: null },
@@ -214,7 +216,47 @@ test("a conversation with an agent says what it is and that it can't reply while
 	vi.mocked(api.dms.history).mockResolvedValue({ messages: [], before: null });
 	renderAt("/studio/dm/member-scout");
 	expect(
-		await screen.findByText("Scout is offline and can’t reply yet."),
+		await screen.findByText(
+			"Scout replies while Ana Ruiz’s desktop app is open.",
+		),
 	).toBeTruthy();
 	expect(screen.getAllByText("Claude Code").length).toBeGreaterThan(0);
+});
+
+test("the desktop app chooses where an agent works, and a browser does not offer it", async () => {
+	vi.mocked(api.workspaces.people).mockResolvedValue([ana, scout, juno]);
+	renderAt("/studio/settings/agents");
+	const list = within(
+		await screen.findByRole("region", { name: "Your agents" }),
+	);
+	await list.findByText("Juno");
+	expect(list.queryByRole("button", { name: /project folder/ })).toBeNull();
+	expect(screen.queryByRole("button", { name: "Add Codex" })).toBeNull();
+	expect(screen.getByRole("button", { name: "Get the app" })).toBeTruthy();
+	cleanup();
+
+	const chooseAgentFolder = vi.fn(async () => "/Users/jo/code/town-app");
+	const clearAgentFolder = vi.fn(async () => {});
+	window.townsqrDesktop = {
+		...desktopBridge(),
+		agentFolder: async () => null,
+		chooseAgentFolder,
+		clearAgentFolder,
+	};
+	try {
+		renderAt("/studio/settings/agents");
+		const button = await screen.findByRole("button", {
+			name: "Choose the project folder for Juno",
+		});
+		fireEvent.click(button);
+		expect(await screen.findByText("town-app")).toBeTruthy();
+		expect(chooseAgentFolder).toHaveBeenCalledWith(juno.memberId);
+		fireEvent.click(
+			screen.getByRole("button", { name: "Stop using this folder for Juno" }),
+		);
+		await waitFor(() => expect(screen.queryByText("town-app")).toBeNull());
+		expect(clearAgentFolder).toHaveBeenCalledWith(juno.memberId);
+	} finally {
+		delete window.townsqrDesktop;
+	}
 });

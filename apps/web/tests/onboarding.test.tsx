@@ -172,24 +172,39 @@ test("the onboarding steps save the profile, name agents, create channels, email
 	expect(
 		await screen.findByRole("heading", { name: "Bring your agents" }),
 	).toBeTruthy();
-	fireEvent.click(screen.getByRole("button", { name: "Add Claude Code" }));
-	fireEvent.click(screen.getByRole("button", { name: "Add Codex" }));
-	const claude = screen.getByLabelText("Name for your Claude Code agent");
-	const codex = screen.getByLabelText("Name for your Codex agent");
-	fireEvent.change(claude, { target: { value: "Scout" } });
-	fireEvent.change(codex, { target: { value: "codex" } });
+	const toggle = (name: string | RegExp) =>
+		screen.getByRole("button", { name });
+	const isOpen = (name: string | RegExp) =>
+		toggle(name).getAttribute("aria-expanded") === "true";
+	const field = (kind: string) =>
+		screen.getByLabelText<HTMLInputElement>(`Name for your ${kind} agent`);
+	const submit = screen.getByRole<HTMLButtonElement>("button", {
+		name: "Add agent",
+	});
+	fireEvent.click(toggle("Add Claude Code"));
+	expect(document.activeElement).toBe(field("Claude Code"));
+	expect(submit.disabled).toBe(true);
+	fireEvent.change(field("Claude Code"), { target: { value: "Scout" } });
+	fireEvent.click(toggle("Add Grok Build"));
+	fireEvent.click(toggle("Add Codex"));
+	expect(document.activeElement).toBe(field("Codex"));
+	expect(isOpen(/^Claude Code\s?Scout$/)).toBe(false);
+	expect(isOpen("Add Grok Build")).toBe(false);
+	fireEvent.change(field("Codex"), { target: { value: "codex" } });
+	fireEvent.click(toggle(/^Claude Code\s?Scout$/));
+	expect(field("Claude Code").value).toBe("Scout");
+
 	fireEvent.click(screen.getByRole("button", { name: "Add 2 agents" }));
 	expect(screen.getByText(/^Give it a name of its own/)).toBeTruthy();
+	expect(isOpen(/^Codex\s?codex$/)).toBe(true);
 	expect(api.agents.create).not.toHaveBeenCalled();
-	fireEvent.change(codex, { target: { value: "Ana" } });
+	fireEvent.change(field("Codex"), { target: { value: "Ana" } });
 	fireEvent.click(screen.getByRole("button", { name: "Add 2 agents" }));
 	expect(
 		await screen.findByText("“Ana” is already taken in this workspace."),
 	).toBeTruthy();
 	expect(screen.queryByLabelText("Name for your Claude Code agent")).toBeNull();
-	fireEvent.change(screen.getByLabelText("Name for your Codex agent"), {
-		target: { value: "Juno" },
-	});
+	fireEvent.change(field("Codex"), { target: { value: "Juno" } });
 	fireEvent.click(screen.getByRole("button", { name: "Add agent" }));
 
 	expect(

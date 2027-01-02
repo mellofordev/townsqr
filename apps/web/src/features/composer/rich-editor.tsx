@@ -3,7 +3,7 @@ import Mention from "@tiptap/extension-mention";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { SuggestionProps } from "@tiptap/suggestion";
 import { mentionOptions } from "@townsqr/client/feed";
-import { agentProducts } from "@townsqr/contract/agents";
+import { type AgentKind, agentProducts } from "@townsqr/contract/agents";
 import { maxBodyLength } from "@townsqr/contract/model";
 import {
 	includesMention,
@@ -65,6 +65,11 @@ type Suggestion = { query: string; caret: () => DOMRect | null } & (
 	| { kind: "block"; command: (block: BlockCommand) => void }
 );
 
+export type MentionCandidate = MentionPerson & {
+	image?: string;
+	agent?: AgentKind;
+};
+
 const mentionStatus = {
 	pending: "Looking up people…",
 	error: "Couldn’t load people.",
@@ -90,6 +95,8 @@ export function RichEditor({
 	actions,
 	onEscape,
 	editing = false,
+	candidates,
+	sendOnEnter = false,
 }: {
 	size: "post" | "comment";
 	draft: TextDraft | Composer;
@@ -101,6 +108,10 @@ export function RichEditor({
 	actions: ReactNode;
 	onEscape?: () => void;
 	editing?: boolean;
+	// Who can be tagged, when that is not decided by a channel.
+	candidates?: readonly MentionCandidate[];
+	// Enter sends and Shift+Enter starts a new line, as in a chat.
+	sendOnEnter?: boolean;
 }) {
 	const isPost = size === "post";
 	const media = "addFiles" in draft ? draft : null;
@@ -120,6 +131,11 @@ export function RichEditor({
 		),
 		enabled: mentioning && !!channelId,
 	});
+	const wanted = mentioning ? suggestion.query.toLowerCase() : "";
+	const found = candidates
+		? candidates.filter(({ name }) => name.toLowerCase().includes(wanted))
+		: (people.data ?? []);
+	const canMention = !!channelId || !!candidates;
 	const custom = useCustomEmoji();
 
 	const commands: BlockCommand[] = [
@@ -149,7 +165,7 @@ export function RichEditor({
 			? matchCommands(commands, suggestion.query)
 			: [];
 	const options = mentioning
-		? (people.data ?? []).map((person) => ({
+		? found.map((person) => ({
 				id: person.memberId,
 				label: person.name,
 				detail: person.agent && (
@@ -168,12 +184,14 @@ export function RichEditor({
 				),
 			}))
 		: blocks;
+	const taggable = candidates ? "Your agents" : "People in this channel";
+	const menuLabel = mentioning ? taggable : "Commands";
 	// A slash that matches no command is just text, such as a file path.
 	const menu = mentioning || blocks.length ? suggestion : null;
 
 	function choose(at: number) {
 		const block = blocks[at];
-		const person = people.data?.[at];
+		const person = found[at];
 		if (suggestion?.kind === "block" && block) suggestion.command(block);
 		else if (mentioning && person) tag(person);
 	}
@@ -198,7 +216,8 @@ export function RichEditor({
 	// ProseMirror plugins are created once; these read the latest render.
 	const latest = useRef({
 		body,
-		channelId,
+		canMention,
+		sendOnEnter,
 		menu,
 		onEscape,
 		addFiles: media?.addFiles,
@@ -206,7 +225,8 @@ export function RichEditor({
 	});
 	latest.current = {
 		body,
-		channelId,
+		canMention,
+		sendOnEnter,
 		menu,
 		onEscape,
 		addFiles: media?.addFiles,
@@ -272,7 +292,7 @@ export function RichEditor({
 				renderText: ({ node }) => `@${node.attrs.label}`,
 				suggestion: {
 					char: "@",
-					allow: ({ editor }) => !!latest.current.channelId && !inCode(editor),
+					allow: ({ editor }) => latest.current.canMention && !inCode(editor),
 					items: () => [],
 					render: follow<{ id: string; label: string }>(
 						({ query, command, clientRect }) => ({
@@ -321,7 +341,14 @@ export function RichEditor({
 					event.stopPropagation();
 					return true;
 				}
-				if (event.key === "Enter" && command) {
+				if (
+					event.key === "Enter" &&
+					(command ||
+						(latest.current.sendOnEnter &&
+							!event.shiftKey &&
+							!view.state.selection.$from.parent.type.spec.code &&
+							!window.matchMedia("(pointer: coarse)").matches))
+				) {
 					view.dom.closest("form")?.requestSubmit();
 					return true;
 				}
@@ -432,7 +459,7 @@ export function RichEditor({
 			<EditorContent editor={editor} data-corner="top-left" data-editor="" />
 			{menu && (
 				<SuggestionMenu
-					label={mentioning ? "People in this channel" : "Commands"}
+					label={menuLabel}
 					listId={listId}
 					caret={menu.caret}
 					field={field}
@@ -440,7 +467,7 @@ export function RichEditor({
 					index={index}
 					setIndex={setIndex}
 					choose={choose}
-					empty={mentionStatus[people.status]}
+					empty={mentionStatus[candidates ? "success" : people.status]}
 				/>
 			)}
 			{media && media.files.length > 0 && (

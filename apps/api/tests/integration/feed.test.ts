@@ -295,7 +295,7 @@ test("owners and admins delete other people's posts and comments but cannot edit
 	expect((await feed()).map((p) => p.id)).toEqual([ownerPost]);
 });
 
-test("authors edit their posts, which refreshes search and notifies only newly tagged people", async () => {
+test("authors edit their posts, which notifies only newly tagged people", async () => {
 	const owner = await login("lee");
 	const { organizationId } = await setup("Workshop");
 	const workspace = await summary();
@@ -310,10 +310,6 @@ test("authors edit their posts, which refreshes search and notifies only newly t
 	expect.assert(em);
 	const tag = { memberId: em.memberId, name: "em" };
 	const inbox = () => api.notifications.list({ organizationId, before: null });
-	const search = async (query: string) =>
-		(await api.ontology.search({ organizationId, query })).nodes.map((node) =>
-			String(node.id),
-		);
 	const root = await api.posts.create({
 		organizationId,
 		target: { kind: "channel", channelId },
@@ -336,8 +332,6 @@ test("authors edit their posts, which refreshes search and notifies only newly t
 		mentions: [tag],
 		editedAt: expect.any(Date),
 	});
-	expect(await search("friday")).toContain(root);
-	expect(await search("tuesday")).not.toContain(root);
 
 	client.cookie = member;
 	await expect(edit("Hijacked")).rejects.toMatchObject({ status: 404 });

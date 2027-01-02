@@ -38,7 +38,7 @@ async function studio() {
 }
 
 test("a named agent is a member that everyone sees, mentions and messages", async () => {
-	const { owner, data, bobId, channelId } = await studio();
+	const { owner, bob, data, bobId, channelId } = await studio();
 	const { memberId } = await api.agents.create({
 		...data,
 		kind: "claude-code",
@@ -82,6 +82,7 @@ test("a named agent is a member that everyone sees, mentions and messages", asyn
 		.all();
 	expect(waiting.results).toEqual([{ kind: "mention" }]);
 
+	client.cookie = bob;
 	await api.dms.send({
 		...data,
 		peerId: memberId,
@@ -93,6 +94,8 @@ test("a named agent is a member that everyone sees, mentions and messages", asyn
 			(contact) => contact.memberId === memberId,
 		),
 	).toMatchObject({ agent, latest: { preview: "Hello" } });
+
+	client.cookie = owner;
 
 	const [account] = await agentUsers();
 	await workspaceDb()

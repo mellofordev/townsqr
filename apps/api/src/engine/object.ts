@@ -6,14 +6,12 @@ import type {
 } from "@cloudflare/workers-types";
 import type { ErrorCode } from "@townsqr/contract/errors";
 import type { Role } from "@townsqr/contract/model";
-import type { NodeId } from "@townsqr/contract/ontology";
 import type { Presence } from "@townsqr/contract/presence";
 import type { AppEnv } from "#/core/env.ts";
 import { appError, isAppError } from "#/core/errors.ts";
 import { newChannelId } from "#/core/ids.ts";
 import { getCoreDb } from "#/db/client.ts";
 import {
-	nodeChunk,
 	organizationChannel,
 	type ScheduledTask,
 	workspaceIdentity,
@@ -21,18 +19,12 @@ import {
 import { appendChange, type Recorded } from "#/engine/changes.ts";
 import type { Outcome } from "#/engine/client.ts";
 import { type OperationName, operation } from "#/engine/operations.ts";
-import { drain, type Effect, enqueue, nextEffect } from "#/engine/outbox.ts";
 import { nextTask, takeDue, wake } from "#/engine/schedule.ts";
 import type { Caller, WorkspaceScope } from "#/engine/scope.ts";
 import { openStorage, type WorkspaceDb } from "#/engine/storage.ts";
-import { consolidateWorkspace } from "#/modules/ontology/consolidate.ts";
-import { ingest } from "#/modules/ontology/ingest.ts";
-import { vectorStore } from "#/modules/ontology/models.ts";
 import { Room } from "#/modules/realtime/room.ts";
 
 const minute = 60_000;
-const hour = 60 * minute;
-const day = 24 * hour;
 
 // One object per workspace, named by its ID. It owns the workspace's tables
 // and its sockets, so every write and its live update happen in one place.
@@ -135,48 +127,18 @@ export class Workspace extends DurableObject<AppEnv> {
 			record: (change) => this.record(change),
 			towns: () => this.room.towns(),
 			inTown: (postId) => this.room.inTown(postId),
-			index: (nodeIds) => this.index(nodeIds),
+			wakeAgents: (ownerIds) => this.room.wakeAgents(ownerIds),
+			stopAgents: (ownerId, runIds) => this.room.stopAgents(ownerId, runIds),
+			showSteps: (ownerId, work) => this.room.showSteps(ownerId, work),
 		};
-	}
-
-	private index(nodeIds: readonly NodeId[]) {
-		if (!this.organizationId() || !nodeIds.length) return Promise.resolve();
-		enqueue(this.db, { kind: "ingest", nodeIds: [...nodeIds] });
-		return this.schedule("consolidate", Date.now() + hour);
 	}
 
 	private async schedule(task: ScheduledTask, at: number) {
 		wake(this.db, task, at);
-		const next = this.nextAlarm();
+		const next = nextTask(this.db);
 		const current = await this.ctx.storage.getAlarm();
 		if (next !== null && (current === null || next < current))
 			await this.ctx.storage.setAlarm(next);
-	}
-
-	private nextAlarm() {
-		const times = [nextTask(this.db), nextEffect(this.db)].filter(
-			(at) => at !== null,
-		);
-		return times.length ? Math.min(...times) : null;
-	}
-
-	private async deliver(effects: Effect[]) {
-		const organizationId = this.organizationId();
-		if (!organizationId) return;
-		const queue = this.env.KNOWLEDGE_QUEUE;
-		if (queue)
-			await queue.sendBatch(
-				effects.map(({ nodeIds }) => ({ body: { organizationId, nodeIds } })),
-			);
-		else
-			await this.analyze(organizationId, [
-				...new Set(effects.flatMap((effect) => effect.nodeIds)),
-			]);
-	}
-
-	private async analyze(organizationId: string, nodeIds: readonly NodeId[]) {
-		await ingest(this.env, this.db, organizationId, nodeIds);
-		if (this.organizationId()) this.record({ kind: "ontology.changed" });
 	}
 
 	async workspaceChanged() {
@@ -193,24 +155,7 @@ export class Workspace extends DurableObject<AppEnv> {
 		if (this.organizationId()) this.room.presenceChanged(memberId, presence);
 	}
 
-	async ingest(nodeIds: readonly NodeId[]) {
-		const organizationId = this.organizationId();
-		if (organizationId && nodeIds.length)
-			await this.analyze(organizationId, nodeIds);
-	}
-
 	private readonly tasks: Record<ScheduledTask, () => Promise<void>> = {
-		consolidate: async () => {
-			const organizationId = this.organizationId();
-			if (!organizationId) return;
-			wake(this.db, "consolidate", Date.now() + day);
-			await consolidateWorkspace({
-				env: this.env,
-				db: this.db,
-				organizationId,
-				index: (nodeIds) => this.index(nodeIds),
-			});
-		},
 		town: async () => {
 			if (!this.room.inCall()) return;
 			wake(this.db, "town", Date.now() + minute);
@@ -223,15 +168,6 @@ export class Workspace extends DurableObject<AppEnv> {
 		const organizationId = this.organizationId();
 		if (!organizationId) return;
 		this.room.closeAll();
-		const vectors = this.db
-			.select({ id: nodeChunk.vectorId })
-			.from(nodeChunk)
-			.all();
-		try {
-			await vectorStore(this.env)?.remove(vectors.map((row) => row.id));
-		} catch (error) {
-			console.warn("Vector cleanup failed", organizationId, error);
-		}
 		this.destroyed = true;
 		await this.ctx.storage.deleteAlarm();
 		await this.ctx.storage.deleteAll();
@@ -253,8 +189,8 @@ export class Workspace extends DurableObject<AppEnv> {
 		this.room.webSocketError(ws);
 	}
 
-	// The one alarm serves every timed task and the outbox. It is set to the
-	// earliest of them after each run.
+	// The one alarm serves every timed task. It is set to the earliest of them
+	// after each run.
 	async alarm() {
 		if (!this.organizationId()) return;
 		for (const task of takeDue(this.db, Date.now()))
@@ -263,8 +199,7 @@ export class Workspace extends DurableObject<AppEnv> {
 			} catch (error) {
 				console.warn("Scheduled task failed", task, error);
 			}
-		await drain(this.db, (effects) => this.deliver(effects));
-		const next = this.nextAlarm();
+		const next = nextTask(this.db);
 		if (next !== null) await this.ctx.storage.setAlarm(next);
 	}
 }

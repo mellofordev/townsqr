@@ -2,12 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateAgents } from "@townsqr/client/agents";
 import {
 	type AgentKind,
+	type AgentProfile,
 	agentName,
 	agentProducts,
 	isProductName,
 } from "@townsqr/contract/agents";
 import { hasErrorCode } from "@townsqr/contract/errors";
-import type { Workspace } from "@townsqr/contract/workspace";
+import type { Person, Workspace } from "@townsqr/contract/workspace";
 import { useEffect, useRef, useState } from "react";
 import { api } from "#/lib/api.ts";
 
@@ -52,11 +53,36 @@ export function saveProblem(error: unknown, name: string) {
 		: "Could not save this agent. Try again.";
 }
 
-export function useAgentDrafts(workspace: Workspace, onAdded?: () => void) {
+const isBlank = (draft: AgentDraft) => !draft.name.trim() && !draft.photo;
+
+type Added = (Person & { agent: AgentProfile })[];
+
+// One product is open at a time, with one of its agents being edited. An
+// untouched draft stays behind when its product closes, and is never saved.
+export function useAgentDrafts(
+	workspace: Workspace,
+	{ added = [], onAdded }: { added?: Added; onAdded?: () => void } = {},
+) {
 	const client = useQueryClient();
 	const nextId = useRef(0);
 	const preview = usePhotoPreviews();
 	const [drafts, setDrafts] = useState<AgentDraft[]>([]);
+	const [openKind, setOpenKind] = useState<AgentKind | null>(null);
+	const [active, setActive] = useState<Partial<Record<AgentKind, number>>>({});
+
+	function start(kind: AgentKind) {
+		const unused = drafts.find((item) => item.kind === kind && isBlank(item));
+		const id = unused?.id ?? nextId.current++;
+		if (!unused) setDrafts([...drafts, { id, kind, name: "" }]);
+		setActive({ ...active, [kind]: id });
+	}
+	function showProblems(items: AgentDraft[]) {
+		setDrafts(items);
+		const first = items.find((draft) => draft.error);
+		setOpenKind(first?.kind ?? null);
+		if (first) setActive({ ...active, [first.kind]: first.id });
+	}
+
 	const save = useMutation({
 		mutationFn: async (items: AgentDraft[]) => {
 			const failed: AgentDraft[] = [];
@@ -77,16 +103,31 @@ export function useAgentDrafts(workspace: Workspace, onAdded?: () => void) {
 			return failed;
 		},
 		onSuccess: (failed) => {
-			setDrafts(failed);
+			showProblems(failed);
 			if (!failed.length) onAdded?.();
 		},
 	});
+	const ready = drafts.filter((draft) => !isBlank(draft));
 	return {
+		added,
 		drafts,
+		ready,
+		openKind,
+		active,
 		saving: save.isPending,
-		add(kind: AgentKind) {
-			const id = nextId.current++;
-			setDrafts((items) => [...items, { id, kind, name: "" }]);
+		start,
+		toggle(kind: AgentKind) {
+			if (openKind === kind) return setOpenKind(null);
+			setOpenKind(kind);
+			if (
+				![...ready, ...added.map(({ agent }) => agent)].some(
+					(item) => item.kind === kind,
+				)
+			)
+				start(kind);
+		},
+		select(draft: AgentDraft) {
+			setActive({ ...active, [draft.kind]: draft.id });
 		},
 		edit(id: number, change: { name: string } | { photo: File | null }) {
 			const next =
@@ -97,16 +138,24 @@ export function useAgentDrafts(workspace: Workspace, onAdded?: () => void) {
 				items.map((item) => (item.id === id ? { ...item, ...next } : item)),
 			);
 		},
-		discard(id: number) {
-			setDrafts((items) => items.filter((item) => item.id !== id));
+		discard({ id, kind }: AgentDraft) {
+			const others =
+				ready.some((item) => item.kind === kind && item.id !== id) ||
+				added.some((person) => person.agent.kind === kind);
+			if (others) return setDrafts(drafts.filter((item) => item.id !== id));
+			// Emptied instead of removed, so the field is there while it closes.
+			setDrafts(
+				drafts.map((item) => (item.id === id ? { id, kind, name: "" } : item)),
+			);
+			setOpenKind(null);
 		},
 		submit() {
-			if (save.isPending) return;
-			const checked = drafts.map((draft) => ({
+			if (save.isPending || !ready.length) return;
+			const checked = ready.map((draft) => ({
 				...draft,
 				error: nameProblem(draft.name, draft.kind),
 			}));
-			if (checked.some((draft) => draft.error)) setDrafts(checked);
+			if (checked.some((draft) => draft.error)) showProblems(checked);
 			else save.mutate(checked);
 		},
 	};

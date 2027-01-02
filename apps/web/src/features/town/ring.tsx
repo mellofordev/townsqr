@@ -29,6 +29,27 @@ function people(count: number) {
 	return count === 1 ? "1 person" : `${count} people`;
 }
 
+export function useRing(workspace: Workspace) {
+	return useMutation({
+		mutationFn: ({
+			postId,
+			memberIds,
+		}: {
+			channel: Channel;
+			postId: PostId;
+			memberIds?: string[];
+		}) => api.town.ring({ organizationId: workspace.id, postId, memberIds }),
+		onSuccess: ({ rung }, { channel }) => {
+			if (rung) toast.success(`Ringing ${people(rung)}`);
+			else
+				toast(
+					`Nobody to ring. They’re already here, muted #${channel.name} or can’t open it.`,
+				);
+		},
+		onError: () => toast.error("Couldn’t ring. Try again."),
+	});
+}
+
 export function RingControl({
 	workspace,
 	call,
@@ -38,31 +59,16 @@ export function RingControl({
 	call: Call;
 	className?: string;
 }) {
-	const postId = call.postId;
-	const name = call.channel?.name ?? "";
+	const { channel, postId } = call;
 	const directory = useQuery(workspacePeopleOptions(api, workspace));
 	const here = new Set(call.peers.map((peer) => peer.memberId));
 	const away = (directory.data ?? []).filter(
 		(person) => !person.agent && !here.has(person.memberId),
 	);
-	const ring = useMutation({
-		mutationFn: (memberIds?: string[]) => {
-			if (!postId) throw new Error("Not in a Town");
-			return api.town.ring({
-				organizationId: workspace.id,
-				postId,
-				memberIds,
-			});
-		},
-		onSuccess: ({ rung }) => {
-			if (rung) toast.success(`Ringing ${people(rung)}`);
-			else
-				toast(
-					`Nobody to ring. They’re already here, muted #${name} or can’t open it.`,
-				);
-		},
-		onError: () => toast.error("Couldn’t ring. Try again."),
-	});
+	const ring = useRing(workspace);
+	function ringPeople(memberIds?: string[]) {
+		if (channel && postId) ring.mutate({ channel, postId, memberIds });
+	}
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger
@@ -81,15 +87,15 @@ export function RingControl({
 				<BellRingingIcon />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent side="top" className="max-h-80 w-64">
-				<DropdownMenuItem onClick={() => ring.mutate(undefined)}>
+				<DropdownMenuItem onClick={() => ringPeople()}>
 					<BellRingingIcon />
-					Ring everyone in #{name}
+					Ring everyone in #{channel?.name}
 				</DropdownMenuItem>
 				{away.length > 0 && <DropdownMenuSeparator />}
 				{away.map((person) => (
 					<DropdownMenuItem
 						key={person.memberId}
-						onClick={() => ring.mutate([person.memberId])}
+						onClick={() => ringPeople([person.memberId])}
 					>
 						<Avatar
 							name={person.name}

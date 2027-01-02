@@ -102,7 +102,11 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 		};
 	}, [leave]);
 
-	function join(origin: Channel, postId?: PostId) {
+	function join(
+		origin: Channel,
+		postId?: PostId,
+		onJoined?: (postId: PostId) => void,
+	) {
 		if (disconnect.current) return;
 		if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
 			reportCallError("Towns need microphone support on HTTPS or localhost.");
@@ -157,6 +161,7 @@ export function useCall(workspaceId: WorkspaceId, userId: string) {
 								peers: event.peers,
 							});
 							media.current.sync(event.self, event.peers);
+							if (!before) onJoined?.(event.postId);
 						}
 						break;
 					case "signal":

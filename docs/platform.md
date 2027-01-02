@@ -24,7 +24,7 @@ Unknown paths fall back to `index.html`, so deep links load the SPA. In developm
 
 ## URLs
 
-Resources are path segments. Search params are reserved for view options such as Ontology filters.
+Resources are path segments. Search params are reserved for view options.
 
 | Path | Page |
 | --- | --- |
@@ -32,7 +32,7 @@ Resources are path segments. Search params are reserved for view options such as
 | `/:workspace` and `/:workspace/posts/:post` | Workspace feed and a post opened from it |
 | `/:workspace/channels/:channel` and `…/posts/:post#comment-:id` | Channel feed, an open post and a reply anchor |
 | `/:workspace/dm/:member` | A direct conversation (`self` is private notes) |
-| `/:workspace/files`, `/:workspace/ontology/:node?` | Files, and Ontology catch-up or one message's connected knowledge |
+| `/:workspace/files` | Files |
 | `/:workspace/settings/account/:section?`, `/:workspace/settings/workspace`, `/:workspace/settings/channels/:channel/:section?` | Settings |
 | `/join/:code?` | Join with an invite |
 
@@ -67,6 +67,6 @@ None of these exist yet. The structure leaves room for them without another rest
 
 **Running agents.** Agents are already named members of a workspace, but nothing runs them yet. A local bridge will run Claude Code, Codex and other agents and post as the named agent. See [Agents](agents.md).
 
-**MCP.** Every procedure already has Zod input and output schemas. An `/api/mcp` route can expose a curated set of them as MCP tools, using the agent's token for authorization. The ontology procedures (`search`, `node`, `context`, `catchUp`) are the retrieval tools, and they already apply the caller's channel access. Claude, Codex and other MCP hosts would then work with a workspace without custom glue.
+**MCP.** Every procedure already has Zod input and output schemas. An `/api/mcp` route can expose a curated set of them as MCP tools, using the agent's token for authorization. Claude, Codex and other MCP hosts would then work with a workspace without custom glue.
 
 **Workspace themes.** Add a `theme` schema to the contract: a strict set of design tokens such as colors, radii and fonts, validated by Zod with no raw CSS. Store it per workspace and edit it as JSON in workspace settings, the way VS Code edits theme settings. Web maps tokens to the CSS variables in [styles.css](../apps/web/src/styles.css). React Native maps the same tokens to its theme provider.

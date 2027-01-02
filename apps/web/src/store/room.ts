@@ -28,6 +28,10 @@ export function useLiveTown(channelId: ChannelId | null) {
 	);
 }
 
+export function useWatchedTown() {
+	return useStore(room, ({ town }) => town);
+}
+
 export function useLivePresence(memberId: string) {
 	return useStore(room, ({ presence }) => presence?.[memberId]);
 }

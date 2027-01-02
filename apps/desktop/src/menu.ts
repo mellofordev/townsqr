@@ -1,7 +1,9 @@
 import { app, Menu, type MenuItemConstructorOptions } from "electron";
 import { checkForUpdates, restartToUpdate } from "./updates.ts";
 
-export function showMenu({ updateReady }: { updateReady: boolean }) {
+type Options = { updateReady: boolean; agents?: MenuItemConstructorOptions };
+
+export function showMenu({ updateReady, agents }: Options) {
 	const update: MenuItemConstructorOptions = updateReady
 		? { label: "Restart to Update", click: restartToUpdate }
 		: {
@@ -30,6 +32,7 @@ export function showMenu({ updateReady }: { updateReady: boolean }) {
 			{ role: "fileMenu" },
 			{ role: "editMenu" },
 			{ role: "viewMenu" },
+			...(agents ? [agents] : []),
 			{ role: "windowMenu" },
 		]),
 	);

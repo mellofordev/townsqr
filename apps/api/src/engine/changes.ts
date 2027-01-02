@@ -89,10 +89,14 @@ export type Recorded =
 			channelId: ChannelId;
 			level: NotificationLevel;
 	  }
-	| { kind: "ontology.changed" }
+	| { kind: "session.changed"; memberId: string; sessionId: string }
 	| { kind: "workspace.changed"; channelId?: ChannelId };
 
-export type Audience = { memberId: string; manager: boolean };
+export type Audience = {
+	memberId: string;
+	manager: boolean;
+	sessions?: boolean;
+};
 
 // A reset hint on a workspace change goes to everyone, including the members
 // who just lost access to that channel.
@@ -108,8 +112,8 @@ function scope(change: Recorded) {
 		case "notification.created":
 		case "notifications.changed":
 		case "notification.preference":
+		case "session.changed":
 			return { channelId: null, members: [change.memberId] };
-		case "ontology.changed":
 		case "workspace.changed":
 			return { channelId: null, members: null };
 		default:
@@ -223,6 +227,7 @@ export function visibleTo(
 	change: Recorded,
 	canRead: ChannelAccess,
 ) {
+	if (change.kind === "session.changed" && !viewer.sessions) return false;
 	const { channelId, members } = scope(change);
 	if (members) return members.includes(viewer.memberId);
 	return channelId === null || canRead(viewer, channelId);
@@ -266,7 +271,8 @@ export function present(
 		}
 		case "notification.created":
 		case "notifications.changed":
-		case "notification.preference": {
+		case "notification.preference":
+		case "session.changed": {
 			const { memberId: _, ...rest } = change;
 			return rest;
 		}

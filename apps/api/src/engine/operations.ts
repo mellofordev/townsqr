@@ -1,24 +1,26 @@
 import type { WorkspaceScope } from "#/engine/scope.ts";
+import { agentOperations } from "#/modules/agents/operations.ts";
 import { channelOperations } from "#/modules/channels/operations.ts";
 import { dmOperations } from "#/modules/dms/operations.ts";
 import { emojiOperations } from "#/modules/emoji/operations.ts";
 import { memberOperations } from "#/modules/members/operations.ts";
 import { notificationOperations } from "#/modules/notifications/operations.ts";
-import { ontologyOperations } from "#/modules/ontology/operations.ts";
 import { postOperations } from "#/modules/posts/operations.ts";
+import { sessionOperations } from "#/modules/sessions/operations.ts";
 import { townOperations } from "#/modules/town/operations.ts";
 import { workspaceOperations } from "#/modules/workspaces/operations.ts";
 
 // Everything that reads or writes a workspace's own tables runs inside its
 // object. Procedures in the Worker call these by name.
 const modules = {
+	agents: agentOperations,
 	channels: channelOperations,
 	dms: dmOperations,
 	emoji: emojiOperations,
 	members: memberOperations,
 	notifications: notificationOperations,
-	ontology: ontologyOperations,
 	posts: postOperations,
+	sessions: sessionOperations,
 	town: townOperations,
 	workspaces: workspaceOperations,
 };

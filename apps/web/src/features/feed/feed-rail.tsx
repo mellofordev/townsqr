@@ -18,6 +18,7 @@ import { api } from "#/lib/api.ts";
 import { channelLink, postLink } from "#/lib/links.ts";
 import { cn } from "#/lib/utils.ts";
 import { useNow } from "#/store/clock.ts";
+import { useOpenProfile } from "#/store/profile.ts";
 
 const hour = 60 * 60 * 1000;
 const week = 7 * 24 * hour;
@@ -234,6 +235,7 @@ export function FeedRail({
 	channel: Channel | null;
 	entries: Conversation[];
 }) {
+	const profile = useOpenProfile();
 	const notifications = useInfiniteQuery(notificationsOptions(api, workspace));
 	const items = (notifications.data?.pages[0]?.items ?? [])
 		.filter((item) => !channel || item.channelId === channel.id)
@@ -243,7 +245,10 @@ export function FeedRail({
 	return (
 		<aside
 			aria-label="Summary"
-			className="hidden w-80 shrink-0 overflow-y-auto overscroll-contain pt-[5.25rem] pr-8 pb-6 pl-2 xl:block"
+			className={cn(
+				"hidden w-80 shrink-0 overflow-y-auto overscroll-contain pt-[5.25rem] pr-8 pb-6 pl-2",
+				!profile && "xl:block",
+			)}
 		>
 			<div className="divide-y rounded-2xl border">
 				{entries.length > 0 && (

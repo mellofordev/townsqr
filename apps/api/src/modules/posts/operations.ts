@@ -2,7 +2,6 @@ import type { Attachment } from "@townsqr/contract/attachments";
 import type { ContractInputs } from "@townsqr/contract/contract";
 import { shortcode } from "@townsqr/contract/emoji";
 import { channelId, type PostId } from "@townsqr/contract/model";
-import type { NodeId } from "@townsqr/contract/ontology";
 import {
 	includesMention,
 	type Mention,
@@ -25,15 +24,14 @@ import {
 } from "drizzle-orm";
 import { appError } from "#/core/errors.ts";
 import {
-	node,
 	notification,
 	organizationChannel,
 	post,
 	reaction,
 } from "#/db/schema/workspace.ts";
 import type { WorkspaceScope } from "#/engine/scope.ts";
-import { runAll } from "#/engine/storage.ts";
 import { avatarFor } from "#/modules/account/avatar-url.ts";
+import { callAgents, calledAgents } from "#/modules/agents/calls.ts";
 import { customEmojiExists } from "#/modules/emoji/operations.ts";
 import { authorProfiles, channelPeople } from "#/modules/members/people.ts";
 import {
@@ -42,11 +40,7 @@ import {
 	previewOf,
 	withdraw,
 } from "#/modules/notifications/notify.ts";
-import { purgeVectors } from "#/modules/ontology/ingest.ts";
-import {
-	mentionedUsers,
-	rewriteNodeStatements,
-} from "#/modules/ontology/materialize.ts";
+import { forgetPosts } from "#/modules/pages/store.ts";
 import { removeFiles } from "#/modules/posts/attachments.ts";
 import { collectPosts, townStatusFor } from "#/modules/posts/feed.ts";
 import {
@@ -185,12 +179,17 @@ async function create(scope: WorkspaceScope, data: NewPost) {
 		parentId: target.kind === "reply" ? target.parentId : null,
 		mentions,
 	});
-	const users = await mentionedUsers(scope.core, workspace.id, [{ mentions }]);
-	const created = insertPost(
-		scope,
-		{ kind: "message", target, body, attachments, mentions },
-		users,
-	);
+	const agents = await calledAgents(scope, {
+		mentioned: mentions.map((person) => person.memberId),
+		replyingTo: target.kind === "reply" ? target.parentId : null,
+	});
+	const created = insertPost(scope, {
+		kind: "message",
+		target,
+		body,
+		attachments,
+		mentions,
+	});
 	if (!created) {
 		if (target.kind === "channel")
 			throw appError("CHANNEL_NOT_FOUND", 404, "Channel not found.");
@@ -200,6 +199,7 @@ async function create(scope: WorkspaceScope, data: NewPost) {
 		kind: "post.created",
 		post: createdPost(scope.db, created.id, {
 			memberId: workspace.memberId,
+			agent: scope.user.agent,
 			...avatarFor(workspace.memberId, scope.user.image),
 		}),
 	});
@@ -210,10 +210,7 @@ async function create(scope: WorkspaceScope, data: NewPost) {
 		messageId: null,
 		body: summaryOf(body, attachments),
 	});
-	await scope.index([
-		created.id,
-		...attachments.map((file) => file.id),
-	] as NodeId[]);
+	callAgents(scope, agents, { postId: created.id });
 	return created.id;
 }
 
@@ -268,25 +265,20 @@ async function edit(scope: WorkspaceScope, data: Inputs["edit"]) {
 				mentions: people,
 			})
 		: [];
-	const users = await mentionedUsers(scope.core, workspace.id, [{ mentions }]);
 	// The lookups above can yield to a delete, so check again before writing.
 	if (!editable()) throw appError("POST_NOT_FOUND", 404, "Post unavailable.");
 	const editedAt = new Date();
 	const summary = summaryOf(body, original.attachments);
-	runAll(db, [
-		db
-			.update(post)
+	db.transaction(() => {
+		db.update(post)
 			.set({ body, mentions, editedAt })
-			.where(eq(post.id, postId)),
-		db
-			.update(notification)
+			.where(eq(post.id, postId))
+			.run();
+		db.update(notification)
 			.set({ preview: previewOf(summary) })
-			.where(eq(notification.postId, postId)),
-		...rewriteNodeStatements(
-			{ id: postId, authorId: user.id, body, mentions },
-			users,
-		),
-	]);
+			.where(eq(notification.postId, postId))
+			.run();
+	});
 	scope.record({
 		kind: "post.edited",
 		postId,
@@ -316,7 +308,6 @@ async function edit(scope: WorkspaceScope, data: Inputs["edit"]) {
 			body: summary,
 		},
 	);
-	await scope.index([postId as string as NodeId]);
 }
 
 async function remove(scope: WorkspaceScope, data: Inputs["remove"]) {
@@ -355,12 +346,9 @@ async function remove(scope: WorkspaceScope, data: Inputs["remove"]) {
 	});
 	await withdraw(scope, withdrawn);
 	await removeFiles(workspace.id, files);
-	await purgeVectors(scope.env, db).catch((error) =>
-		console.warn("Vector cleanup failed", error),
-	);
 }
 
-// Reactions, notifications and knowledge nodes cascade from their posts.
+// Reactions and notifications cascade from their posts.
 function removeThread(db: WorkspaceScope["db"], id: PostId) {
 	const thread = or(eq(post.id, id), eq(post.rootId, id));
 	const posts = db
@@ -368,6 +356,10 @@ function removeThread(db: WorkspaceScope["db"], id: PostId) {
 		.from(post)
 		.where(thread)
 		.all();
+	forgetPosts(
+		db,
+		posts.map((item) => item.id),
+	);
 	const withdrawn = db
 		.delete(notification)
 		.where(
@@ -390,6 +382,7 @@ function removeThread(db: WorkspaceScope["db"], id: PostId) {
 // Keep only the links needed by surviving replies. Deleting a parent
 // directly would cascade to other people's comments.
 function removeComment(db: WorkspaceScope["db"], id: PostId) {
+	forgetPosts(db, [id]);
 	const files =
 		db
 			.select({ attachments: post.attachments })
@@ -401,7 +394,6 @@ function removeComment(db: WorkspaceScope["db"], id: PostId) {
 		.where(eq(notification.postId, id))
 		.returning({ id: notification.id, memberId: notification.memberId })
 		.all();
-	db.delete(node).where(eq(node.postId, id)).run();
 	db.delete(reaction).where(eq(reaction.postId, id)).run();
 	db.update(post)
 		.set({

@@ -19,12 +19,19 @@ import {
 } from "#/components/ui/sheet.tsx";
 import { ComposeContext } from "#/features/composer/compose-state.ts";
 import { NewPostDialog } from "#/features/composer/new-post-dialog.tsx";
+import { ProfilePanel } from "#/features/people/profile-panel.tsx";
 import { TownActivity } from "#/features/town/town-activity.tsx";
 import { TownDock } from "#/features/town/town-dock.tsx";
 import { feedLink } from "#/lib/links.ts";
 import { useLiveTown } from "#/store/room.ts";
 
-export type Section = "home" | "dms" | "activity" | "files" | "settings";
+export type Section =
+	| "home"
+	| "agents"
+	| "dms"
+	| "activity"
+	| "files"
+	| "settings";
 
 type Sidebar = ComponentType<{ close?: () => void }>;
 
@@ -64,6 +71,7 @@ export function WorkspaceShell({
 						</div>
 					</main>
 				</div>
+				<ProfilePanel workspace={workspace} />
 			</div>
 			{workspace.channels.length > 0 && (
 				<NewPostDialog
